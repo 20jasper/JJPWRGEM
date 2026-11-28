@@ -59,3 +59,5 @@ help: is "f" a key? consider adding a comma
   |
 1 | {"a": [1 2, {"b": 1,, "c": [3,]}], "d": {"e": 1, "f": 2}}
   |                                                +
+
+error: found 4 errors

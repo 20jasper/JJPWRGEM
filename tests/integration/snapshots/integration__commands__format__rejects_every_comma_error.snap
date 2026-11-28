@@ -51,3 +51,5 @@ help: consider removing the trailing comma
 1 - {"a": 1 "b": 2,, "c": 3,}
 1 + {"a": 1 "b": 2,, "c": 3}
   |
+
+error: found 3 errors

@@ -73,3 +73,5 @@ help: consider removing the trailing comma
 1 - {"a": [1 2,,3,], "b": 1 "c": 2,}
 1 + {"a": [1 2,,3,], "b": 1 "c": 2}
   |
+
+error: found 5 errors

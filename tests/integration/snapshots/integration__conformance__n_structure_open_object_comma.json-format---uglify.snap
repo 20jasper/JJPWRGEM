@@ -30,3 +30,5 @@ help: insert the missing closed delimiter `}`
   |
 1 | {,}
   |   +
+
+error: found 2 errors

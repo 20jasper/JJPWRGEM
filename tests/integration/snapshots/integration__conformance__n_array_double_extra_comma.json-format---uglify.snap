@@ -37,3 +37,5 @@ help: consider removing the trailing comma
 1 - ["x",,]
 1 + ["x",]
   |
+
+error: found 2 errors

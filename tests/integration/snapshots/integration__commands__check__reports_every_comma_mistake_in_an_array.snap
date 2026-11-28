@@ -53,3 +53,5 @@ help: consider removing the trailing comma
 1 - [,1 2,,3,]
 1 + [,1 2,,3]
   |
+
+error: found 4 errors

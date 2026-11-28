@@ -45,3 +45,5 @@ help: is "c" a key? consider adding a comma
   |
 1 | {"a": [1 2,,3,], "b": 1, "c": 2,}
   |                        +
+
+error: found 3 errors

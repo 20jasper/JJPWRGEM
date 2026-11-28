@@ -50,3 +50,5 @@ help: consider adding the missing open curly brace
   |
 1 | {"a": 1 "b": 2,, "c": {}
   |                       +
+
+error: found 3 errors
