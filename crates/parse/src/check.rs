@@ -49,9 +49,9 @@ pub fn validate_str(json: &str, options: SyntaxOptions) -> Result<()> {
     Ok(())
 }
 
-/// the `Result` holds the error that stopped validation, the `Vec` the errors recovered before it.
-pub fn validate_str_tolerant(json: &str, options: SyntaxOptions) -> (Result<()>, Vec<Error>) {
-    let mut recovered = Vec::new();
+/// every error: the recovered ones, then the one that stopped validation.
+pub fn validate_str_tolerant(json: &str, options: SyntaxOptions) -> Vec<Error> {
+    let mut errors = Vec::new();
     let mut visitor = NoopVisitor;
     let result = parse_tokens(
         &mut TokenStream::new(json, options),
@@ -59,7 +59,8 @@ pub fn validate_str_tolerant(json: &str, options: SyntaxOptions) -> (Result<()>,
         json,
         true,
         &mut visitor,
-        &mut recovered,
+        &mut errors,
     );
-    (result.map(|_| ()), recovered)
+    errors.extend(result.err());
+    errors
 }

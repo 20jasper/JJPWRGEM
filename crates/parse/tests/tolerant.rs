@@ -40,6 +40,6 @@ fn recovered_commas_leave_the_intended_tree(#[case] source: &str, #[case] expect
 #[case(r#""text""#)]
 fn valid_input_parses_the_same_with_no_errors(#[case] source: &str) {
     let (doc, errors) = Document::parse_tolerant(source, SyntaxOptions::JSON);
-    assert_eq!(doc, Document::parse(source, SyntaxOptions::JSON));
+    assert_eq!(doc, Document::parse(source, SyntaxOptions::JSON).ok());
     assert_eq!(errors, []);
 }

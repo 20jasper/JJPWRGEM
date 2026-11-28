@@ -110,9 +110,10 @@ fn format_input(json: &str, style: Style, request: &FormatRequest) -> Output {
     match format_str(json, request) {
         Ok(result) => Output::success(result),
         Err(error) => match request {
-            FormatRequest::Json(_) => {
-                Output::failure_diagnostics(&all_errors(json, SyntaxOptions::JSON), style)
-            }
+            FormatRequest::Json(_) => Output::failure_diagnostics(
+                &validate_str_tolerant(json, SyntaxOptions::JSON),
+                style,
+            ),
             FormatRequest::Jsonlines(_) => {
                 Output::failure_diagnostic(Diagnostic::from(&error), style)
             }
@@ -120,14 +121,8 @@ fn format_input(json: &str, style: Style, request: &FormatRequest) -> Output {
     }
 }
 
-fn all_errors(json: &str, syntax: SyntaxOptions) -> Vec<jjpwrgem_parse::Error> {
-    let (result, mut errors) = validate_str_tolerant(json, syntax);
-    errors.extend(result.err());
-    errors
-}
-
 pub fn check(json: &str, style: Style, syntax: SyntaxOptions) -> Output {
-    match all_errors(json, syntax).as_slice() {
+    match validate_str_tolerant(json, syntax).as_slice() {
         [] => Output::success(""),
         errors => Output::failure_diagnostics(errors, style),
     }

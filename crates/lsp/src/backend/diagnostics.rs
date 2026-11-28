@@ -147,9 +147,7 @@ mod tests {
     }
 
     fn errors(text: &str) -> Vec<Error> {
-        let (result, mut errors) = validate_str_tolerant(text, SyntaxOptions::JSON);
-        errors.extend(result.err());
-        errors
+        validate_str_tolerant(text, SyntaxOptions::JSON)
     }
 
     fn everything() -> Range {
