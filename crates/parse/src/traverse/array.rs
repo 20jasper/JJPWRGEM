@@ -4,7 +4,7 @@ use crate::{
     SyntaxOptions,
     error::{Error, ErrorKind, Result},
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
-    traverse::{Visitor, parse_tokens_at_depth, punctuation_at},
+    traverse::{Recover, Recovery, Visitor, parse_tokens_at_depth, punctuation_at},
 };
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -37,6 +37,18 @@ impl ArrayState {
         };
         Some(state)
     }
+
+    fn recover(self, next: Token, options: SyntaxOptions) -> Option<Recovery> {
+        let recovery = match (self, next) {
+            (ArrayState::CommaOrEnd, t) if t.is_start_of_value() => Recovery::MissingComma,
+            (ArrayState::Value | ArrayState::ValueOrEnd, Token::Comma) => Recovery::ExtraComma,
+            (ArrayState::Value, Token::ClosedSquareBracket) if !options.trailing_commas => {
+                Recovery::TrailingComma
+            }
+            _ => return None,
+        };
+        Some(recovery)
+    }
 }
 
 fn open_ctx(open_start: usize) -> TokenWithContext {
@@ -67,6 +79,7 @@ pub fn parse_array<'a>(
     text: &'a str,
     depth: usize,
     visitor: &mut impl Visitor<'a>,
+    sink: &mut impl Recover,
 ) -> Result<Range<usize>> {
     // unreachable, but using an unreachable macro is ~10% slower due to worse codegen. Why? That's a great question
     let maybe_token = tokens.next_token()?;
@@ -93,7 +106,25 @@ pub fn parse_array<'a>(
     while state != ArrayState::End {
         let peeked = tokens.peek_token()?.copied();
         let Some(next) = state.process(peeked.map(|ctx| ctx.token), options) else {
-            return Err(array_error(state, text, open_start, delim, peeked));
+            let error = array_error(state, text, open_start, delim, peeked);
+            let Some(ctx) = peeked else {
+                return Err(error);
+            };
+            let Some(recovery) = state.recover(ctx.token, options) else {
+                return Err(error);
+            };
+            sink.recover(error)?;
+            match recovery {
+                Recovery::MissingComma => {
+                    delim = ctx.range.start;
+                    state = ArrayState::Value;
+                }
+                Recovery::ExtraComma => {
+                    tokens.next_token()?;
+                }
+                Recovery::TrailingComma => state = ArrayState::CommaOrEnd,
+            }
+            continue;
         };
         let ctx = peeked.expect("the end of input is never accepted");
         match next {
@@ -109,7 +140,7 @@ pub fn parse_array<'a>(
                 if delim != open_start {
                     visitor.on_item_delim();
                 }
-                parse_tokens_at_depth(tokens, options, text, false, visitor, depth + 1)?;
+                parse_tokens_at_depth(tokens, options, text, false, visitor, sink, depth + 1)?;
             }
         }
         state = next;
