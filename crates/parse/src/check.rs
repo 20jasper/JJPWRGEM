@@ -49,7 +49,6 @@ pub fn validate_str(json: &str, options: SyntaxOptions) -> Result<()> {
     Ok(())
 }
 
-/// every error: the recovered ones, then the one that stopped validation.
 pub fn validate_str_tolerant(json: &str, options: SyntaxOptions) -> Vec<Error> {
     let mut errors = Vec::new();
     let mut visitor = NoopVisitor;
