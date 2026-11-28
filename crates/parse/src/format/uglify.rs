@@ -5,7 +5,7 @@ use crate::{
     ast::Document,
     format::Emitter,
     tokens::TokenStream,
-    traverse::{Visitor, parse_tokens, visit_document},
+    traverse::{Strict, Visitor, parse_tokens, visit_document},
 };
 
 pub fn uglify_str(json: &str) -> Result<String> {
@@ -24,6 +24,7 @@ pub fn uglify_str_into(buf: &mut String, json: &str) -> Result<()> {
         json,
         true,
         &mut visitor,
+        &mut Strict,
     )?;
     *buf = visitor.buf;
     Ok(())

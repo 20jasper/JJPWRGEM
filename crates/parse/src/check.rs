@@ -3,7 +3,7 @@ use core::range::Range;
 use crate::{
     Result, SyntaxOptions,
     tokens::TokenStream,
-    traverse::{Visitor, parse_tokens},
+    traverse::{Strict, Visitor, parse_tokens},
 };
 
 #[derive(Debug)]
@@ -44,6 +44,7 @@ pub fn validate_str(json: &str, options: SyntaxOptions) -> Result<()> {
         json,
         true,
         &mut visitor,
+        &mut Strict,
     )?;
     Ok(())
 }

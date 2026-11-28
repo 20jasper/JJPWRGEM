@@ -2,7 +2,11 @@ use core::range::Range;
 
 use visitor::AstVisitor;
 
-use crate::{Result, SyntaxOptions, tokens::TokenStream, traverse::parse_tokens};
+use crate::{
+    Error, Result, SyntaxOptions,
+    tokens::TokenStream,
+    traverse::{Recover, Strict, parse_tokens},
+};
 
 pub(crate) const QUOTE_LEN: usize = 1;
 
@@ -122,6 +126,18 @@ impl<S: AsRef<str>> Document<S> {
         Ok(Self { source, root })
     }
 
+    pub fn parse_tolerant(source: S, options: SyntaxOptions) -> (Option<Self>, Vec<Error>) {
+        let mut errors = Vec::new();
+        let text = source.as_ref();
+        match parse_at_with(text, 0..text.len(), options, &mut errors).map(|doc| doc.root) {
+            Ok(root) => (Some(Self { source, root }), errors),
+            Err(error) => {
+                errors.push(error);
+                (None, errors)
+            }
+        }
+    }
+
     #[inline]
     pub(crate) fn root_value(&self) -> &Value {
         &self.root
@@ -148,6 +164,15 @@ pub(crate) fn parse_at(
     range: Range<usize>,
     options: SyntaxOptions,
 ) -> Result<Document<&str>> {
+    parse_at_with(full_source, range, options, &mut Strict)
+}
+
+fn parse_at_with<'a>(
+    full_source: &'a str,
+    range: Range<usize>,
+    options: SyntaxOptions,
+    sink: &mut impl Recover,
+) -> Result<Document<&'a str>> {
     let mut ast = AstVisitor::new();
     parse_tokens(
         &mut TokenStream::new_at_range(full_source, range, options),
@@ -155,6 +180,7 @@ pub(crate) fn parse_at(
         full_source,
         true,
         &mut ast,
+        sink,
     )?;
     let root = ast
         .finish()

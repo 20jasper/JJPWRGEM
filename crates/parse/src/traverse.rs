@@ -26,14 +26,56 @@ pub trait Visitor<'a> {
 
 const MAX_DEPTH: usize = 128;
 
+pub trait Recover {
+    fn recover(&mut self, error: Error) -> Result<()>;
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Strict;
+
+impl Recover for Strict {
+    #[inline]
+    fn recover(&mut self, error: Error) -> Result<()> {
+        Err(error)
+    }
+}
+
+impl Recover for Vec<Error> {
+    #[inline]
+    fn recover(&mut self, error: Error) -> Result<()> {
+        self.push(error);
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+    clippy::enum_variant_names,
+    reason = "each variant names the comma it recovers"
+)]
+enum Recovery {
+    MissingComma,
+    ExtraComma,
+    TrailingComma,
+}
+
 pub fn parse_tokens<'a>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
     text: &'a str,
     fail_on_multiple_value: bool,
     visitor: &mut impl Visitor<'a>,
+    sink: &mut impl Recover,
 ) -> Result<Range<usize>> {
-    parse_tokens_at_depth(tokens, options, text, fail_on_multiple_value, visitor, 0)
+    parse_tokens_at_depth(
+        tokens,
+        options,
+        text,
+        fail_on_multiple_value,
+        visitor,
+        sink,
+        0,
+    )
 }
 
 fn parse_tokens_at_depth<'a>(
@@ -42,6 +84,7 @@ fn parse_tokens_at_depth<'a>(
     text: &'a str,
     fail_on_multiple_value: bool,
     visitor: &mut impl Visitor<'a>,
+    sink: &mut impl Recover,
     depth: usize,
 ) -> Result<Range<usize>> {
     if depth >= MAX_DEPTH {
@@ -61,8 +104,8 @@ fn parse_tokens_at_depth<'a>(
         ));
     };
     let range = match peeked.token {
-        Token::OpenCurlyBrace => parse_object(tokens, options, text, depth, visitor)?,
-        Token::OpenSquareBracket => parse_array(tokens, options, text, depth, visitor)?,
+        Token::OpenCurlyBrace => parse_object(tokens, options, text, depth, visitor, sink)?,
+        Token::OpenSquareBracket => parse_array(tokens, options, text, depth, visitor, sink)?,
         t if t.is_scalar() => {
             let token_ctx = tokens
                 .next_token()?
@@ -297,6 +340,7 @@ mod tests {
             json,
             true,
             &mut from_tokens,
+            &mut Strict,
         )
         .unwrap();
 

@@ -3,7 +3,7 @@ use core::range::Range;
 use crate::{
     Error, ErrorKind, Result, SyntaxOptions,
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
-    traverse::{Visitor, parse_tokens_at_depth, punctuation_at},
+    traverse::{Recover, Recovery, Visitor, parse_tokens_at_depth, punctuation_at},
 };
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -47,6 +47,18 @@ impl ObjectState {
         };
         Some(state)
     }
+
+    fn recover(self, next: Token, options: SyntaxOptions) -> Option<Recovery> {
+        let recovery = match (self, next) {
+            (ObjectState::CommaOrEnd, Token::String) => Recovery::MissingComma,
+            (ObjectState::Key | ObjectState::KeyOrEnd, Token::Comma) => Recovery::ExtraComma,
+            (ObjectState::Key, Token::ClosedCurlyBrace) if !options.trailing_commas => {
+                Recovery::TrailingComma
+            }
+            _ => return None,
+        };
+        Some(recovery)
+    }
 }
 
 fn object_error(
@@ -85,6 +97,7 @@ pub fn parse_object<'a>(
     text: &'a str,
     depth: usize,
     visitor: &mut impl Visitor<'a>,
+    sink: &mut impl Recover,
 ) -> Result<Range<usize>> {
     let Some(TokenWithContext {
         token: Token::OpenCurlyBrace,
@@ -103,15 +116,36 @@ pub fn parse_object<'a>(
         last_pair: open_start..open_start,
     };
     let mut state = ObjectState::KeyOrEnd;
+    let mut pending = None;
     while state != ObjectState::End {
         // a value is parsed from its first token, everything else is taken right away
-        let found = if state == ObjectState::Value {
-            tokens.peek_token()?.copied()
-        } else {
-            tokens.next_token()?
+        let found = match pending.take() {
+            Some(ctx) => Some(ctx),
+            None if state == ObjectState::Value => tokens.peek_token()?.copied(),
+            None => tokens.next_token()?,
         };
         let Some(next) = state.process(found.map(|ctx| ctx.token), options) else {
-            return Err(object_error(state, text, &offsets, found));
+            let error = object_error(state, text, &offsets, found);
+            let Some(ctx) = found else {
+                return Err(error);
+            };
+            let Some(recovery) = state.recover(ctx.token, options) else {
+                return Err(error);
+            };
+            sink.recover(error)?;
+            match recovery {
+                Recovery::MissingComma => {
+                    offsets.delim = ctx.range.start;
+                    state = ObjectState::Key;
+                    pending = Some(ctx);
+                }
+                Recovery::ExtraComma => {}
+                Recovery::TrailingComma => {
+                    state = ObjectState::CommaOrEnd;
+                    pending = Some(ctx);
+                }
+            }
+            continue;
         };
         let ctx = found.expect("the end of input is never accepted");
         match next {
@@ -133,7 +167,7 @@ pub fn parse_object<'a>(
             }
             ObjectState::CommaOrEnd => {
                 let value_range =
-                    parse_tokens_at_depth(tokens, options, text, false, visitor, depth + 1)?;
+                    parse_tokens_at_depth(tokens, options, text, false, visitor, sink, depth + 1)?;
                 offsets.last_pair = offsets.last_pair.start..value_range.end;
             }
         }
