@@ -1,0 +1,55 @@
+---
+source: tests/integration/commands/check.rs
+expression: output.snapshot_display()
+---
+args: ["check", "--parser", "json"]
+status: 1
+success: false
+stdin ---
+[,1 2,,3,]
+stdout ---
+
+stderr ---
+error: expected entry or closed delimiter `]`, found `,`
+ --> stdin:1:2
+  |
+1 | [,1 2,,3,]
+  | -^
+  | |
+  | expected due to `[`
+
+error: expected entry or closed delimiter `]`, found `2`
+ --> stdin:1:5
+  |
+1 | [,1 2,,3,]
+  | -   ^
+  | |
+  | expected due to `[`
+
+error: expected json value, found `,`
+ --> stdin:1:7
+  |
+1 | [,1 2,,3,]
+  |      -^
+  |      |
+  |      expected due to `,`
+  |
+help: remove the extra comma
+  |
+1 - [,1 2,,3,]
+1 + [,1 2,3,]
+  |
+
+error: expected json value, found `]`
+ --> stdin:1:10
+  |
+1 | [,1 2,,3,]
+  |         -^
+  |         |
+  |         expected due to `,`
+  |
+help: consider removing the trailing comma
+  |
+1 - [,1 2,,3,]
+1 + [,1 2,,3]
+  |

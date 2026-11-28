@@ -32,6 +32,8 @@ enum Lifecycle {
 
 struct OpenDocument {
     parsed: jjpwrgem_parse::Result<Document<String>>,
+    /// every error in source order: the recovered ones, then the one that stopped the parse.
+    errors: Vec<jjpwrgem_parse::Error>,
     syntax: SyntaxOptions,
     warned_formatting: bool,
 }
@@ -66,6 +68,10 @@ impl<S: Sink> Backend<S> {
     }
 
     fn with_document<T>(&self, uri: &Uri, f: impl FnOnce(&Document<String>) -> T) -> Option<T> {
-        self.documents.get(uri)?.parsed.as_ref().ok().map(f)
+        let open = self.documents.get(uri)?;
+        match (&open.parsed, open.errors.as_slice()) {
+            (Ok(document), []) => Some(f(document)),
+            _ => None,
+        }
     }
 }

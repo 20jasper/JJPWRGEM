@@ -18,6 +18,62 @@ error: expected key, found `,`
   |        |
   |        expected due to `,`
   |
+help: remove the extra comma
+  |
+1 - {"id":0,,,,,}
+1 + {"id":0,,,,}
+  |
+
+error: expected key, found `,`
+ --> stdin:1:10
+  |
+1 | {"id":0,,,,,}
+  |        - ^
+  |        |
+  |        expected due to `,`
+  |
+help: remove the extra comma
+  |
+1 - {"id":0,,,,,}
+1 + {"id":0,,,,}
+  |
+
+error: expected key, found `,`
+ --> stdin:1:11
+  |
+1 | {"id":0,,,,,}
+  |        -  ^
+  |        |
+  |        expected due to `,`
+  |
+help: remove the extra comma
+  |
+1 - {"id":0,,,,,}
+1 + {"id":0,,,,}
+  |
+
+error: expected key, found `,`
+ --> stdin:1:12
+  |
+1 | {"id":0,,,,,}
+  |        -   ^
+  |        |
+  |        expected due to `,`
+  |
+help: remove the extra comma
+  |
+1 - {"id":0,,,,,}
+1 + {"id":0,,,,}
+  |
+
+error: expected key, found `}`
+ --> stdin:1:13
+  |
+1 | {"id":0,,,,,}
+  |        -    ^
+  |        |
+  |        expected due to `,`
+  |
 help: consider removing the trailing comma
   |
 1 - {"id":0,,,,,}

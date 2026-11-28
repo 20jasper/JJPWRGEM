@@ -112,6 +112,29 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                     token: Token::Comma,
                     range: comma_range,
                 },
+                TokenOption(Some(ErrorToken {
+                    tag: Token::Comma, ..
+                })),
+            )
+            | ErrorKind::ExpectedValue(
+                Some(TokenWithContext {
+                    token: Token::Comma,
+                    range: comma_range,
+                }),
+                TokenOption(Some(ErrorToken {
+                    tag: Token::Comma, ..
+                })),
+            ) => vec![Patch::new(
+                "remove the extra comma",
+                *comma_range,
+                source,
+                "",
+            )],
+            ErrorKind::ExpectedKey(
+                TokenWithContext {
+                    token: Token::Comma,
+                    range: comma_range,
+                },
                 TokenOption(Some(_)),
             )
             | ErrorKind::ExpectedValue(

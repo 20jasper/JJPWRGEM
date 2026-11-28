@@ -17,3 +17,23 @@ error: expected json value, found `,`
   |   -^
   |   |
   |   expected due to `,`
+  |
+help: remove the extra comma
+  |
+1 - [1,,]
+1 + [1,]
+  |
+
+error: expected json value, found `]`
+ --> stdin:1:5
+  |
+1 | [1,,]
+  |   - ^
+  |   |
+  |   expected due to `,`
+  |
+help: consider removing the trailing comma
+  |
+1 - [1,,]
+1 + [1,]
+  |

@@ -1,0 +1,52 @@
+---
+source: tests/integration/commands/check.rs
+expression: output.snapshot_display()
+---
+args: ["check", "--parser", "json"]
+status: 1
+success: false
+stdin ---
+{"a": 1 "b": 2,, "c": }
+stdout ---
+
+stderr ---
+error: expected comma or closed curly brace, found `"b"`
+ --> stdin:1:9
+  |
+1 | {"a": 1 "b": 2,, "c": }
+  | -   --- ^^^
+  | |   |
+  | |   expected due to the preceding key/value pair
+  | object opened here by `{`
+  |
+help: is "b" a key? consider adding a comma
+  |
+1 | {"a": 1, "b": 2,, "c": }
+  |        +
+
+error: expected key, found `,`
+ --> stdin:1:16
+  |
+1 | {"a": 1 "b": 2,, "c": }
+  |               -^
+  |               |
+  |               expected due to `,`
+  |
+help: remove the extra comma
+  |
+1 - {"a": 1 "b": 2,, "c": }
+1 + {"a": 1 "b": 2, "c": }
+  |
+
+error: expected json value, found `}`
+ --> stdin:1:23
+  |
+1 | {"a": 1 "b": 2,, "c": }
+  |                     - ^
+  |                     |
+  |                     expected due to `:`
+  |
+help: consider adding the missing open curly brace
+  |
+1 | {"a": 1 "b": 2,, "c": {}
+  |                       +

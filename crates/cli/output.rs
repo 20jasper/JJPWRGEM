@@ -34,6 +34,18 @@ impl Output {
             exit_code: ExitCode::FAILURE,
         }
     }
+
+    pub fn failure_diagnostics(errors: &[jjpwrgem_parse::Error], style: Style) -> Self {
+        let rendered = errors
+            .iter()
+            .map(|error| style.render_diagnostic(Diagnostic::from(error)))
+            .collect::<Vec<_>>();
+        Output {
+            stdout: None,
+            stderr: Some(rendered.join("\n\n")),
+            exit_code: ExitCode::FAILURE,
+        }
+    }
 }
 
 impl Debug for Output {

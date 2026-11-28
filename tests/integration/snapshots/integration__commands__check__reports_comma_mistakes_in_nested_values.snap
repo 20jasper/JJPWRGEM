@@ -1,0 +1,61 @@
+---
+source: tests/integration/commands/check.rs
+expression: output.snapshot_display()
+---
+args: ["check", "--parser", "json"]
+status: 1
+success: false
+stdin ---
+{"a": [1 2, {"b": 1,, "c": [3,]}], "d": {"e": 1 "f": 2}}
+stdout ---
+
+stderr ---
+error: expected entry or closed delimiter `]`, found `2`
+ --> stdin:1:10
+  |
+1 | {"a": [1 2, {"b": 1,, "c": [3,]}], "d": {"e": 1 "f": 2}}
+  |       -  ^
+  |       |
+  |       expected due to `[`
+
+error: expected key, found `,`
+ --> stdin:1:21
+  |
+1 | {"a": [1 2, {"b": 1,, "c": [3,]}], "d": {"e": 1 "f": 2}}
+  |                    -^
+  |                    |
+  |                    expected due to `,`
+  |
+help: remove the extra comma
+  |
+1 - {"a": [1 2, {"b": 1,, "c": [3,]}], "d": {"e": 1 "f": 2}}
+1 + {"a": [1 2, {"b": 1, "c": [3,]}], "d": {"e": 1 "f": 2}}
+  |
+
+error: expected json value, found `]`
+ --> stdin:1:31
+  |
+1 | {"a": [1 2, {"b": 1,, "c": [3,]}], "d": {"e": 1 "f": 2}}
+  |                              -^
+  |                              |
+  |                              expected due to `,`
+  |
+help: consider removing the trailing comma
+  |
+1 - {"a": [1 2, {"b": 1,, "c": [3,]}], "d": {"e": 1 "f": 2}}
+1 + {"a": [1 2, {"b": 1,, "c": [3]}], "d": {"e": 1 "f": 2}}
+  |
+
+error: expected comma or closed curly brace, found `"f"`
+ --> stdin:1:49
+  |
+1 | {"a": [1 2, {"b": 1,, "c": [3,]}], "d": {"e": 1 "f": 2}}
+  |                                         -   --- ^^^
+  |                                         |   |
+  |                                         |   expected due to the preceding key/value pair
+  |                                         object opened here by `{`
+  |
+help: is "f" a key? consider adding a comma
+  |
+1 | {"a": [1 2, {"b": 1,, "c": [3,]}], "d": {"e": 1, "f": 2}}
+  |                                                +

@@ -84,6 +84,11 @@ fn docs(#[case] input: &str, #[case] postfix: &str) {
 #[case("jsonc_accepts_line_comment", OBJECT_LINE_COMMENT, true)]
 #[case("jsonc_accepts_block_comment", OBJECT_BLOCK_COMMENT, true)]
 #[case("jsonc_accepts_trailing_commas", r#"{"a": [1, 2,], }"#, true)]
+#[case(
+    "jsonc_accepts_nested_trailing_commas",
+    r#"{"a": [1,], "b": {"c": 1,},}"#,
+    true
+)]
 #[case("jsonc_rejects_missing_colon", OBJECT_MISSING_COLON, false)]
 #[case(
     "jsonc_rejects_unclosed_block_comment",
@@ -105,6 +110,42 @@ fn json_rejects_comments() {
         "json_rejects_comments",
         ["check", "--parser", "json"],
         Some(OBJECT_LINE_COMMENT.as_bytes()),
+        false
+    );
+}
+
+#[rstest]
+#[case(
+    "reports_every_comma_error",
+    r#"{"a": [1 2,,3,], "b": 1 "c": 2,}"#,
+    "json"
+)]
+#[case(
+    "reports_every_comma_error_jsonc",
+    r#"{"a": [1 2,,3,], "b": 1 "c": 2,}"#,
+    "jsonc"
+)]
+#[case(
+    "reports_every_comma_mistake_in_an_object",
+    r#"{,"a": 1 "b": 2,, "c": 3,}"#,
+    "json"
+)]
+#[case("reports_every_comma_mistake_in_an_array", "[,1 2,,3,]", "json")]
+#[case(
+    "reports_comma_mistakes_in_nested_values",
+    r#"{"a": [1 2, {"b": 1,, "c": [3,]}], "d": {"e": 1 "f": 2}}"#,
+    "json"
+)]
+#[case(
+    "reports_comma_errors_then_unrecoverable",
+    r#"{"a": 1 "b": 2,, "c": }"#,
+    "json"
+)]
+fn reports_every_recovered_error(#[case] name: &str, #[case] input: &str, #[case] parser: &str) {
+    assert_cli_snapshot!(
+        name,
+        ["check", "--parser", parser],
+        Some(input.as_bytes()),
         false
     );
 }

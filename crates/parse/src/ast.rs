@@ -126,16 +126,13 @@ impl<S: AsRef<str>> Document<S> {
         Ok(Self { source, root })
     }
 
-    pub fn parse_tolerant(source: S, options: SyntaxOptions) -> (Option<Self>, Vec<Error>) {
-        let mut errors = Vec::new();
+    /// the `Result` is shaped like [`Self::parse`], with the error that stopped the parse. the `Vec` holds only the errors recovered before it.
+    pub fn parse_tolerant(source: S, options: SyntaxOptions) -> (Result<Self>, Vec<Error>) {
+        let mut recovered = Vec::new();
         let text = source.as_ref();
-        match parse_at_with(text, 0..text.len(), options, &mut errors).map(|doc| doc.root) {
-            Ok(root) => (Some(Self { source, root }), errors),
-            Err(error) => {
-                errors.push(error);
-                (None, errors)
-            }
-        }
+        let parsed =
+            parse_at_with(text, 0..text.len(), options, &mut recovered).map(|doc| doc.root);
+        (parsed.map(|root| Self { source, root }), recovered)
     }
 
     #[inline]

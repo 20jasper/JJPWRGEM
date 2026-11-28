@@ -110,3 +110,13 @@ fn docs(#[case] args: &[&str], #[case] input: &str, #[case] postfix: &str) {
         cli_snapshot!(format!("format_{postfix}"), output.docs_display_stdin());
     });
 }
+
+#[test]
+fn rejects_every_comma_error() {
+    assert_cli_snapshot!(
+        "rejects_every_comma_error",
+        ["format"],
+        Some(br#"{"a": 1 "b": 2,, "c": 3,}"#),
+        false
+    );
+}
