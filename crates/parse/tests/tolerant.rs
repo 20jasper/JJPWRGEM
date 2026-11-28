@@ -43,3 +43,29 @@ fn valid_input_parses_the_same_with_no_errors(#[case] source: &str) {
     assert_eq!(doc.ok(), Document::parse(source, SyntaxOptions::JSON).ok());
     assert_eq!(errors, []);
 }
+
+#[rstest]
+#[case::missing_commas_in_array("[1 2 3]", SyntaxOptions::JSON, 2, true)]
+#[case::missing_commas_in_nested_values(
+    r#"{"a":[1 2,{"b":1 "c":2}],"d":{"e":1 "f":2}}"#,
+    SyntaxOptions::JSON,
+    3,
+    true
+)]
+#[case::recoverable_then_unrecoverable(r#"{"a":1 "b":2,, "c":}"#, SyntaxOptions::JSON, 3, false)]
+#[case::jsonc_accepts_nested_trailing_commas(
+    r#"{"a":[1,],"b":{"c":1,},}"#,
+    SyntaxOptions::JSONC,
+    0,
+    true
+)]
+fn reports_every_error_in_one_pass(
+    #[case] source: &str,
+    #[case] options: SyntaxOptions,
+    #[case] error_count: usize,
+    #[case] recovered: bool,
+) {
+    let (doc, errors) = Document::parse_tolerant(source, options);
+    assert_eq!(errors.len(), error_count);
+    assert_eq!(doc.is_ok(), recovered);
+}

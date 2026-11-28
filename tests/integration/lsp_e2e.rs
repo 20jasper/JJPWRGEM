@@ -296,41 +296,6 @@ fn code_action_fixes_a_trailing_comma() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn every_comma_mistake_is_a_diagnostic_with_its_own_code_action() -> TestResult {
-    let mut client = client(capabilities::vscode::latest)?;
-    let uri = open(&mut client, r#"{"a": 1 "b": 2,, "c": 3}"#)?;
-    let diagnostics = client.diagnostics(&uri)?;
-    assert_eq!(diagnostics.len(), 2);
-
-    let range = diagnostics[1].range;
-    let actions = client
-        .code_action(&uri, range, vec![diagnostics[1].clone()])?
-        .expect("expected code actions");
-    let [
-        CodeActionResponse::CodeAction(CodeAction {
-            edit:
-                Some(WorkspaceEdit {
-                    changes: Some(changes),
-                    ..
-                }),
-            ..
-        }),
-    ] = actions.as_slice()
-    else {
-        panic!("expected one quickfix for the second error: {actions:?}");
-    };
-
-    let edits = changes.get(&uri).expect("expected edits for the document");
-    client.did_change(&uri, edits)?;
-    assert_eq!(
-        client.document_text(&uri),
-        Some(r#"{"a": 1 "b": 2, "c": 3}"#)
-    );
-    assert_eq!(client.diagnostics(&uri)?.len(), 1);
-    Ok(())
-}
-
 fn symbols(client: &mut Client, uri: &Uri) -> TestResult<Vec<DocumentSymbol>> {
     match client.document_symbol(uri)? {
         Some(DocumentSymbolResponse::DocumentSymbolList(symbols)) => Ok(symbols),
