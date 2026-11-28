@@ -126,7 +126,7 @@ impl<S: AsRef<str>> Document<S> {
         Ok(Self { source, root })
     }
 
-    /// every error is in the `Vec`: the recovered ones, then the one that stopped the parse. the source is handed back as `Err` when the parse stopped.
+    /// returns `Document` on success and `S` on failure to avoid consuming it 
     pub fn parse_tolerant(
         source: S,
         options: SyntaxOptions,
