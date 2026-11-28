@@ -126,14 +126,8 @@ fn json_rejects_comments() {
     "jsonc"
 )]
 #[case(
-    "reports_every_comma_mistake_in_an_object",
-    r#"{,"a": 1 "b": 2,, "c": 3,}"#,
-    "json"
-)]
-#[case("reports_every_comma_mistake_in_an_array", "[,1 2,,3,]", "json")]
-#[case(
     "reports_comma_mistakes_in_nested_values",
-    r#"{"a": [1 2, {"b": 1,, "c": [3,]}], "d": {"e": 1 "f": 2}}"#,
+    r#"{"a": [,1 2, {,"b": 1,, "c": [3,]}], "d": {"e": 1 "f": 2}}"#,
     "json"
 )]
 #[case(

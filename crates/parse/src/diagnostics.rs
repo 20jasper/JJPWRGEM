@@ -112,9 +112,7 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                     token: Token::Comma,
                     range: comma_range,
                 },
-                TokenOption(Some(ErrorToken {
-                    tag: Token::Comma, ..
-                })),
+                TokenOption(Some(ErrorToken { tag, .. })),
             )
             | ErrorKind::ExpectedValue(
                 Some(TokenWithContext {
@@ -122,36 +120,16 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                     range: comma_range,
                 }),
                 TokenOption(Some(ErrorToken {
-                    tag: Token::Comma, ..
-                })),
-            ) => vec![Patch::new(
-                "remove the extra comma",
-                *comma_range,
-                source,
-                "",
-            )],
-            ErrorKind::ExpectedKey(
-                TokenWithContext {
-                    token: Token::Comma,
-                    range: comma_range,
-                },
-                TokenOption(Some(_)),
-            )
-            | ErrorKind::ExpectedValue(
-                Some(TokenWithContext {
-                    token: Token::Comma,
-                    range: comma_range,
-                }),
-                TokenOption(Some(ErrorToken {
-                    tag: Token::ClosedSquareBracket,
+                    tag: tag @ (Token::Comma | Token::ClosedSquareBracket),
                     ..
                 })),
-            ) => vec![Patch::new(
-                "consider removing the trailing comma",
-                *comma_range,
-                source,
-                "",
-            )],
+            ) => {
+                let help = match tag {
+                    Token::Comma => "remove the extra comma",
+                    _ => "consider removing the trailing comma",
+                };
+                vec![Patch::new(help, *comma_range, source, "")]
+            }
             ErrorKind::ExpectedKey(
                 TokenWithContext {
                     token: Token::Comma,

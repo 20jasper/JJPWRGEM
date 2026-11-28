@@ -126,18 +126,18 @@ impl<S: AsRef<str>> Document<S> {
         Ok(Self { source, root })
     }
 
-    /// every error is in the `Vec`: the recovered ones, then the one that stopped the parse. the document is `None` when the parse stopped.
-    pub fn parse_tolerant(source: S, options: SyntaxOptions) -> (Option<Self>, Vec<Error>) {
+    /// every error is in the `Vec`: the recovered ones, then the one that stopped the parse. the source is handed back as `Err` when the parse stopped.
+    pub fn parse_tolerant(
+        source: S,
+        options: SyntaxOptions,
+    ) -> (std::result::Result<Self, S>, Vec<Error>) {
         let mut errors = Vec::new();
         let text = source.as_ref();
         match parse_at_with(text, 0..text.len(), options, &mut errors) {
-            Ok(doc) => {
-                let root = doc.root;
-                (Some(Self { source, root }), errors)
-            }
+            Ok(Document { root, .. }) => (Ok(Self { source, root }), errors),
             Err(error) => {
                 errors.push(error);
-                (None, errors)
+                (Err(source), errors)
             }
         }
     }

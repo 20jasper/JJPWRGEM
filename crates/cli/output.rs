@@ -27,14 +27,6 @@ impl Output {
         }
     }
 
-    pub fn failure_diagnostic(diagnostic: Diagnostic<'_>, style: Style) -> Self {
-        Output {
-            stdout: None,
-            stderr: Some(style.render_diagnostic(diagnostic)),
-            exit_code: ExitCode::FAILURE,
-        }
-    }
-
     pub fn failure_diagnostics(errors: &[jjpwrgem_parse::Error], style: Style) -> Self {
         let mut rendered = errors
             .iter()

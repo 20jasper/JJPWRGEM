@@ -114,9 +114,7 @@ fn format_input(json: &str, style: Style, request: &FormatRequest) -> Output {
                 &validate_str_tolerant(json, SyntaxOptions::JSON),
                 style,
             ),
-            FormatRequest::Jsonlines(_) => {
-                Output::failure_diagnostic(Diagnostic::from(&error), style)
-            }
+            FormatRequest::Jsonlines(_) => Output::failure_diagnostics(&[error], style),
         },
     }
 }
@@ -131,7 +129,7 @@ pub fn check(json: &str, style: Style, syntax: SyntaxOptions) -> Output {
 fn check_jsonlines(json: &str, style: Style) -> Output {
     match jjpwrgem_parse::jsonlines::parse(json) {
         Ok(_) => Output::success(""),
-        Err(e) => Output::failure_diagnostic(Diagnostic::from(&e), style),
+        Err(e) => Output::failure_diagnostics(&[e], style),
     }
 }
 

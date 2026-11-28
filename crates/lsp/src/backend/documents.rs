@@ -68,13 +68,9 @@ impl<S: Sink> Backend<S> {
             return;
         };
 
-        let source = match open.parsed {
-            Some(document) => Some(document.into_source()),
-            None => open.errors.pop().map(|error| error.into_source_text()),
-        };
-        let Some(mut text) = source else {
-            self.warn(format!("no source text for document: {uri:?}"));
-            return;
+        let mut text = match open.parsed {
+            Ok(document) => document.into_source(),
+            Err(source) => source,
         };
         for change in params.content_changes {
             let positions = Positions::new(&text, self.position_encoding);
@@ -114,7 +110,7 @@ impl<S: Sink> Backend<S> {
         uri: &Uri,
         text: String,
         syntax: SyntaxOptions,
-    ) -> (Option<Document<String>>, Vec<jjpwrgem_parse::Error>) {
+    ) -> (Result<Document<String>, String>, Vec<jjpwrgem_parse::Error>) {
         let (parsed, errors) = Document::parse_tolerant(text, syntax);
         if !self.client_pulls_diagnostics {
             let diagnostics = diagnostics_for(uri, &errors, self.position_encoding);
