@@ -97,3 +97,36 @@ fn reports_every_error_in_one_pass(
     assert_eq!(errors.len(), error_count);
     assert_eq!(doc.is_ok(), recovered);
 }
+
+fn span_of(node: Node<'_>) -> std::ops::Range<usize> {
+    let span = node.span();
+    span.start..span.end
+}
+
+#[rstest]
+#[case::unclosed_array("[1,2", SyntaxOptions::JSON, 0..4)]
+#[case::only_the_open_bracket("[", SyntaxOptions::JSON, 0..1)]
+#[case::trailing_whitespace("[1   ", SyntaxOptions::JSON, 0..5)]
+#[case::trailing_comment("[1 // c", SyntaxOptions::JSONC, 0..7)]
+#[case::object_trailing_comment(r#"{"a":1 // c"#, SyntaxOptions::JSONC, 0..11)]
+#[case::after_extra_comma("[1,,  ", SyntaxOptions::JSONC, 0..6)]
+#[case::multibyte_value(r#"["é""#, SyntaxOptions::JSON, 0..5)]
+#[case::multibyte_key(r#"{"é":"ü"  "#, SyntaxOptions::JSON, 0..12)]
+#[case::closed_array("[1,2]", SyntaxOptions::JSON, 0..5)]
+fn recovered_container_ends_at_end_of_input(
+    #[case] source: &str,
+    #[case] options: SyntaxOptions,
+    #[case] span: std::ops::Range<usize>,
+) {
+    let (doc, _) = Document::parse_tolerant(source, options);
+    assert_eq!(span_of(doc.expect("recovered").root()), span);
+}
+
+#[test]
+fn nested_unclosed_containers_end_together() {
+    let (doc, _) = Document::parse_tolerant(r#"{"a":[1"#, SyntaxOptions::JSON);
+    let doc = doc.expect("recovered");
+    assert_eq!(span_of(doc.root()), 0..7);
+    let inner = doc.root().as_object().and_then(|object| object.get("a"));
+    assert_eq!(inner.map(span_of), Some(5..7));
+}

@@ -4,7 +4,7 @@ use crate::{
     Error, Result, SyntaxOptions,
     error::raw,
     tokens::TokenStream,
-    traverse::{Strict, Visitor, parse_tokens},
+    traverse::{Close, Strict, Visitor, parse_tokens},
 };
 
 #[derive(Debug)]
@@ -16,11 +16,11 @@ impl<'a> Visitor<'a> for NoopVisitor {
     #[inline]
     fn on_object_key(&mut self, _range: Range<usize>, _key: &'a str) {}
     #[inline]
-    fn on_object_close(&mut self, _range: Range<usize>) {}
+    fn on_object_close(&mut self, _close: Close) {}
     #[inline]
     fn on_array_open(&mut self, _range: Range<usize>) {}
     #[inline]
-    fn on_array_close(&mut self, _range: Range<usize>) {}
+    fn on_array_close(&mut self, _close: Close) {}
     #[inline]
     fn on_null(&mut self, _range: Range<usize>) {}
     #[inline]

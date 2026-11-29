@@ -5,7 +5,7 @@ use crate::{
     ast::Document,
     format::Emitter,
     tokens::TokenStream,
-    traverse::{Strict, Visitor, parse_tokens, visit_document},
+    traverse::{Close, Strict, Visitor, parse_tokens, visit_document},
 };
 
 pub fn uglify_str(json: &str) -> Result<String> {
@@ -65,7 +65,7 @@ impl<'a> Visitor<'a> for UglifyEmitVisitor {
     }
 
     #[inline]
-    fn on_object_close(&mut self, _range: Range<usize>) {
+    fn on_object_close(&mut self, _close: Close) {
         self.emit_object_close();
     }
 
@@ -75,7 +75,7 @@ impl<'a> Visitor<'a> for UglifyEmitVisitor {
     }
 
     #[inline]
-    fn on_array_close(&mut self, _range: Range<usize>) {
+    fn on_array_close(&mut self, _close: Close) {
         self.emit_array_close();
     }
 

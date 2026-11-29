@@ -4,7 +4,7 @@ use crate::{
     SyntaxOptions,
     error::{ErrorKind, raw},
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
-    traverse::{Recover, Visitor, parse_tokens_at_depth, punctuation_at},
+    traverse::{Close, Recover, Visitor, parse_tokens_at_depth, punctuation_at},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -154,9 +154,9 @@ pub fn parse_array<'a>(
                 }
                 ArrayRecovery::Trailing => state = ArrayState::CommaOrEnd,
                 ArrayRecovery::MissingClose => {
-                    let end = tokens.pos();
-                    visitor.on_array_close(end..end);
-                    state = ArrayState::End;
+                    let at = tokens.pos();
+                    visitor.on_array_close(Close::Missing { at });
+                    return Ok(open_start..at);
                 }
             }
             continue;
@@ -164,7 +164,7 @@ pub fn parse_array<'a>(
         match next {
             ArrayState::End => {
                 tokens.next_token()?;
-                visitor.on_array_close(ctx.range);
+                visitor.on_array_close(Close::Bracket(ctx.range));
             }
             ArrayState::Value | ArrayState::ValueOrEnd => {
                 tokens.next_token()?;
@@ -182,6 +182,5 @@ pub fn parse_array<'a>(
         state = next;
     }
 
-    // the cursor sits right after the closing `]`
     Ok(open_start..tokens.pos())
 }

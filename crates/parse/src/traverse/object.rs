@@ -4,7 +4,7 @@ use crate::{
     ErrorKind, SyntaxOptions,
     error::raw,
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
-    traverse::{Recover, Visitor, parse_tokens_at_depth, punctuation_at},
+    traverse::{Close, Recover, Visitor, parse_tokens_at_depth, punctuation_at},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -178,15 +178,15 @@ pub fn parse_object<'a>(
                     state = ObjectState::Value;
                 }
                 ObjectRecovery::MissingClose => {
-                    let end = tokens.pos();
-                    visitor.on_object_close(end..end);
-                    state = ObjectState::End;
+                    let at = tokens.pos();
+                    visitor.on_object_close(Close::Missing { at });
+                    return Ok(open_start..at);
                 }
             }
             continue;
         };
         match next {
-            ObjectState::End => visitor.on_object_close(ctx.range),
+            ObjectState::End => visitor.on_object_close(Close::Bracket(ctx.range)),
             ObjectState::Key | ObjectState::KeyOrEnd => {
                 offsets.delim = ctx.range.start;
             }
@@ -212,6 +212,5 @@ pub fn parse_object<'a>(
         state = next;
     }
 
-    // the cursor sits right after the closing `}`
     Ok(open_start..tokens.pos())
 }

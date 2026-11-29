@@ -10,13 +10,19 @@ use crate::{
     traverse::{array::parse_array, object::parse_object},
 };
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Close {
+    Bracket(Range<usize>),
+    Missing { at: usize },
+}
+
 pub trait Visitor<'a> {
     fn on_object_open(&mut self, range: Range<usize>);
     fn on_object_key(&mut self, range: Range<usize>, key: &'a str);
     fn on_object_key_val_delim(&mut self);
-    fn on_object_close(&mut self, range: Range<usize>);
+    fn on_object_close(&mut self, close: Close);
     fn on_array_open(&mut self, range: Range<usize>);
-    fn on_array_close(&mut self, range: Range<usize>);
+    fn on_array_close(&mut self, close: Close);
     fn on_null(&mut self, range: Range<usize>);
     fn on_string(&mut self, range: Range<usize>, value: &'a str);
     fn on_mantissa(&mut self, range: Range<usize>, mantissa: &'a str);
@@ -215,7 +221,7 @@ pub(crate) fn visit_value<'a>(
                 },
                 |visitor, _| visitor.on_item_delim(),
             );
-            visitor.on_object_close(r.end - 1..r.end);
+            visitor.on_object_close(Close::Bracket(r.end - 1..r.end));
         }
         Value::Array(r, items) => {
             visitor.on_array_open(r.start..r.start + 1);
@@ -225,7 +231,7 @@ pub(crate) fn visit_value<'a>(
                 |visitor, val| visit_value(source, val, visitor),
                 |visitor, _| visitor.on_item_delim(),
             );
-            visitor.on_array_close(r.end - 1..r.end);
+            visitor.on_array_close(Close::Bracket(r.end - 1..r.end));
         }
     }
 }
@@ -240,9 +246,9 @@ mod tests {
         ObjectOpen(Range<usize>),
         ObjectKey(Range<usize>),
         ObjectKeyValDelim,
-        ObjectClose(Range<usize>),
+        ObjectClose(Close),
         ArrayOpen(Range<usize>),
-        ArrayClose(Range<usize>),
+        ArrayClose(Close),
         Null(Range<usize>),
         String(Range<usize>),
         Mantissa(Range<usize>),
@@ -269,16 +275,16 @@ mod tests {
             self.events.push(Event::ObjectKeyValDelim);
         }
 
-        fn on_object_close(&mut self, range: Range<usize>) {
-            self.events.push(Event::ObjectClose(range));
+        fn on_object_close(&mut self, close: Close) {
+            self.events.push(Event::ObjectClose(close));
         }
 
         fn on_array_open(&mut self, range: Range<usize>) {
             self.events.push(Event::ArrayOpen(range));
         }
 
-        fn on_array_close(&mut self, range: Range<usize>) {
-            self.events.push(Event::ArrayClose(range));
+        fn on_array_close(&mut self, close: Close) {
+            self.events.push(Event::ArrayClose(close));
         }
 
         fn on_null(&mut self, range: Range<usize>) {
@@ -321,13 +327,13 @@ mod tests {
             Event::ObjectKeyValDelim,
             Event::Mantissa(15..16),
             Event::Exponent(17..18),
-            Event::ObjectClose(18..19),
-            Event::ArrayClose(19..20),
+            Event::ObjectClose(Close::Bracket(18..19)),
+            Event::ArrayClose(Close::Bracket(19..20)),
             Event::ItemDelim,
             Event::ObjectKey(22..23),
             Event::ObjectKeyValDelim,
             Event::Boolean(25..29, true),
-            Event::ObjectClose(29..30),
+            Event::ObjectClose(Close::Bracket(29..30)),
         ];
 
         let mut from_tokens: RecordingVisitor = RecordingVisitor::default();
