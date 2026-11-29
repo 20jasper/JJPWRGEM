@@ -229,6 +229,8 @@ pub fn parse_string(input: &str, pos: usize) -> raw::Result<TokenWithContext> {
 }
 
 /// Slower variant of [`find_string_end`] providing more precise error diagnostics
+#[cold]
+#[inline(never)]
 fn invalid_string_error(input: &str, pos: usize) -> raw::Error {
     let mut chars = input[pos..]
         .char_indices()
