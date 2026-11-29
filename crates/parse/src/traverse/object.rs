@@ -36,7 +36,10 @@ enum ObjectRecovery {
 impl ObjectRecovery {
     fn repair(&self) -> Repair {
         match *self {
-            ObjectRecovery::MissingComma { at, .. } => Repair::InsertObjectComma { at },
+            ObjectRecovery::MissingComma { found, at } => Repair::InsertObjectComma {
+                at,
+                key: found.range,
+            },
             ObjectRecovery::ExtraComma { comma, kind } => Repair::RemoveComma { span: comma, kind },
             ObjectRecovery::TrailingComma { comma, .. } => Repair::RemoveComma {
                 span: byte_range(comma),

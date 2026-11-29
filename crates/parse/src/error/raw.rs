@@ -21,7 +21,7 @@ pub(crate) enum CommaKind {
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub(crate) enum Repair {
     InsertArrayComma { at: usize },
-    InsertObjectComma { at: usize },
+    InsertObjectComma { at: usize, key: Range<usize> },
     RemoveComma { span: Range<usize>, kind: CommaKind },
     InsertColon { at: usize },
     InsertClose { at: usize, closer: char },

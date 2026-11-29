@@ -128,16 +128,13 @@ fn exponent_patch_suggestions(exponent_range: Range<usize>, source: Source<'_>) 
     ]
 }
 
-fn repair_patch<'a>(repair: Repair, error: &'a Error, source: Source<'a>) -> Patch<'a> {
+fn repair_patch<'a>(repair: Repair, source_text: &str, source: Source<'a>) -> Patch<'a> {
     match repair {
         Repair::InsertArrayComma { at } => {
             Patch::new("insert the missing comma", at..at, source, ",")
         }
-        Repair::InsertObjectComma { at } => Patch::new(
-            format!(
-                "is {} a key? consider adding a comma",
-                &error.source_text[error.range]
-            ),
+        Repair::InsertObjectComma { at, key } => Patch::new(
+            format!("is {} a key? consider adding a comma", &source_text[key]),
             at..at,
             source,
             ",",
@@ -366,7 +363,7 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
             0..0,
             error
                 .repair
-                .map(|repair| repair_patch(repair, error, source)),
+                .map(|repair| repair_patch(repair, &error.source_text, source)),
         );
         patches
     }
