@@ -126,7 +126,7 @@ impl<S: AsRef<str>> Document<S> {
         Ok(Self { source, root })
     }
 
-    /// returns `Document` on success and `S` on failure to avoid consuming it 
+    /// returns `Document` on success and `S` on failure to avoid consuming it
     pub fn parse_tolerant(
         source: S,
         options: SyntaxOptions,
