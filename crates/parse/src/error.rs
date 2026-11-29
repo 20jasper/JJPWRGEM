@@ -149,91 +149,101 @@ pub(crate) fn attach_shared_source(errors: Vec<RawError>, text: &str) -> Vec<Err
 /// the name diagnostics show for the text an [`Error`] points into
 pub(crate) const STDIN: &str = "stdin";
 
-/// a parse failure that has not been paired with its source text yet.
-///
-/// the parser produces these and the public entry points, which hold the text,
-/// turn them into an [`Error`] with [`RawError::with_source`], so a text is
-/// never copied per error.
-// boxed for the same reason as `Error`: it keeps the happy path `Result` small
-#[doc(hidden)]
-#[derive(Debug, PartialEq, Eq, Clone)]
-pub struct RawError(Box<RawErrorInner>);
+// lives in a private module so it can't be named outside the crate, even though
+// the `bench` feature's public token stream yields it
+mod raw {
+    use super::{
+        Arc, CharWithContext, Error, ErrorInner, ErrorKind, ErrorToken, JsonCharOption, Range,
+        STDIN, TokenOption, TokenWithContext, trim_end_whitespace,
+    };
 
-#[derive(Debug, PartialEq, Eq, Clone)]
-struct RawErrorInner {
-    kind: ErrorKind,
-    range: Range<usize>,
+    /// a parse failure that has not been paired with its source text yet.
+    ///
+    /// the parser produces these and the public entry points, which hold the text,
+    /// turn them into an [`Error`] with [`RawError::with_source`], so a text is
+    /// never copied per error.
+    // boxed for the same reason as `Error`: it keeps the happy path `Result` small
+    #[derive(Debug, PartialEq, Eq, Clone)]
+    pub struct RawError(Box<RawErrorInner>);
+
+    #[derive(Debug, PartialEq, Eq, Clone)]
+    struct RawErrorInner {
+        kind: ErrorKind,
+        range: Range<usize>,
+    }
+
+    pub(crate) type RawResult<T> = std::result::Result<T, RawError>;
+
+    impl RawError {
+        pub(crate) fn new(kind: ErrorKind, range: Range<usize>) -> Self {
+            Self(Box::new(RawErrorInner { kind, range }))
+        }
+
+        pub(crate) fn from_unterminated(kind: ErrorKind, text: &str) -> Self {
+            let trimmed = trim_end_whitespace(text);
+            let last_char_start = trimmed.char_indices().next_back().map_or(0, |(i, _)| i);
+            Self::new(kind, last_char_start..trimmed.len())
+        }
+
+        pub(crate) fn from_maybe_token_with_context<F>(
+            f: F,
+            maybe_token: Option<TokenWithContext>,
+            text: &str,
+        ) -> Self
+        where
+            F: Fn(TokenOption) -> ErrorKind,
+        {
+            if let Some(twc) = maybe_token {
+                Self::new(
+                    f(TokenOption(Some(ErrorToken::new(
+                        twc.token, twc.range, text,
+                    )))),
+                    twc.range,
+                )
+            } else {
+                Self::from_unterminated(f(None.into()), text)
+            }
+        }
+
+        pub(crate) fn from_maybe_json_char_with_context<F>(
+            f: F,
+            maybe_c: Option<CharWithContext>,
+            text: &str,
+        ) -> Self
+        where
+            F: Fn(JsonCharOption) -> ErrorKind,
+        {
+            if let Some(CharWithContext(r, c)) = maybe_c {
+                Self::new(f(Some(c).into()), r)
+            } else {
+                Self::from_unterminated(f(None.into()), text)
+            }
+        }
+
+        /// pairs the error with the text it came from.
+        #[cold]
+        #[inline(never)]
+        pub(crate) fn with_source(self, text: &str) -> Error {
+            self.with_shared_source(Arc::from(text))
+        }
+
+        /// pairs the error with a text that other errors of the same parse share.
+        #[cold]
+        #[inline(never)]
+        pub(crate) fn with_shared_source(self, text: Arc<str>) -> Error {
+            let RawErrorInner { kind, range } = *self.0;
+            ErrorInner {
+                kind,
+                range,
+                source_text: text,
+                source_name: STDIN,
+            }
+            .into()
+        }
+    }
 }
 
-pub(crate) type RawResult<T> = std::result::Result<T, RawError>;
-
-impl RawError {
-    pub(crate) fn new(kind: ErrorKind, range: Range<usize>) -> Self {
-        Self(Box::new(RawErrorInner { kind, range }))
-    }
-
-    pub(crate) fn from_unterminated(kind: ErrorKind, text: &str) -> Self {
-        let trimmed = trim_end_whitespace(text);
-        let last_char_start = trimmed.char_indices().next_back().map_or(0, |(i, _)| i);
-        Self::new(kind, last_char_start..trimmed.len())
-    }
-
-    pub(crate) fn from_maybe_token_with_context<F>(
-        f: F,
-        maybe_token: Option<TokenWithContext>,
-        text: &str,
-    ) -> Self
-    where
-        F: Fn(TokenOption) -> ErrorKind,
-    {
-        if let Some(twc) = maybe_token {
-            Self::new(
-                f(TokenOption(Some(ErrorToken::new(
-                    twc.token, twc.range, text,
-                )))),
-                twc.range,
-            )
-        } else {
-            Self::from_unterminated(f(None.into()), text)
-        }
-    }
-
-    pub(crate) fn from_maybe_json_char_with_context<F>(
-        f: F,
-        maybe_c: Option<CharWithContext>,
-        text: &str,
-    ) -> Self
-    where
-        F: Fn(JsonCharOption) -> ErrorKind,
-    {
-        if let Some(CharWithContext(r, c)) = maybe_c {
-            Self::new(f(Some(c).into()), r)
-        } else {
-            Self::from_unterminated(f(None.into()), text)
-        }
-    }
-
-    /// pairs the error with the text it came from.
-    #[cold]
-    #[inline(never)]
-    pub(crate) fn with_source(self, text: &str) -> Error {
-        self.with_shared_source(Arc::from(text))
-    }
-
-    /// pairs the error with a text that other errors of the same parse share.
-    #[cold]
-    #[inline(never)]
-    pub(crate) fn with_shared_source(self, text: Arc<str>) -> Error {
-        let RawErrorInner { kind, range } = *self.0;
-        ErrorInner {
-            kind,
-            range,
-            source_text: text,
-            source_name: STDIN,
-        }
-        .into()
-    }
-}
+pub(crate) use raw::{RawError, RawResult};
 
 #[derive(Debug, PartialEq, Eq, Display, Clone)]
 // box inner error for performance--a Rust enum is as large as the largest
