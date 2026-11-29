@@ -134,7 +134,6 @@ fn closing_delimiter_for_open(token: Token) -> Option<JsonChar> {
     }
 }
 
-/// pairs every error with the one copy of `text` they share, which is only made when there are errors.
 pub(crate) fn attach_shared_source(errors: Vec<RawError>, text: &str) -> Vec<Error> {
     if errors.is_empty() {
         return Vec::new();
@@ -146,15 +145,8 @@ pub(crate) fn attach_shared_source(errors: Vec<RawError>, text: &str) -> Vec<Err
         .collect()
 }
 
-/// the name diagnostics show for the text an [`Error`] points into
 pub(crate) const STDIN: &str = "stdin";
 
-/// a parse failure that has not been paired with its source text yet.
-///
-/// the parser produces these and the public entry points, which hold the text,
-/// turn them into an [`Error`] with [`RawError::with_source`], so a text is
-/// never copied per error.
-// boxed for the same reason as `Error`: it keeps the happy path `Result` small
 #[doc(hidden)]
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct RawError(Box<RawErrorInner>);
@@ -213,14 +205,12 @@ impl RawError {
         }
     }
 
-    /// pairs the error with the text it came from.
     #[cold]
     #[inline(never)]
     pub(crate) fn with_source(self, text: &str) -> Error {
         self.with_shared_source(Arc::from(text))
     }
 
-    /// pairs the error with a text that other errors of the same parse share.
     #[cold]
     #[inline(never)]
     pub(crate) fn with_shared_source(self, text: Arc<str>) -> Error {
@@ -248,7 +238,6 @@ impl std::error::Error for Error {}
 pub struct ErrorInner {
     pub(crate) kind: ErrorKind,
     pub(crate) range: Range<usize>,
-    /// shared by every error of one parse
     pub(crate) source_text: Arc<str>,
     pub(crate) source_name: &'static str,
 }
