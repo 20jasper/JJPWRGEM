@@ -82,12 +82,12 @@ pub struct Diagnostic<'a> {
 }
 
 fn error_source(error: &Error) -> Source<'_> {
-    if error.source_name == STDIN {
+    if &*error.source_name == STDIN {
         Source::Stdin(&error.source_text)
     } else {
         Source::File {
             source: &error.source_text,
-            path: Path::new(error.source_name),
+            path: Path::new(&*error.source_name),
         }
     }
 }

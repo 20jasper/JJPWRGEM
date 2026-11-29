@@ -138,10 +138,11 @@ pub(crate) fn attach_shared_source(errors: Vec<RawError>, text: &str) -> Vec<Err
     if errors.is_empty() {
         return Vec::new();
     }
-    let shared: Arc<str> = Arc::from(text);
+    let text: Arc<str> = Arc::from(text);
+    let name: Arc<str> = Arc::from(STDIN);
     errors
         .into_iter()
-        .map(|raw| raw.with_shared_source(Arc::clone(&shared)))
+        .map(|raw| raw.with_shared_source(Arc::clone(&text), Arc::clone(&name)))
         .collect()
 }
 
@@ -208,18 +209,18 @@ impl RawError {
     #[cold]
     #[inline(never)]
     pub(crate) fn with_source(self, text: &str) -> Error {
-        self.with_shared_source(Arc::from(text))
+        self.with_shared_source(Arc::from(text), Arc::from(STDIN))
     }
 
     #[cold]
     #[inline(never)]
-    pub(crate) fn with_shared_source(self, text: Arc<str>) -> Error {
+    pub(crate) fn with_shared_source(self, text: Arc<str>, name: Arc<str>) -> Error {
         let RawErrorInner { kind, range } = *self.0;
         ErrorInner {
             kind,
             range,
             source_text: text,
-            source_name: STDIN,
+            source_name: name,
         }
         .into()
     }
@@ -239,7 +240,7 @@ pub struct ErrorInner {
     pub(crate) kind: ErrorKind,
     pub(crate) range: Range<usize>,
     pub(crate) source_text: Arc<str>,
-    pub(crate) source_name: &'static str,
+    pub(crate) source_name: Arc<str>,
 }
 
 impl From<ErrorInner> for Error {
@@ -285,7 +286,7 @@ impl Error {
             kind: ErrorKind::InvalidEncoding(b2c_err.kind),
             range: e.valid_up_to()..e.valid_up_to() + LOSSY_BYTE_LENGTH,
             source_text: String::from_utf8_lossy(bytes).into(),
-            source_name: STDIN,
+            source_name: STDIN.into(),
         }
         .into()
     }
