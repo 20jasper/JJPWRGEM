@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, range::Range as ByteRange};
 
 use gen_lsp_types::*;
 use jjpwrgem_parse::{
@@ -8,29 +8,24 @@ use jjpwrgem_parse::{
 
 use crate::{
     backend::{Backend, SOURCE},
-    range::{PositionEncoding, span_to_range},
+    range::{PositionEncoding, Positions, overlaps},
     transport::Sink,
 };
 
-fn diagnostics_from_error(
-    uri: &Uri,
-    text: &str,
-    error: &jjpwrgem_parse::Error,
-    encoding: PositionEncoding,
-) -> Vec<Diagnostic> {
+fn diagnostics_from_error(uri: &Uri, positions: &Positions, error: &Error) -> Vec<Diagnostic> {
     let related: Vec<_> = Vec::<Context<'_>>::from(error)
         .into_iter()
         .map(|ctx| DiagnosticRelatedInformation {
             location: Location {
                 uri: uri.clone(),
-                range: span_to_range(text, ctx.span, encoding),
+                range: positions.range(ctx.span),
             },
             message: ctx.message.into_owned(),
         })
         .collect();
 
     vec![Diagnostic {
-        range: span_to_range(text, *error.range(), encoding),
+        range: positions.range(*error.range()),
         severity: Some(DiagnosticSeverity::Error),
         source: Some(SOURCE.into()),
         message: error.message().into(),
@@ -39,8 +34,10 @@ fn diagnostics_from_error(
     }]
 }
 
-fn touches(a: Range, b: Range) -> bool {
-    a.start <= b.end && b.start <= a.end
+/// positions for the document the errors were reported against
+fn error_positions(errors: &[Error], encoding: PositionEncoding) -> Option<(&str, Positions)> {
+    let text = errors.first()?.source_text();
+    Some((text, Positions::new(text, encoding)))
 }
 
 fn build_code_actions(
@@ -49,30 +46,28 @@ fn build_code_actions(
     requested: Range,
     encoding: PositionEncoding,
 ) -> Vec<CodeActionResponse> {
+    let Some((text, positions)) = error_positions(errors, encoding) else {
+        return Vec::new();
+    };
+    let requested_span = ByteRange::from(
+        positions.offset(text, requested.start)..positions.offset(text, requested.end),
+    );
     errors
         .iter()
-        .filter(|error| {
-            let range = span_to_range(error.source_text(), *error.range(), encoding);
-            touches(range, requested)
-        })
-        .flat_map(|error| error_code_actions(uri, error, encoding))
+        .filter(|error| overlaps(*error.range(), requested_span))
+        .flat_map(|error| error_code_actions(uri, &positions, error))
         .collect()
 }
 
-fn error_code_actions(
-    uri: &Uri,
-    error: &Error,
-    encoding: PositionEncoding,
-) -> Vec<CodeActionResponse> {
-    let text = error.source_text();
-    let diagnostics = Some(diagnostics_from_error(uri, text, error, encoding));
+fn error_code_actions(uri: &Uri, positions: &Positions, error: &Error) -> Vec<CodeActionResponse> {
+    let diagnostics = Some(diagnostics_from_error(uri, positions, error));
     Vec::<Patch<'_>>::from(error)
         .into_iter()
         .map(|patch| {
             let changes = HashMap::from([(
                 uri.clone(),
                 vec![TextEdit {
-                    range: span_to_range(text, patch.span, encoding),
+                    range: positions.range(patch.span),
                     new_text: patch.replacement.into_owned(),
                 }],
             )]);
@@ -95,9 +90,12 @@ pub(super) fn diagnostics_for(
     errors: &[Error],
     encoding: PositionEncoding,
 ) -> Vec<Diagnostic> {
+    let Some((_, positions)) = error_positions(errors, encoding) else {
+        return Vec::new();
+    };
     errors
         .iter()
-        .flat_map(|error| diagnostics_from_error(uri, error.source_text(), error, encoding))
+        .flat_map(|error| diagnostics_from_error(uri, &positions, error))
         .collect()
 }
 
