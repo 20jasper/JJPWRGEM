@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use super::{ErrorInner, ErrorKind};
 use crate::tokens::{
-    CharWithContext, ErrorToken, JsonCharOption, Token, TokenOption, TokenWithContext,
+    CharWithContext, ErrorToken, JsonCharOption, TokenOption, TokenWithContext,
     lexical::trim_end_whitespace,
 };
 
@@ -26,7 +26,7 @@ pub(crate) enum Repair {
     InsertColon { at: usize },
     InsertClose { at: usize, closer: char },
     CloseTrailingComma { span: Range<usize> },
-    RemoveStrayCloser { span: Range<usize>, token: Token },
+    RemoveStrayCloser { span: Range<usize> },
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]

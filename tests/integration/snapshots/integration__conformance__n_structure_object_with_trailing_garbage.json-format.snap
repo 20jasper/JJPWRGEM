@@ -16,7 +16,7 @@ error: unexpected token `"x"` after json finished
 1 | {"a": true} "x"
   |             ^^^
   |
-help: consider removing the trailing content (starting with `"x"`)
+help: consider removing the trailing content
   |
 1 - {"a": true} "x"
 1 + {"a": true} 

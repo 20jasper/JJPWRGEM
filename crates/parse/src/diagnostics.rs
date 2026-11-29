@@ -11,6 +11,7 @@ use crate::{
 };
 
 pub(crate) const EXPECTED_COMMA_OR_CLOSED_CURLY_MESSAGE: &str = "the preceding key/value pair";
+pub(crate) const REMOVE_TRAILING_CONTENT_HELP: &str = "consider removing the trailing content";
 pub(crate) const REMOVE_EXPONENT_HELP: &str = "remove the exponent";
 pub(crate) const INSERT_EXPONENT_PLACEHOLDER_DIGIT_HELP: &str = "insert a placeholder digit";
 pub(crate) const EXPONENT_PLACEHOLDER_DIGIT: &str = "5";
@@ -166,15 +167,9 @@ fn repair_patch<'a>(repair: Repair, error: &'a Error, source: Source<'a>) -> Pat
             source,
             "}",
         ),
-        Repair::RemoveStrayCloser { span, token } => Patch::new(
-            format!(
-                "consider removing the trailing content (starting with {})",
-                ErrorToken::new(token, span, &error.source_text)
-            ),
-            span,
-            source,
-            "",
-        ),
+        Repair::RemoveStrayCloser { span } => {
+            Patch::new(REMOVE_TRAILING_CONTENT_HELP, span, source, "")
+        }
     }
     .safe()
 }
@@ -273,8 +268,8 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                 tag: Token::ClosedCurlyBrace | Token::ClosedSquareBracket,
                 ..
             }) => Vec::new(),
-            ErrorKind::TokenAfterEnd(token) => vec![Patch::new(
-                format!("consider removing the trailing content (starting with {token})"),
+            ErrorKind::TokenAfterEnd(_) => vec![Patch::new(
+                REMOVE_TRAILING_CONTENT_HELP,
                 error.range.start..error.source_text.len(),
                 source,
                 "",

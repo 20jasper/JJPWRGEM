@@ -155,10 +155,7 @@ fn parse_tokens_at_depth<'a>(
             if !closer {
                 return Err(error);
             }
-            sink.recover(error.with_repair(Repair::RemoveStrayCloser {
-                span: twc.range,
-                token: twc.token,
-            }))?;
+            sink.recover(error.with_repair(Repair::RemoveStrayCloser { span: twc.range }))?;
             tokens.next_token()?;
         }
     }
