@@ -2,7 +2,8 @@ use core::range::Range;
 
 use crate::{
     ErrorKind, SyntaxOptions,
-    error::raw,
+    diagnostics::INSERT_MISSING_CLOSED_BRACE_HELP,
+    error::raw::{self, Repair},
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
     traverse::{Close, Recover, Visitor, parse_tokens_at_depth, punctuation_at},
 };
@@ -66,25 +67,59 @@ impl ObjectState {
     fn recover(
         self,
         found: Option<TokenWithContext>,
+        text: &str,
         options: SyntaxOptions,
-    ) -> Option<ObjectRecovery> {
+        offsets: &ObjectOffsets,
+        error_end: usize,
+    ) -> Option<(ObjectRecovery, Repair)> {
         let recovery = match (self, found) {
-            (ObjectState::CommaOrEnd, Some(ctx)) if ctx.token == Token::String => {
-                ObjectRecovery::MissingComma(ctx)
-            }
-            (ObjectState::Key | ObjectState::KeyOrEnd, Some(ctx)) if ctx.token == Token::Comma => {
-                ObjectRecovery::ExtraComma
-            }
+            (ObjectState::CommaOrEnd, Some(ctx)) if ctx.token == Token::String => (
+                ObjectRecovery::MissingComma(ctx),
+                Repair::insert(
+                    offsets.last_pair.end,
+                    ",",
+                    format!("is {} a key? consider adding a comma", &text[ctx.range]),
+                ),
+            ),
+            (ObjectState::Key, Some(ctx)) if ctx.token == Token::Comma => (
+                ObjectRecovery::ExtraComma,
+                Repair::remove(ctx.range, "remove the extra comma"),
+            ),
+            (ObjectState::KeyOrEnd, Some(ctx)) if ctx.token == Token::Comma => (
+                ObjectRecovery::ExtraComma,
+                Repair::remove(ctx.range, "remove the leading comma"),
+            ),
             (ObjectState::Key, Some(ctx))
                 if ctx.token == Token::ClosedCurlyBrace && !options.trailing_commas =>
             {
-                ObjectRecovery::TrailingComma(ctx)
+                (
+                    ObjectRecovery::TrailingComma(ctx),
+                    Repair::remove(
+                        byte_range(offsets.delim),
+                        "consider removing the trailing comma",
+                    ),
+                )
             }
-            (ObjectState::Colon, Some(ctx)) if ctx.token.is_start_of_value() => {
-                ObjectRecovery::MissingColon(ctx)
-            }
-            (ObjectState::KeyOrEnd | ObjectState::CommaOrEnd, None) => ObjectRecovery::MissingClose,
-            (ObjectState::Key, None) if options.trailing_commas => ObjectRecovery::MissingClose,
+            (ObjectState::Colon, Some(ctx)) if ctx.token.is_start_of_value() => (
+                ObjectRecovery::MissingColon(ctx),
+                Repair::insert(offsets.key.end, ": ", "insert the missing colon"),
+            ),
+            (ObjectState::KeyOrEnd, None) => (
+                ObjectRecovery::MissingClose,
+                Repair::insert(error_end, "}", "insert the missing closed delimiter `}`"),
+            ),
+            (ObjectState::CommaOrEnd, None) => (
+                ObjectRecovery::MissingClose,
+                Repair::insert(offsets.last_pair.end, "}", INSERT_MISSING_CLOSED_BRACE_HELP),
+            ),
+            (ObjectState::Key, None) if options.trailing_commas => (
+                ObjectRecovery::MissingClose,
+                Repair::replace(
+                    byte_range(offsets.delim),
+                    "}",
+                    "consider replacing the trailing comma with a closed curly brace",
+                ),
+            ),
             _ => return None,
         };
         Some(recovery)
@@ -157,10 +192,12 @@ pub fn parse_object<'a>(
         };
         let Some((next, ctx)) = state.process(found, options) else {
             let error = object_error(state, text, &offsets, found);
-            let Some(recovery) = state.recover(found, options) else {
+            let Some((recovery, repair)) =
+                state.recover(found, text, options, &offsets, error.range().end)
+            else {
                 return Err(error);
             };
-            sink.recover(error)?;
+            sink.recover(error.with_repair(repair))?;
             match recovery {
                 ObjectRecovery::MissingComma(ctx) => {
                     offsets.delim = ctx.range.start;

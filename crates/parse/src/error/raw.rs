@@ -1,5 +1,5 @@
 use core::range::Range;
-use std::sync::Arc;
+use std::{borrow::Cow, sync::Arc};
 
 use super::{ErrorInner, ErrorKind};
 use crate::tokens::{
@@ -12,17 +12,72 @@ pub(crate) const STDIN: &str = "stdin";
 pub(crate) type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
+pub(crate) struct Repair {
+    pub(crate) span: Range<usize>,
+    pub(crate) text: &'static str,
+    pub(crate) message: Cow<'static, str>,
+}
+
+impl Repair {
+    pub(crate) fn insert(
+        at: usize,
+        text: &'static str,
+        message: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self {
+            span: at..at,
+            text,
+            message: message.into(),
+        }
+    }
+
+    pub(crate) fn remove(span: Range<usize>, message: impl Into<Cow<'static, str>>) -> Self {
+        Self {
+            span,
+            text: "",
+            message: message.into(),
+        }
+    }
+
+    pub(crate) fn replace(
+        span: Range<usize>,
+        text: &'static str,
+        message: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self {
+            span,
+            text,
+            message: message.into(),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub struct Error(Box<Inner>);
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 struct Inner {
     kind: ErrorKind,
     range: Range<usize>,
+    repair: Option<Repair>,
 }
 
 impl Error {
     pub(crate) fn new(kind: ErrorKind, range: Range<usize>) -> Self {
-        Self(Box::new(Inner { kind, range }))
+        Self(Box::new(Inner {
+            kind,
+            range,
+            repair: None,
+        }))
+    }
+
+    pub(crate) fn with_repair(mut self, repair: Repair) -> Self {
+        self.0.repair = Some(repair);
+        self
+    }
+
+    pub(crate) fn range(&self) -> Range<usize> {
+        self.0.range
     }
 
     pub(crate) fn from_unterminated(kind: ErrorKind, text: &str) -> Self {
@@ -75,10 +130,15 @@ impl Error {
     #[cold]
     #[inline(never)]
     fn with_shared_source(self, text: Arc<str>, name: Arc<str>) -> super::Error {
-        let Inner { kind, range } = *self.0;
+        let Inner {
+            kind,
+            range,
+            repair,
+        } = *self.0;
         ErrorInner {
             kind,
             range,
+            repair,
             source_text: text,
             source_name: name,
         }

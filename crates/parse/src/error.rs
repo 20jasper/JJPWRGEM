@@ -148,6 +148,7 @@ impl std::error::Error for Error {}
 pub struct ErrorInner {
     pub(crate) kind: ErrorKind,
     pub(crate) range: Range<usize>,
+    pub(crate) repair: Option<raw::Repair>,
     pub(crate) source_text: Arc<str>,
     pub(crate) source_name: Arc<str>,
 }
@@ -194,6 +195,7 @@ impl Error {
         ErrorInner {
             kind: ErrorKind::InvalidEncoding(b2c_err.kind),
             range: e.valid_up_to()..e.valid_up_to() + LOSSY_BYTE_LENGTH,
+            repair: None,
             source_text: String::from_utf8_lossy(bytes).into(),
             source_name: raw::STDIN.into(),
         }

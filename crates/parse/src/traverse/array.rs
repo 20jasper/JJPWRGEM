@@ -2,7 +2,10 @@ use core::range::Range;
 
 use crate::{
     SyntaxOptions,
-    error::{ErrorKind, raw},
+    error::{
+        ErrorKind,
+        raw::{self, Repair},
+    },
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
     traverse::{Close, Recover, Visitor, parse_tokens_at_depth, punctuation_at},
 };
@@ -55,23 +58,39 @@ impl ArrayState {
         self,
         found: Option<TokenWithContext>,
         options: SyntaxOptions,
-    ) -> Option<ArrayRecovery> {
+        delim: usize,
+        prev_item_end: Option<usize>,
+        error_end: usize,
+    ) -> Option<(ArrayRecovery, Repair)> {
         let recovery = match (self, found) {
-            (ArrayState::CommaOrEnd, Some(ctx)) if ctx.token.is_start_of_value() => {
-                ArrayRecovery::Missing(ctx)
-            }
-            (ArrayState::Value | ArrayState::ValueOrEnd, Some(ctx))
-                if ctx.token == Token::Comma =>
-            {
-                ArrayRecovery::Extra
-            }
+            (ArrayState::CommaOrEnd, Some(ctx)) if ctx.token.is_start_of_value() => (
+                ArrayRecovery::Missing(ctx),
+                Repair::insert(prev_item_end?, ",", "insert the missing comma"),
+            ),
+            (ArrayState::Value, Some(ctx)) if ctx.token == Token::Comma => (
+                ArrayRecovery::Extra,
+                Repair::remove(ctx.range, "remove the extra comma"),
+            ),
+            (ArrayState::ValueOrEnd, Some(ctx)) if ctx.token == Token::Comma => (
+                ArrayRecovery::Extra,
+                Repair::remove(ctx.range, "remove the leading comma"),
+            ),
             (ArrayState::Value, Some(ctx))
                 if ctx.token == Token::ClosedSquareBracket && !options.trailing_commas =>
             {
-                ArrayRecovery::Trailing
+                (
+                    ArrayRecovery::Trailing,
+                    Repair::remove(byte_range(delim), "consider removing the trailing comma"),
+                )
             }
-            (ArrayState::ValueOrEnd | ArrayState::CommaOrEnd, None) => ArrayRecovery::MissingClose,
-            (ArrayState::Value, None) if options.trailing_commas => ArrayRecovery::MissingClose,
+            (ArrayState::ValueOrEnd | ArrayState::CommaOrEnd, None) => (
+                ArrayRecovery::MissingClose,
+                Repair::insert(error_end, "]", "insert the missing closed delimiter `]`"),
+            ),
+            (ArrayState::Value, None) if options.trailing_commas => (
+                ArrayRecovery::MissingClose,
+                Repair::insert(error_end, "]", "insert the missing closed delimiter `]`"),
+            ),
             _ => return None,
         };
         Some(recovery)
@@ -140,10 +159,12 @@ pub fn parse_array<'a>(
         let peeked = tokens.peek_token()?.copied();
         let Some((next, ctx)) = state.process(peeked, options) else {
             let error = array_error(state, text, open_start, delim, prev_item_end, peeked);
-            let Some(recovery) = state.recover(peeked, options) else {
+            let Some((recovery, repair)) =
+                state.recover(peeked, options, delim, prev_item_end, error.range().end)
+            else {
                 return Err(error);
             };
-            sink.recover(error)?;
+            sink.recover(error.with_repair(repair))?;
             match recovery {
                 ArrayRecovery::Missing(ctx) => {
                     delim = ctx.range.start;
