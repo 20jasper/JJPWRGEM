@@ -4,8 +4,15 @@ use crate::{
     SyntaxOptions,
     error::{ErrorKind, raw},
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
-    traverse::{Recover, Recovery, Visitor, parse_tokens_at_depth, punctuation_at},
+    traverse::{Recover, Visitor, parse_tokens_at_depth, punctuation_at},
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ArrayRecovery {
+    Missing,
+    Extra,
+    Trailing,
+}
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 #[repr(u8)]
@@ -38,12 +45,12 @@ impl ArrayState {
         Some(state)
     }
 
-    fn recover(self, next: Token, options: SyntaxOptions) -> Option<Recovery> {
+    fn recover(self, next: Token, options: SyntaxOptions) -> Option<ArrayRecovery> {
         let recovery = match (self, next) {
-            (ArrayState::CommaOrEnd, t) if t.is_start_of_value() => Recovery::MissingComma,
-            (ArrayState::Value | ArrayState::ValueOrEnd, Token::Comma) => Recovery::ExtraComma,
+            (ArrayState::CommaOrEnd, t) if t.is_start_of_value() => ArrayRecovery::Missing,
+            (ArrayState::Value | ArrayState::ValueOrEnd, Token::Comma) => ArrayRecovery::Extra,
             (ArrayState::Value, Token::ClosedSquareBracket) if !options.trailing_commas => {
-                Recovery::TrailingComma
+                ArrayRecovery::Trailing
             }
             _ => return None,
         };
@@ -136,15 +143,14 @@ pub fn parse_array<'a>(
             };
             sink.recover(error)?;
             match recovery {
-                Recovery::MissingComma => {
+                ArrayRecovery::Missing => {
                     delim = ctx.range.start;
                     state = ArrayState::Value;
                 }
-                Recovery::ExtraComma => {
+                ArrayRecovery::Extra => {
                     tokens.next_token()?;
                 }
-                Recovery::TrailingComma => state = ArrayState::CommaOrEnd,
-                Recovery::MissingColon => unreachable!("arrays have no colons"),
+                ArrayRecovery::Trailing => state = ArrayState::CommaOrEnd,
             }
             continue;
         };

@@ -4,8 +4,16 @@ use crate::{
     ErrorKind, SyntaxOptions,
     error::raw,
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
-    traverse::{Recover, Recovery, Visitor, parse_tokens_at_depth, punctuation_at},
+    traverse::{Recover, Visitor, parse_tokens_at_depth, punctuation_at},
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ObjectRecovery {
+    MissingComma,
+    ExtraComma,
+    TrailingComma,
+    MissingColon,
+}
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 #[repr(u8)]
@@ -49,14 +57,14 @@ impl ObjectState {
         Some(state)
     }
 
-    fn recover(self, next: Token, options: SyntaxOptions) -> Option<Recovery> {
+    fn recover(self, next: Token, options: SyntaxOptions) -> Option<ObjectRecovery> {
         let recovery = match (self, next) {
-            (ObjectState::CommaOrEnd, Token::String) => Recovery::MissingComma,
-            (ObjectState::Key | ObjectState::KeyOrEnd, Token::Comma) => Recovery::ExtraComma,
+            (ObjectState::CommaOrEnd, Token::String) => ObjectRecovery::MissingComma,
+            (ObjectState::Key | ObjectState::KeyOrEnd, Token::Comma) => ObjectRecovery::ExtraComma,
             (ObjectState::Key, Token::ClosedCurlyBrace) if !options.trailing_commas => {
-                Recovery::TrailingComma
+                ObjectRecovery::TrailingComma
             }
-            (ObjectState::Colon, t) if t.is_start_of_value() => Recovery::MissingColon,
+            (ObjectState::Colon, t) if t.is_start_of_value() => ObjectRecovery::MissingColon,
             _ => return None,
         };
         Some(recovery)
@@ -151,19 +159,19 @@ pub fn parse_object<'a>(
             };
             sink.recover(error)?;
             match recovery {
-                Recovery::MissingComma => {
+                ObjectRecovery::MissingComma => {
                     offsets.delim = ctx.range.start;
                     state = ObjectState::Key;
                     pending = Some(ctx);
                 }
-                Recovery::ExtraComma => {}
-                Recovery::MissingColon => {
+                ObjectRecovery::ExtraComma => {}
+                ObjectRecovery::MissingColon => {
                     visitor.on_object_key_val_delim();
                     offsets.last_pair = ctx.range;
                     state = ObjectState::Value;
                     tokens.unread(ctx);
                 }
-                Recovery::TrailingComma => {
+                ObjectRecovery::TrailingComma => {
                     state = ObjectState::CommaOrEnd;
                     pending = Some(ctx);
                 }

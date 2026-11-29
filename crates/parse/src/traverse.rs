@@ -49,14 +49,6 @@ impl Recover for Vec<raw::Error> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Recovery {
-    MissingComma,
-    ExtraComma,
-    TrailingComma,
-    MissingColon,
-}
-
 pub fn parse_tokens<'a>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
