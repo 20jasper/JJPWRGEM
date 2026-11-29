@@ -9,7 +9,7 @@ use crate::{
 };
 
 pub fn uglify_str(json: &str) -> Result<String> {
-    let mut buf = String::new();
+    let mut buf = String::with_capacity(json.len());
     uglify_str_into(&mut buf, json)?;
     Ok(buf)
 }
