@@ -72,6 +72,8 @@ impl MantissaState {
     }
 }
 
+#[cold]
+#[inline(never)]
 fn mantissa_error(state: MantissaState, input: &str, start: usize, at: usize) -> raw::Error {
     match state {
         MantissaState::MinusOrInteger => raw::Error::from_maybe_json_char_with_context(
