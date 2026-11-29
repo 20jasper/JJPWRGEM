@@ -22,7 +22,7 @@ impl<S: Sink> Backend<S> {
             return None;
         }
         let mode = JsonMode::from_settings(&self.format);
-        self.with_document(uri, |document, _| {
+        self.with_valid_document(uri, |document, _| {
             vec![TextEdit {
                 range: FULL_DOCUMENT_RANGE,
                 new_text: format_document(document, &mode),

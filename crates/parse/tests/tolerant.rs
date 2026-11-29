@@ -166,3 +166,21 @@ fn applying_every_first_safe_patch_yields_valid_json(#[case] source: &str) {
         "{fixed}"
     );
 }
+
+#[rstest]
+#[case("[[1]", &[false, true, true])]
+#[case("[[1", &[false, false, true])]
+#[case(r#"{"a":[1],"b":{"c":2"#, &[false, true, true, false, true])]
+#[case("[1,", &[false, true])]
+#[case("[[1]]", &[true, true, true])]
+#[case(r#"{"a":[1]}"#, &[true, true, true])]
+fn is_closed(#[case] source: &str, #[case] expected: &[bool]) {
+    let (document, _) = Document::parse_tolerant(source, SyntaxOptions::JSON);
+    let document = document.unwrap();
+    let closed: Vec<bool> = document
+        .root()
+        .traverse()
+        .map(|node| document.is_closed(node))
+        .collect();
+    assert_eq!(closed, expected);
+}
