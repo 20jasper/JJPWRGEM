@@ -25,7 +25,11 @@ impl<S: AsRef<str>> JsonlinesDocument<S> {
             let r = offset..offset + line.len();
 
             // jsonlines[impl each-line-is-a-valid-json-value]
-            values.push(parse_at(text, r, SyntaxOptions::JSON)?.root);
+            values.push(
+                parse_at(text, r, SyntaxOptions::JSON)
+                    .map_err(|raw| raw.with_source(text))?
+                    .root,
+            );
 
             offset = r.end + 1;
         }

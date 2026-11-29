@@ -1,7 +1,8 @@
 use core::{iter::Peekable, range::Range};
 
 use crate::{
-    Error, ErrorKind, Result,
+    ErrorKind,
+    error::{RawError, RawResult},
     tokens::{
         ByteWithContext, CharWithContext, Token, TokenWithContext, byte_range, current_byte_pos,
         lexical::JsonByte,
@@ -71,26 +72,25 @@ impl MantissaState {
     }
 }
 
-fn mantissa_error(state: MantissaState, input: &str, start: usize, at: usize) -> Error {
+fn mantissa_error(state: MantissaState, input: &str, start: usize, at: usize) -> RawError {
     match state {
-        MantissaState::MinusOrInteger => Error::from_maybe_json_char_with_context(
+        MantissaState::MinusOrInteger => RawError::from_maybe_json_char_with_context(
             ErrorKind::ExpectedMinusOrDigit,
             char_at(input, at),
             input,
         ),
         MantissaState::Minus => {
             let minus = byte_range(start);
-            Error::new(
+            RawError::new(
                 ErrorKind::ExpectedDigitFollowingMinus(
                     minus,
                     char_at(input, at).map(|CharWithContext(_, c)| c).into(),
                 ),
                 minus,
-                input,
             )
         }
         MantissaState::Zero => leading_zero_error(input, start, at),
-        MantissaState::Dot => Error::from_maybe_json_char_with_context(
+        MantissaState::Dot => RawError::from_maybe_json_char_with_context(
             |c| ErrorKind::ExpectedDigitAfterDot {
                 number_range: start..at,
                 dot_range: byte_range(at - 1),
@@ -106,7 +106,7 @@ fn mantissa_error(state: MantissaState, input: &str, start: usize, at: usize) ->
 }
 
 /// `at` is the digit that follows the leading zero at `at - 1`.
-fn leading_zero_error(input: &str, start: usize, at: usize) -> Error {
+fn leading_zero_error(input: &str, start: usize, at: usize) -> RawError {
     let bytes = input.as_bytes();
     let initial = byte_range(at - 1);
     let mut end = at;
@@ -121,13 +121,12 @@ fn leading_zero_error(input: &str, start: usize, at: usize) -> Error {
         _ => last_zero.start,
     };
 
-    Error::new(
+    RawError::new(
         ErrorKind::UnexpectedLeadingZero {
             initial,
             extra: initial.start..extra_end,
         },
         start..last_zero.end,
-        input,
     )
 }
 
@@ -155,7 +154,7 @@ impl ExponentState {
         self,
         bytes: &mut Peekable<impl Iterator<Item = ByteWithContext>>,
         input: &str,
-    ) -> Result<Self> {
+    ) -> RawResult<Self> {
         let res = match self {
             ExponentState::MinusOrPlusOrDigit { exponent_range } => match bytes.peek().copied() {
                 Some(byte @ ByteWithContext(_, JsonByte(b'+'))) => {
@@ -183,7 +182,7 @@ impl ExponentState {
                     }
                 }
                 _ => {
-                    return Err(Error::from_maybe_json_char_with_context(
+                    return Err(RawError::from_maybe_json_char_with_context(
                         |c| ErrorKind::ExpectedPlusOrMinusOrDigitAfterE {
                             e_range: exponent_range,
                             maybe_c: c,
@@ -207,7 +206,7 @@ impl ExponentState {
                     }
                 }
                 _ => {
-                    return Err(Error::from_maybe_json_char_with_context(
+                    return Err(RawError::from_maybe_json_char_with_context(
                         |c| ErrorKind::ExpectedDigitAfterE {
                             exponent_range: exponent_range.start..sign_end,
                             maybe_c: c,
@@ -258,7 +257,7 @@ impl ExponentState {
 /// zero          = %x30              ; 0
 /// ```
 /// See [RFC 8259 Section 6](https://datatracker.ietf.org/doc/html/rfc8259#section-6)
-pub fn parse_mantissa(input: &str, start: usize) -> Result<TokenWithContext> {
+pub fn parse_mantissa(input: &str, start: usize) -> RawResult<TokenWithContext> {
     let bytes = input.as_bytes();
     let mut at = start;
     let mut state = MantissaState::MinusOrInteger;
@@ -292,7 +291,7 @@ pub fn parse_exponent(
     input: &str,
     exponent_range: Range<usize>,
     bytes: &mut Peekable<impl Iterator<Item = ByteWithContext>>,
-) -> Result<Option<TokenWithContext>> {
+) -> RawResult<Option<TokenWithContext>> {
     let mut state = ExponentState::MinusOrPlusOrDigit { exponent_range };
 
     loop {
@@ -314,7 +313,7 @@ mod tests {
     use super::*;
     use crate::{SyntaxOptions, tokens::stream};
 
-    fn str_to_tokens(s: &str) -> Result<Vec<TokenWithContext>> {
+    fn str_to_tokens(s: &str) -> RawResult<Vec<TokenWithContext>> {
         stream::TokenStream::new(s, SyntaxOptions::JSON).collect()
     }
 

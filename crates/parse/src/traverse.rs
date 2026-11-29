@@ -4,7 +4,8 @@ mod object;
 use core::range::Range;
 
 use crate::{
-    Error, ErrorKind, Result, SyntaxOptions,
+    ErrorKind, SyntaxOptions,
+    error::{RawError, RawResult},
     tokens::{ErrorToken, Token, TokenStream, TokenWithContext, byte_range, lexical::JsonByte},
     traverse::{array::parse_array, object::parse_object},
 };
@@ -27,7 +28,7 @@ pub trait Visitor<'a> {
 const MAX_DEPTH: usize = 128;
 
 pub trait Recover {
-    fn recover(&mut self, error: Error) -> Result<()>;
+    fn recover(&mut self, error: RawError) -> RawResult<()>;
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -35,14 +36,14 @@ pub struct Strict;
 
 impl Recover for Strict {
     #[inline]
-    fn recover(&mut self, error: Error) -> Result<()> {
+    fn recover(&mut self, error: RawError) -> RawResult<()> {
         Err(error)
     }
 }
 
-impl Recover for Vec<Error> {
+impl Recover for Vec<RawError> {
     #[inline]
-    fn recover(&mut self, error: Error) -> Result<()> {
+    fn recover(&mut self, error: RawError) -> RawResult<()> {
         self.push(error);
         Ok(())
     }
@@ -66,7 +67,7 @@ pub fn parse_tokens<'a>(
     fail_on_multiple_value: bool,
     visitor: &mut impl Visitor<'a>,
     sink: &mut impl Recover,
-) -> Result<Range<usize>> {
+) -> RawResult<Range<usize>> {
     parse_tokens_at_depth(
         tokens,
         options,
@@ -86,21 +87,19 @@ fn parse_tokens_at_depth<'a>(
     visitor: &mut impl Visitor<'a>,
     sink: &mut impl Recover,
     depth: usize,
-) -> Result<Range<usize>> {
+) -> RawResult<Range<usize>> {
     if depth >= MAX_DEPTH {
-        return Err(Error::new(
+        return Err(RawError::new(
             ErrorKind::NestingTooDeep(MAX_DEPTH),
             0..text.len(),
-            text,
         ));
     }
     let peeked = tokens.peek_token()?.copied();
     let Some(peeked) = peeked else {
         let pos = tokens.pos();
-        return Err(Error::new(
+        return Err(RawError::new(
             ErrorKind::ExpectedValue(None, None.into()),
             pos..pos,
-            text,
         ));
     };
     let range = match peeked.token {
@@ -141,19 +140,17 @@ fn parse_tokens_at_depth<'a>(
             range
         }
         t => {
-            return Err(Error::new(
+            return Err(RawError::new(
                 ErrorKind::ExpectedValue(None, Some(t).into()),
                 peeked.range,
-                text,
             ));
         }
     };
 
     if fail_on_multiple_value && let Some(twc) = tokens.peek_token()?.copied() {
-        return Err(Error::new(
+        return Err(RawError::new(
             ErrorKind::TokenAfterEnd(ErrorToken::new(twc.token, twc.range, text)),
             twc.range,
-            text,
         ));
     }
 

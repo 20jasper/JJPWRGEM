@@ -2,7 +2,7 @@ use core::range::Range;
 
 use crate::{
     SyntaxOptions,
-    error::{Error, ErrorKind, Result},
+    error::{ErrorKind, RawError, RawResult},
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
     traverse::{Recover, Recovery, Visitor, parse_tokens_at_depth, punctuation_at},
 };
@@ -62,8 +62,8 @@ fn array_error(
     delim: usize,
     prev_item_end: Option<usize>,
     found: Option<TokenWithContext>,
-) -> Error {
-    Error::from_maybe_token_with_context(
+) -> RawError {
+    RawError::from_maybe_token_with_context(
         |tok| match state {
             ArrayState::Value => ErrorKind::ExpectedValue(Some(punctuation_at(text, delim)), tok),
             _ => ErrorKind::expected_entry_or_closed_delimiter(
@@ -85,7 +85,7 @@ pub fn parse_array<'a>(
     depth: usize,
     visitor: &mut impl Visitor<'a>,
     sink: &mut impl Recover,
-) -> Result<Range<usize>> {
+) -> RawResult<Range<usize>> {
     // unreachable, but using an unreachable macro is ~10% slower due to worse codegen. Why? That's a great question
     let maybe_token = tokens.next_token()?;
     let Some(TokenWithContext {
@@ -93,7 +93,7 @@ pub fn parse_array<'a>(
         range: open_range,
     }) = maybe_token
     else {
-        return Err(Error::from_maybe_token_with_context(
+        return Err(RawError::from_maybe_token_with_context(
             |tok| ErrorKind::ExpectedOpenBrace {
                 expected: '['.into(),
                 context: None,

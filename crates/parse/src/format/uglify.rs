@@ -25,7 +25,8 @@ pub fn uglify_str_into(buf: &mut String, json: &str) -> Result<()> {
         true,
         &mut visitor,
         &mut Strict,
-    )?;
+    )
+    .map_err(|raw| raw.with_source(json))?;
     *buf = visitor.buf;
     Ok(())
 }

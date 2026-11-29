@@ -3,6 +3,7 @@ use std::{borrow::Cow, path::Path};
 
 use crate::{
     Error, ErrorKind,
+    error::STDIN,
     tokens::{
         ErrorToken, JsonByte, JsonCharOption, Token, TokenOption, TokenWithContext,
         lexical::{JsonChar, trim_end_whitespace},
@@ -81,12 +82,12 @@ pub struct Diagnostic<'a> {
 }
 
 fn error_source(error: &Error) -> Source<'_> {
-    if error.source_name == "stdin" {
-        Source::Stdin(error.source_text.as_str())
+    if error.source_name == STDIN {
+        Source::Stdin(&error.source_text)
     } else {
         Source::File {
-            source: error.source_text.as_str(),
-            path: Path::new(error.source_name.as_str()),
+            source: &error.source_text,
+            path: Path::new(error.source_name),
         }
     }
 }

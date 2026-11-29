@@ -1,7 +1,8 @@
 use core::{iter::Peekable, range::Range};
 
 use crate::{
-    Error, ErrorKind, Result, SyntaxOptions,
+    ErrorKind, SyntaxOptions,
+    error::{RawError, RawResult},
     tokens::{
         ByteWithContext, BytesWithContext, FALSE, NULL, TRUE, Token, TokenWithContext,
         current_byte_pos,
@@ -89,8 +90,8 @@ impl<'a> TokenStreamInner<'a> {
 
     fn parse_with_bytes<T>(
         &mut self,
-        f: impl FnOnce(&'a str, &mut Peekable<BytesWithContext<'a>>) -> Result<T>,
-    ) -> Result<T> {
+        f: impl FnOnce(&'a str, &mut Peekable<BytesWithContext<'a>>) -> RawResult<T>,
+    ) -> RawResult<T> {
         let mut bytes = self.bytes_from_pos();
         let result = f(self.input, &mut bytes);
         if result.is_ok() {
@@ -106,28 +107,27 @@ impl<'a> TokenStreamInner<'a> {
     #[inline]
     fn lex_with(
         &mut self,
-        lex: impl FnOnce(&str, usize) -> Result<TokenWithContext>,
-    ) -> Result<TokenWithContext> {
+        lex: impl FnOnce(&str, usize) -> RawResult<TokenWithContext>,
+    ) -> RawResult<TokenWithContext> {
         let token = lex(self.input, self.pos)?;
         self.pos = token.range.end;
         Ok(token)
     }
 
-    fn unexpected_character(&self) -> Result<TokenWithContext> {
+    fn unexpected_character(&self) -> RawResult<TokenWithContext> {
         let unexpected = self.input[self.pos..]
             .chars()
             .next()
             .expect("pos must be in bounds");
-        Err(Error::new(
+        Err(RawError::new(
             ErrorKind::UnexpectedCharacter(JsonChar(unexpected)),
             self.pos..self.pos + unexpected.len_utf8(),
-            self.input,
         ))
     }
 
     #[cold]
     #[inline(never)]
-    fn consume_comment(&mut self) -> Result<()> {
+    fn consume_comment(&mut self) -> RawResult<()> {
         match self.input.as_bytes().get(self.pos + 1) {
             Some(b'/') => {
                 // jsonc[impl single-line-comment]
@@ -138,11 +138,9 @@ impl<'a> TokenStreamInner<'a> {
                         self.pos = end;
                         Ok(())
                     }
-                    Comments::Reject => Err(Error::new(
-                        ErrorKind::UnexpectedComment,
-                        self.pos..end,
-                        self.input,
-                    )),
+                    Comments::Reject => {
+                        Err(RawError::new(ErrorKind::UnexpectedComment, self.pos..end))
+                    }
                 }
             }
             Some(b'*') => {
@@ -157,15 +155,12 @@ impl<'a> TokenStreamInner<'a> {
                         self.pos = end;
                         Ok(())
                     }
-                    (Comments::Reject, Some(end)) => Err(Error::new(
-                        ErrorKind::UnexpectedComment,
-                        self.pos..end,
-                        self.input,
-                    )),
-                    (_, None) => Err(Error::new(
+                    (Comments::Reject, Some(end)) => {
+                        Err(RawError::new(ErrorKind::UnexpectedComment, self.pos..end))
+                    }
+                    (_, None) => Err(RawError::new(
                         ErrorKind::UnterminatedComment,
                         self.pos..self.input.len(),
-                        self.input,
                     )),
                 }
             }
@@ -186,7 +181,7 @@ impl<'a> TokenStreamInner<'a> {
 }
 
 impl Iterator for TokenStreamInner<'_> {
-    type Item = Result<TokenWithContext>;
+    type Item = RawResult<TokenWithContext>;
 
     fn next(&mut self) -> Option<Self::Item> {
         loop {
@@ -271,7 +266,7 @@ impl<'a> TokenStream<'a> {
     }
 
     #[inline]
-    pub fn peek_token(&mut self) -> Result<Option<&TokenWithContext>> {
+    pub fn peek_token(&mut self) -> RawResult<Option<&TokenWithContext>> {
         if self.cached.is_none() {
             match self.inner.next() {
                 Some(Ok(token)) => self.cached = Some(token),
@@ -284,7 +279,7 @@ impl<'a> TokenStream<'a> {
     }
 
     #[inline]
-    pub fn next_token(&mut self) -> Result<Option<TokenWithContext>> {
+    pub fn next_token(&mut self) -> RawResult<Option<TokenWithContext>> {
         if let Some(token) = self.cached.take() {
             Ok(Some(token))
         } else {
@@ -294,7 +289,7 @@ impl<'a> TokenStream<'a> {
 }
 
 impl Iterator for TokenStream<'_> {
-    type Item = Result<TokenWithContext>;
+    type Item = RawResult<TokenWithContext>;
 
     fn next(&mut self) -> Option<Self::Item> {
         self.inner.next()
