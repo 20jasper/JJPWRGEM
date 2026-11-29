@@ -1,6 +1,6 @@
 ---
 source: tests/integration/commands/check.rs
-expression: output
+expression: output.snapshot_display()
 ---
 args: ["check"]
 status: 1
@@ -32,7 +32,7 @@ error: expected comma or closed curly brace, found no significant characters
   | |     expected due to the preceding key/value pair
   | object opened here by `{`
   |
-help: insert the missing closed brace
+help: insert the missing closed delimiter `}`
   |
 1 | {"hi" null} 
   |           +

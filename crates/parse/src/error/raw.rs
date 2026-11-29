@@ -20,31 +20,13 @@ pub(crate) enum CommaKind {
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub(crate) enum Repair {
-    InsertArrayComma {
-        at: usize,
-    },
-    InsertObjectComma {
-        at: usize,
-    },
-    RemoveComma {
-        span: Range<usize>,
-        kind: CommaKind,
-    },
-    InsertColon {
-        at: usize,
-    },
-    InsertClose {
-        at: usize,
-        closer: char,
-        after_pair: bool,
-    },
-    CloseTrailingComma {
-        span: Range<usize>,
-    },
-    RemoveStrayCloser {
-        span: Range<usize>,
-        token: Token,
-    },
+    InsertArrayComma { at: usize },
+    InsertObjectComma { at: usize },
+    RemoveComma { span: Range<usize>, kind: CommaKind },
+    InsertColon { at: usize },
+    InsertClose { at: usize, closer: char },
+    CloseTrailingComma { span: Range<usize> },
+    RemoveStrayCloser { span: Range<usize>, token: Token },
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]

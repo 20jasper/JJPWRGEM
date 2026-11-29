@@ -11,7 +11,6 @@ use crate::{
 };
 
 pub(crate) const EXPECTED_COMMA_OR_CLOSED_CURLY_MESSAGE: &str = "the preceding key/value pair";
-pub(crate) const INSERT_MISSING_CLOSED_BRACE_HELP: &str = "insert the missing closed brace";
 pub(crate) const REMOVE_EXPONENT_HELP: &str = "remove the exponent";
 pub(crate) const INSERT_EXPONENT_PLACEHOLDER_DIGIT_HELP: &str = "insert a placeholder digit";
 pub(crate) const EXPONENT_PLACEHOLDER_DIGIT: &str = "5";
@@ -155,21 +154,7 @@ fn repair_patch<'a>(repair: Repair, error: &'a Error, source: Source<'a>) -> Pat
             kind: CommaKind::Trailing,
         } => Patch::new("consider removing the trailing comma", span, source, ""),
         Repair::InsertColon { at } => Patch::new("insert the missing colon", at..at, source, ": "),
-        Repair::InsertClose {
-            at,
-            closer,
-            after_pair: true,
-        } => Patch::new(
-            INSERT_MISSING_CLOSED_BRACE_HELP,
-            at..at,
-            source,
-            closer.to_string(),
-        ),
-        Repair::InsertClose {
-            at,
-            closer,
-            after_pair: false,
-        } => Patch::new(
+        Repair::InsertClose { at, closer } => Patch::new(
             format!("insert the missing closed delimiter `{closer}`"),
             at..at,
             source,

@@ -37,11 +37,7 @@ impl ArrayRecovery {
                 span: byte_range(comma),
                 kind: CommaKind::Trailing,
             },
-            ArrayRecovery::MissingClose { at } => Repair::InsertClose {
-                at,
-                closer: ']',
-                after_pair: false,
-            },
+            ArrayRecovery::MissingClose { at } => Repair::InsertClose { at, closer: ']' },
         }
     }
 }

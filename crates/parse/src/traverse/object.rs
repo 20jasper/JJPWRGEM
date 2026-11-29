@@ -27,7 +27,6 @@ enum ObjectRecovery {
     },
     MissingClose {
         at: usize,
-        after_pair: bool,
     },
     ClosedByTrailingComma {
         comma: usize,
@@ -44,11 +43,7 @@ impl ObjectRecovery {
                 kind: CommaKind::Trailing,
             },
             ObjectRecovery::MissingColon { at, .. } => Repair::InsertColon { at },
-            ObjectRecovery::MissingClose { at, after_pair } => Repair::InsertClose {
-                at,
-                closer: '}',
-                after_pair,
-            },
+            ObjectRecovery::MissingClose { at } => Repair::InsertClose { at, closer: '}' },
             ObjectRecovery::ClosedByTrailingComma { comma } => Repair::CloseTrailingComma {
                 span: byte_range(comma),
             },
@@ -143,14 +138,9 @@ impl ObjectState {
                     at: offsets.key.end,
                 }
             }
-            (ObjectState::KeyOrEnd, None) => ObjectRecovery::MissingClose {
-                at: last_end,
-                after_pair: false,
-            },
-            (ObjectState::CommaOrEnd, None) => ObjectRecovery::MissingClose {
-                at: last_end,
-                after_pair: true,
-            },
+            (ObjectState::KeyOrEnd | ObjectState::CommaOrEnd, None) => {
+                ObjectRecovery::MissingClose { at: last_end }
+            }
             (ObjectState::Key, None) => ObjectRecovery::ClosedByTrailingComma {
                 comma: offsets.delim,
             },
