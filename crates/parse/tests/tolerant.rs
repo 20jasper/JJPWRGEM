@@ -40,7 +40,7 @@ fn shape(node: Node<'_>) -> String {
 #[case(r#"{"a":1}}}"#, r"{a:1}")]
 #[case(r#"{"a" 1 "b":[1 2"#, r"{a:1,b:[1,2]}")]
 #[case(r#"{"a" 1,, "b":[1,,2]}]"#, r"{a:1,b:[1,2]}")]
-fn recovered_commas_leave_the_intended_tree(#[case] source: &str, #[case] expected: &str) {
+fn recovered_input_leaves_the_intended_tree(#[case] source: &str, #[case] expected: &str) {
     let (doc, errors) = Document::parse_tolerant(source, SyntaxOptions::JSON);
     assert_ne!(errors, []);
     assert_eq!(

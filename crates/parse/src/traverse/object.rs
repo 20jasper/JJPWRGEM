@@ -74,7 +74,7 @@ impl ObjectState {
         match self {
             ObjectState::KeyOrEnd | ObjectState::CommaOrEnd => true,
             ObjectState::Key => options.trailing_commas,
-            _ => false,
+            ObjectState::Colon | ObjectState::Value | ObjectState::End => false,
         }
     }
 }

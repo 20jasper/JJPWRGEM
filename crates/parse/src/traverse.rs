@@ -138,14 +138,15 @@ fn parse_tokens_at_depth<'a>(
 
     if fail_on_multiple_value {
         while let Some(twc) = tokens.peek_token()?.copied() {
+            let closer = matches!(
+                twc.token,
+                Token::ClosedCurlyBrace | Token::ClosedSquareBracket
+            );
             let error = raw::Error::new(
                 ErrorKind::TokenAfterEnd(ErrorToken::new(twc.token, twc.range, text)),
                 twc.range,
             );
-            if !matches!(
-                twc.token,
-                Token::ClosedCurlyBrace | Token::ClosedSquareBracket
-            ) {
+            if !closer {
                 return Err(error);
             }
             sink.recover(error)?;
