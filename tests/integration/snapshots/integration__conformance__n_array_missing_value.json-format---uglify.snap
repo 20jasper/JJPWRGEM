@@ -17,3 +17,9 @@ error: expected entry or closed delimiter `]`, found `,`
   | -   ^
   | |
   | expected due to `[`
+  |
+help: remove the leading comma
+  |
+1 - [   , ""]
+1 + [    ""]
+  |

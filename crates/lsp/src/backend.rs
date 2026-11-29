@@ -31,7 +31,9 @@ enum Lifecycle {
 }
 
 struct OpenDocument {
-    parsed: jjpwrgem_parse::Result<Document<String>>,
+    /// the tree, or the source text when the parse stopped
+    parsed: Result<Document<String>, String>,
+    errors: Vec<jjpwrgem_parse::Error>,
     syntax: SyntaxOptions,
     warned_formatting: bool,
 }
@@ -66,6 +68,10 @@ impl<S: Sink> Backend<S> {
     }
 
     fn with_document<T>(&self, uri: &Uri, f: impl FnOnce(&Document<String>) -> T) -> Option<T> {
-        self.documents.get(uri)?.parsed.as_ref().ok().map(f)
+        let open = self.documents.get(uri)?;
+        match (&open.parsed, open.errors.is_empty()) {
+            (Ok(document), true) => Some(f(document)),
+            _ => None,
+        }
     }
 }

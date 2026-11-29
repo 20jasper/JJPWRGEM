@@ -18,7 +18,7 @@ error: expected key, found `,`
   |         |
   |         expected due to `,`
   |
-help: consider removing the trailing comma
+help: remove the extra comma
   |
 1 - {"a":"b",,"c":"d"}
 1 + {"a":"b","c":"d"}

@@ -10,7 +10,7 @@ pub mod settings;
 pub mod tokens;
 mod traverse;
 
-pub use check::validate_str;
+pub use check::{validate_str, validate_str_tolerant};
 pub use node::{Array, Items, Kind, Member, Members, Node, Number, Object, Str};
 
 pub use crate::error::{Error, ErrorKind, Result};

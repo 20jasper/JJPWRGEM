@@ -8,7 +8,7 @@ use jjpwrgem_parse::{Kind, Node, ast::Document};
 
 use crate::{
     backend::Backend,
-    range::{PositionEncoding, Positions},
+    range::{PositionEncoding, Positions, contains_inclusive},
     transport::Sink,
 };
 
@@ -53,10 +53,6 @@ fn selection_range(
         },
         parent: None,
     })
-}
-
-fn contains_inclusive(span: ByteRange<usize>, offset: usize) -> bool {
-    (span.start..=span.end).contains(&offset)
 }
 
 fn inside_container(node: Node<'_>, offset: usize) -> Option<ByteRange<usize>> {

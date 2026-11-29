@@ -17,3 +17,24 @@ error: expected entry or closed delimiter `]`, found `,`
   | -^
   | |
   | expected due to `[`
+  |
+help: remove the leading comma
+  |
+1 - [,
+1 + [
+  |
+
+error: expected entry or closed delimiter `]`, found no significant characters
+ --> stdin:1:2
+  |
+1 | [,
+  | -^
+  | |
+  | expected due to `[`
+  |
+help: insert the missing closed delimiter `]`
+  |
+1 | [,]
+  |   +
+
+error: found 2 errors

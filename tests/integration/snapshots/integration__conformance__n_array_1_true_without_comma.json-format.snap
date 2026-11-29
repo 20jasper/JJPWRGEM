@@ -17,3 +17,8 @@ error: expected entry or closed delimiter `]`, found `true`
   | -  ^^^^
   | |
   | expected due to `[`
+  |
+help: insert the missing comma
+  |
+1 | [1, true]
+  |   +

@@ -1,7 +1,7 @@
 use core::range::Range;
 
 use crate::{
-    Result, SyntaxOptions,
+    Error, Result, SyntaxOptions,
     tokens::TokenStream,
     traverse::{Strict, Visitor, parse_tokens},
 };
@@ -47,4 +47,19 @@ pub fn validate_str(json: &str, options: SyntaxOptions) -> Result<()> {
         &mut Strict,
     )?;
     Ok(())
+}
+
+pub fn validate_str_tolerant(json: &str, options: SyntaxOptions) -> Vec<Error> {
+    let mut errors = Vec::new();
+    let mut visitor = NoopVisitor;
+    let result = parse_tokens(
+        &mut TokenStream::new(json, options),
+        options,
+        json,
+        true,
+        &mut visitor,
+        &mut errors,
+    );
+    errors.extend(result.err());
+    errors
 }

@@ -49,11 +49,12 @@ impl<S: Sink> Backend<S> {
             ..
         } = params.text_document;
         let syntax = syntax_for(&language_id);
-        let parsed = self.parse_document(&uri, text, syntax);
+        let (parsed, errors) = self.parse_document(&uri, text, syntax);
         self.documents.insert(
             uri,
             OpenDocument {
                 parsed,
+                errors,
                 syntax,
                 warned_formatting: false,
             },
@@ -69,7 +70,7 @@ impl<S: Sink> Backend<S> {
 
         let mut text = match open.parsed {
             Ok(document) => document.into_source(),
-            Err(error) => error.into_source_text(),
+            Err(source) => source,
         };
         for change in params.content_changes {
             let positions = Positions::new(&text, self.position_encoding);
@@ -78,7 +79,7 @@ impl<S: Sink> Backend<S> {
             }
         }
 
-        open.parsed = self.parse_document(&uri, text, open.syntax);
+        (open.parsed, open.errors) = self.parse_document(&uri, text, open.syntax);
         self.documents.insert(uri, open);
     }
 
@@ -109,13 +110,13 @@ impl<S: Sink> Backend<S> {
         uri: &Uri,
         text: String,
         syntax: SyntaxOptions,
-    ) -> jjpwrgem_parse::Result<Document<String>> {
-        let parsed = Document::parse(text, syntax);
+    ) -> (Result<Document<String>, String>, Vec<jjpwrgem_parse::Error>) {
+        let (parsed, errors) = Document::parse_tolerant(text, syntax);
         if !self.client_pulls_diagnostics {
-            let diagnostics = diagnostics_for(uri, &parsed, self.position_encoding);
+            let diagnostics = diagnostics_for(uri, &errors, self.position_encoding);
             self.publish_diagnostics(uri.clone(), diagnostics);
         }
-        parsed
+        (parsed, errors)
     }
 
     fn publish_diagnostics(&mut self, uri: Uri, diagnostics: Vec<Diagnostic>) {

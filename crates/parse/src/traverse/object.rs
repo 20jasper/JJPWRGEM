@@ -70,7 +70,7 @@ fn object_error(
     let open = open_ctx(offsets.open_start);
     Error::from_maybe_token_with_context(
         |tok| match state {
-            ObjectState::KeyOrEnd => ErrorKind::expected_entry_or_closed_delimiter(open, tok)
+            ObjectState::KeyOrEnd => ErrorKind::expected_entry_or_closed_delimiter(open, tok, None)
                 .expect("object should open with a curly brace"),
             ObjectState::CommaOrEnd => ErrorKind::ExpectedCommaOrClosedCurlyBrace {
                 range: offsets.last_pair,

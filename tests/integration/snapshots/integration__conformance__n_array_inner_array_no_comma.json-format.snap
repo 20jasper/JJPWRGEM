@@ -17,3 +17,8 @@ error: expected entry or closed delimiter `]`, found `[`
   | - ^
   | |
   | expected due to `[`
+  |
+help: insert the missing comma
+  |
+1 | [3,[4]]
+  |   +

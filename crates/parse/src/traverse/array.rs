@@ -60,13 +60,18 @@ fn array_error(
     text: &str,
     open_start: usize,
     delim: usize,
+    prev_item_end: Option<usize>,
     found: Option<TokenWithContext>,
 ) -> Error {
     Error::from_maybe_token_with_context(
         |tok| match state {
             ArrayState::Value => ErrorKind::ExpectedValue(Some(punctuation_at(text, delim)), tok),
-            _ => ErrorKind::expected_entry_or_closed_delimiter(open_ctx(open_start), tok)
-                .expect("array should open with a square bracket"),
+            _ => ErrorKind::expected_entry_or_closed_delimiter(
+                open_ctx(open_start),
+                tok,
+                prev_item_end,
+            )
+            .expect("array should open with a square bracket"),
         },
         found,
         text,
@@ -102,11 +107,12 @@ pub fn parse_array<'a>(
     let open_start = open_range.start;
 
     let mut delim = open_start;
+    let mut prev_item_end = None;
     let mut state = ArrayState::ValueOrEnd;
     while state != ArrayState::End {
         let peeked = tokens.peek_token()?.copied();
         let Some(next) = state.process(peeked.map(|ctx| ctx.token), options) else {
-            let error = array_error(state, text, open_start, delim, peeked);
+            let error = array_error(state, text, open_start, delim, prev_item_end, peeked);
             let Some(ctx) = peeked else {
                 return Err(error);
             };
@@ -140,7 +146,9 @@ pub fn parse_array<'a>(
                 if delim != open_start {
                     visitor.on_item_delim();
                 }
-                parse_tokens_at_depth(tokens, options, text, false, visitor, sink, depth + 1)?;
+                let item =
+                    parse_tokens_at_depth(tokens, options, text, false, visitor, sink, depth + 1)?;
+                prev_item_end = Some(item.end);
             }
         }
         state = next;

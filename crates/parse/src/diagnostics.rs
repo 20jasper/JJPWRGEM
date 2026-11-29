@@ -112,7 +112,7 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                     token: Token::Comma,
                     range: comma_range,
                 },
-                TokenOption(Some(_)),
+                TokenOption(Some(ErrorToken { tag, .. })),
             )
             | ErrorKind::ExpectedValue(
                 Some(TokenWithContext {
@@ -120,15 +120,16 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                     range: comma_range,
                 }),
                 TokenOption(Some(ErrorToken {
-                    tag: Token::ClosedSquareBracket,
+                    tag: tag @ (Token::Comma | Token::ClosedSquareBracket),
                     ..
                 })),
-            ) => vec![Patch::new(
-                "consider removing the trailing comma",
-                *comma_range,
-                source,
-                "",
-            )],
+            ) => {
+                let help = match tag {
+                    Token::Comma => "remove the extra comma",
+                    _ => "consider removing the trailing comma",
+                };
+                vec![Patch::new(help, *comma_range, source, "")]
+            }
             ErrorKind::ExpectedKey(
                 TokenWithContext {
                     token: Token::Comma,
@@ -185,9 +186,33 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                 expected.to_string(),
             )],
             ErrorKind::ExpectedEntryOrClosedDelimiter {
-                found: TokenOption(Some(_)),
+                found:
+                    TokenOption(Some(ErrorToken {
+                        tag: Token::Comma, ..
+                    })),
                 ..
-            } => Vec::new(),
+            } => vec![Patch::new(
+                "remove the leading comma",
+                error.range,
+                source,
+                "",
+            )],
+            ErrorKind::ExpectedEntryOrClosedDelimiter {
+                open_ctx:
+                    TokenWithContext {
+                        token: Token::OpenSquareBracket,
+                        ..
+                    },
+                found: TokenOption(Some(found)),
+                prev_item_end: Some(end),
+                ..
+            } if found.tag.is_start_of_value() => vec![Patch::new(
+                "insert the missing comma",
+                *end..*end,
+                source,
+                ",",
+            )],
+            ErrorKind::ExpectedEntryOrClosedDelimiter { .. } => Vec::new(),
             ErrorKind::ExpectedCommaOrClosedCurlyBrace {
                 range,
                 found:

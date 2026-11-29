@@ -23,6 +23,8 @@ pub enum ErrorKind {
         open_ctx: TokenWithContext,
         expected: JsonChar,
         found: TokenOption,
+        /// end of the item before the error, when there is one
+        prev_item_end: Option<usize>,
     },
     /// expected comma or closed curly brace, found {found}
     ExpectedCommaOrClosedCurlyBrace {
@@ -110,12 +112,14 @@ impl ErrorKind {
     pub(crate) fn expected_entry_or_closed_delimiter(
         open_ctx: TokenWithContext,
         found: TokenOption,
+        prev_item_end: Option<usize>,
     ) -> Option<Self> {
         closing_delimiter_for_open(open_ctx.token).map(|expected| {
             Self::ExpectedEntryOrClosedDelimiter {
                 open_ctx,
                 expected,
                 found,
+                prev_item_end,
             }
         })
     }

@@ -17,3 +17,9 @@ error: expected json value, found `,`
   |   -^
   |   |
   |   expected due to `,`
+  |
+help: remove the extra comma
+  |
+1 - [1,,2]
+1 + [1,2]
+  |
