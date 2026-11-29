@@ -4,7 +4,7 @@ use crate::{
     SyntaxOptions,
     error::{
         ErrorKind,
-        raw::{self, Repair},
+        raw::{self, CommaKind, Repair},
     },
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
     traverse::{Close, Recover, Visitor, parse_tokens_at_depth, punctuation_at},
@@ -12,10 +12,38 @@ use crate::{
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ArrayRecovery {
-    Missing(TokenWithContext),
-    Extra,
-    Trailing,
-    MissingClose,
+    MissingComma {
+        found: TokenWithContext,
+        at: usize,
+    },
+    ExtraComma {
+        comma: Range<usize>,
+        kind: CommaKind,
+    },
+    TrailingComma {
+        comma: usize,
+    },
+    MissingClose {
+        at: usize,
+    },
+}
+
+impl ArrayRecovery {
+    fn repair(&self) -> Repair {
+        match *self {
+            ArrayRecovery::MissingComma { at, .. } => Repair::InsertArrayComma { at },
+            ArrayRecovery::ExtraComma { comma, kind } => Repair::RemoveComma { span: comma, kind },
+            ArrayRecovery::TrailingComma { comma } => Repair::RemoveComma {
+                span: byte_range(comma),
+                kind: CommaKind::Trailing,
+            },
+            ArrayRecovery::MissingClose { at } => Repair::InsertClose {
+                at,
+                closer: ']',
+                after_pair: false,
+            },
+        }
+    }
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -59,38 +87,38 @@ impl ArrayState {
         found: Option<TokenWithContext>,
         options: SyntaxOptions,
         delim: usize,
-        prev_item_end: Option<usize>,
-        error_end: usize,
-    ) -> Option<(ArrayRecovery, Repair)> {
+        last_end: usize,
+    ) -> Option<ArrayRecovery> {
         let recovery = match (self, found) {
-            (ArrayState::CommaOrEnd, Some(ctx)) if ctx.token.is_start_of_value() => (
-                ArrayRecovery::Missing(ctx),
-                Repair::insert(prev_item_end?, ",", "insert the missing comma"),
-            ),
-            (ArrayState::Value, Some(ctx)) if ctx.token == Token::Comma => (
-                ArrayRecovery::Extra,
-                Repair::remove(ctx.range, "remove the extra comma"),
-            ),
-            (ArrayState::ValueOrEnd, Some(ctx)) if ctx.token == Token::Comma => (
-                ArrayRecovery::Extra,
-                Repair::remove(ctx.range, "remove the leading comma"),
-            ),
+            (ArrayState::CommaOrEnd, Some(ctx)) if ctx.token.is_start_of_value() => {
+                ArrayRecovery::MissingComma {
+                    found: ctx,
+                    at: last_end,
+                }
+            }
+            (ArrayState::Value, Some(ctx)) if ctx.token == Token::Comma => {
+                ArrayRecovery::ExtraComma {
+                    comma: ctx.range,
+                    kind: CommaKind::Extra,
+                }
+            }
+            (ArrayState::ValueOrEnd, Some(ctx)) if ctx.token == Token::Comma => {
+                ArrayRecovery::ExtraComma {
+                    comma: ctx.range,
+                    kind: CommaKind::Leading,
+                }
+            }
             (ArrayState::Value, Some(ctx))
                 if ctx.token == Token::ClosedSquareBracket && !options.trailing_commas =>
             {
-                (
-                    ArrayRecovery::Trailing,
-                    Repair::remove(byte_range(delim), "consider removing the trailing comma"),
-                )
+                ArrayRecovery::TrailingComma { comma: delim }
             }
-            (ArrayState::ValueOrEnd | ArrayState::CommaOrEnd, None) => (
-                ArrayRecovery::MissingClose,
-                Repair::insert(error_end, "]", "insert the missing closed delimiter `]`"),
-            ),
-            (ArrayState::Value, None) if options.trailing_commas => (
-                ArrayRecovery::MissingClose,
-                Repair::insert(error_end, "]", "insert the missing closed delimiter `]`"),
-            ),
+            (ArrayState::ValueOrEnd | ArrayState::CommaOrEnd, None) => {
+                ArrayRecovery::MissingClose { at: last_end }
+            }
+            (ArrayState::Value, None) if options.trailing_commas => {
+                ArrayRecovery::MissingClose { at: last_end }
+            }
             _ => return None,
         };
         Some(recovery)
@@ -154,27 +182,27 @@ pub fn parse_array<'a>(
 
     let mut delim = open_start;
     let mut prev_item_end = None;
+    let mut last_end = open_range.end;
     let mut state = ArrayState::ValueOrEnd;
     while state != ArrayState::End {
         let peeked = tokens.peek_token()?.copied();
         let Some((next, ctx)) = state.process(peeked, options) else {
             let error = array_error(state, text, open_start, delim, prev_item_end, peeked);
-            let Some((recovery, repair)) =
-                state.recover(peeked, options, delim, prev_item_end, error.range().end)
-            else {
+            let Some(recovery) = state.recover(peeked, options, delim, last_end) else {
                 return Err(error);
             };
-            sink.recover(error.with_repair(repair))?;
+            sink.recover(error.with_repair(recovery.repair()))?;
             match recovery {
-                ArrayRecovery::Missing(ctx) => {
-                    delim = ctx.range.start;
+                ArrayRecovery::MissingComma { found, .. } => {
+                    delim = found.range.start;
                     state = ArrayState::Value;
                 }
-                ArrayRecovery::Extra => {
+                ArrayRecovery::ExtraComma { comma, .. } => {
                     tokens.next_token()?;
+                    last_end = comma.end;
                 }
-                ArrayRecovery::Trailing => state = ArrayState::CommaOrEnd,
-                ArrayRecovery::MissingClose => {
+                ArrayRecovery::TrailingComma { .. } => state = ArrayState::CommaOrEnd,
+                ArrayRecovery::MissingClose { .. } => {
                     let at = tokens.pos();
                     visitor.on_array_close(Close::Missing { at });
                     return Ok(open_start..at);
@@ -190,6 +218,7 @@ pub fn parse_array<'a>(
             ArrayState::Value | ArrayState::ValueOrEnd => {
                 tokens.next_token()?;
                 delim = ctx.range.start;
+                last_end = ctx.range.end;
             }
             ArrayState::CommaOrEnd => {
                 if delim != open_start {
@@ -198,6 +227,7 @@ pub fn parse_array<'a>(
                 let item =
                     parse_tokens_at_depth(tokens, options, text, false, visitor, sink, depth + 1)?;
                 prev_item_end = Some(item.end);
+                last_end = item.end;
             }
         }
         state = next;

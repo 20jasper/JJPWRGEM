@@ -1,9 +1,9 @@
 use core::range::Range;
-use std::{borrow::Cow, sync::Arc};
+use std::sync::Arc;
 
 use super::{ErrorInner, ErrorKind};
 use crate::tokens::{
-    CharWithContext, ErrorToken, JsonCharOption, TokenOption, TokenWithContext,
+    CharWithContext, ErrorToken, JsonCharOption, Token, TokenOption, TokenWithContext,
     lexical::trim_end_whitespace,
 };
 
@@ -11,45 +11,40 @@ pub(crate) const STDIN: &str = "stdin";
 
 pub(crate) type Result<T> = std::result::Result<T, Error>;
 
-#[derive(Debug, PartialEq, Eq, Clone)]
-pub(crate) struct Repair {
-    pub(crate) span: Range<usize>,
-    pub(crate) text: &'static str,
-    pub(crate) message: Cow<'static, str>,
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum CommaKind {
+    Extra,
+    Leading,
+    Trailing,
 }
 
-impl Repair {
-    pub(crate) fn insert(
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum Repair {
+    InsertArrayComma {
         at: usize,
-        text: &'static str,
-        message: impl Into<Cow<'static, str>>,
-    ) -> Self {
-        Self {
-            span: at..at,
-            text,
-            message: message.into(),
-        }
-    }
-
-    pub(crate) fn remove(span: Range<usize>, message: impl Into<Cow<'static, str>>) -> Self {
-        Self {
-            span,
-            text: "",
-            message: message.into(),
-        }
-    }
-
-    pub(crate) fn replace(
+    },
+    InsertObjectComma {
+        at: usize,
+    },
+    RemoveComma {
         span: Range<usize>,
-        text: &'static str,
-        message: impl Into<Cow<'static, str>>,
-    ) -> Self {
-        Self {
-            span,
-            text,
-            message: message.into(),
-        }
-    }
+        kind: CommaKind,
+    },
+    InsertColon {
+        at: usize,
+    },
+    InsertClose {
+        at: usize,
+        closer: char,
+        after_pair: bool,
+    },
+    CloseTrailingComma {
+        span: Range<usize>,
+    },
+    RemoveStrayCloser {
+        span: Range<usize>,
+        token: Token,
+    },
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -74,10 +69,6 @@ impl Error {
     pub(crate) fn with_repair(mut self, repair: Repair) -> Self {
         self.0.repair = Some(repair);
         self
-    }
-
-    pub(crate) fn range(&self) -> Range<usize> {
-        self.0.range
     }
 
     pub(crate) fn from_unterminated(kind: ErrorKind, text: &str) -> Self {

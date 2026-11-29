@@ -155,11 +155,10 @@ fn parse_tokens_at_depth<'a>(
             if !closer {
                 return Err(error);
             }
-            let message = format!(
-                "consider removing the trailing content (starting with {})",
-                ErrorToken::new(twc.token, twc.range, text)
-            );
-            sink.recover(error.with_repair(Repair::remove(twc.range, message)))?;
+            sink.recover(error.with_repair(Repair::RemoveStrayCloser {
+                span: twc.range,
+                token: twc.token,
+            }))?;
             tokens.next_token()?;
         }
     }
