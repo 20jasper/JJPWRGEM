@@ -133,9 +133,7 @@ fn closing_delimiter_for_open(token: Token) -> Option<JsonChar> {
     }
 }
 
-mod raw;
-
-pub(crate) use raw::{RawError, RawResult, STDIN, attach_shared_source};
+pub(crate) mod raw;
 
 #[derive(Debug, PartialEq, Eq, Display, Clone)]
 // box inner error for performance--a Rust enum is as large as the largest
@@ -197,7 +195,7 @@ impl Error {
             kind: ErrorKind::InvalidEncoding(b2c_err.kind),
             range: e.valid_up_to()..e.valid_up_to() + LOSSY_BYTE_LENGTH,
             source_text: String::from_utf8_lossy(bytes).into(),
-            source_name: STDIN.into(),
+            source_name: raw::STDIN.into(),
         }
         .into()
     }

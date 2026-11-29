@@ -254,12 +254,9 @@ impl From<bool> for Token {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        ErrorKind, SyntaxOptions,
-        error::{RawError, RawResult},
-    };
+    use crate::{ErrorKind, SyntaxOptions, error::raw};
 
-    fn str_to_tokens(s: &str) -> RawResult<Vec<TokenWithContext>> {
+    fn str_to_tokens(s: &str) -> raw::Result<Vec<TokenWithContext>> {
         stream::TokenStream::new(s, SyntaxOptions::JSON).collect()
     }
 
@@ -318,10 +315,10 @@ mod tests {
         json: &'static str,
         kind: ErrorKind,
         range: Option<Range<usize>>,
-    ) -> (&'static str, RawError) {
+    ) -> (&'static str, raw::Error) {
         let error = match range {
-            Some(range) => RawError::new(kind, range),
-            None => RawError::from_unterminated(kind, json),
+            Some(range) => raw::Error::new(kind, range),
+            None => raw::Error::from_unterminated(kind, json),
         };
         (json, error)
     }
@@ -344,7 +341,7 @@ mod tests {
         ErrorKind::UnexpectedControlCharacterInString('\n'.into()),
         Some(1..2)
     ))]
-    fn should_not_parse_invalid_syntax(#[case] (json, error): (&str, RawError)) {
+    fn should_not_parse_invalid_syntax(#[case] (json, error): (&str, raw::Error)) {
         assert_eq!(str_to_tokens(json), Err(error));
     }
 

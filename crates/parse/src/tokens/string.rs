@@ -3,7 +3,7 @@ use std::iter::Peekable;
 
 use crate::{
     ErrorKind,
-    error::{RawError, RawResult},
+    error::raw,
     tokens::{
         CharWithContext, JsonByte, JsonChar, Token, TokenWithContext,
         lexical::UNICODE_ESCAPE_DIGITS,
@@ -36,7 +36,7 @@ impl StringState {
         self,
         chars: &mut Peekable<impl Iterator<Item = CharWithContext>>,
         input: &str,
-    ) -> RawResult<Self> {
+    ) -> raw::Result<Self> {
         let res = match self {
             StringState::Open => {
                 let Some(CharWithContext(starting_quote, JsonChar('"'))) = chars.next() else {
@@ -59,7 +59,7 @@ impl StringState {
                 },
                 Some(CharWithContext(_, JsonChar('"'))) => StringState::End,
                 Some(CharWithContext(r, c)) if c.is_control() => {
-                    return Err(RawError::new(
+                    return Err(raw::Error::new(
                         ErrorKind::UnexpectedControlCharacterInString(c),
                         r,
                     ));
@@ -69,7 +69,7 @@ impl StringState {
                     quote_range,
                 },
                 None => {
-                    return Err(RawError::from_unterminated(
+                    return Err(raw::Error::from_unterminated(
                         ErrorKind::ExpectedQuote {
                             open_range: quote_range,
                             string_range,
@@ -97,7 +97,7 @@ impl StringState {
                     digits_seen: 0,
                 },
                 maybe_c => {
-                    return Err(RawError::from_maybe_json_char_with_context(
+                    return Err(raw::Error::from_maybe_json_char_with_context(
                         |c| ErrorKind::ExpectedEscape {
                             maybe_c: c,
                             slash_range,
@@ -135,7 +135,7 @@ impl StringState {
                     }
                 }
                 maybe_c => {
-                    return Err(RawError::from_maybe_json_char_with_context(
+                    return Err(raw::Error::from_maybe_json_char_with_context(
                         |c| ErrorKind::ExpectedHexDigit {
                             quote_range,
                             slash_range,
@@ -221,7 +221,7 @@ fn find_string_end(input: &str, pos: usize) -> Option<usize> {
 }
 
 #[inline]
-pub fn parse_string(input: &str, pos: usize) -> RawResult<TokenWithContext> {
+pub fn parse_string(input: &str, pos: usize) -> raw::Result<TokenWithContext> {
     match find_string_end(input, pos) {
         Some(end) => Ok(TokenWithContext::new(Token::String, pos..end)),
         None => Err(invalid_string_error(input, pos)),
@@ -229,7 +229,7 @@ pub fn parse_string(input: &str, pos: usize) -> RawResult<TokenWithContext> {
 }
 
 /// Slower variant of [`find_string_end`] providing more precise error diagnostics
-fn invalid_string_error(input: &str, pos: usize) -> RawError {
+fn invalid_string_error(input: &str, pos: usize) -> raw::Error {
     let mut chars = input[pos..]
         .char_indices()
         .map(|(i, c)| (i + pos, c).into())

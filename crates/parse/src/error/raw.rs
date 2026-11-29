@@ -1,7 +1,7 @@
 use core::range::Range;
 use std::sync::Arc;
 
-use super::{Error, ErrorInner, ErrorKind};
+use super::{ErrorInner, ErrorKind};
 use crate::tokens::{
     CharWithContext, ErrorToken, JsonCharOption, TokenOption, TokenWithContext,
     lexical::trim_end_whitespace,
@@ -9,20 +9,20 @@ use crate::tokens::{
 
 pub(crate) const STDIN: &str = "stdin";
 
-pub(crate) type RawResult<T> = std::result::Result<T, RawError>;
+pub(crate) type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
-pub struct RawError(Box<RawErrorInner>);
+pub struct Error(Box<Inner>);
 
 #[derive(Debug, PartialEq, Eq, Clone)]
-struct RawErrorInner {
+struct Inner {
     kind: ErrorKind,
     range: Range<usize>,
 }
 
-impl RawError {
+impl Error {
     pub(crate) fn new(kind: ErrorKind, range: Range<usize>) -> Self {
-        Self(Box::new(RawErrorInner { kind, range }))
+        Self(Box::new(Inner { kind, range }))
     }
 
     pub(crate) fn from_unterminated(kind: ErrorKind, text: &str) -> Self {
@@ -68,14 +68,14 @@ impl RawError {
 
     #[cold]
     #[inline(never)]
-    pub(crate) fn with_source(self, text: &str) -> Error {
+    pub(crate) fn with_source(self, text: &str) -> super::Error {
         self.with_shared_source(Arc::from(text), Arc::from(STDIN))
     }
 
     #[cold]
     #[inline(never)]
-    fn with_shared_source(self, text: Arc<str>, name: Arc<str>) -> Error {
-        let RawErrorInner { kind, range } = *self.0;
+    fn with_shared_source(self, text: Arc<str>, name: Arc<str>) -> super::Error {
+        let Inner { kind, range } = *self.0;
         ErrorInner {
             kind,
             range,
@@ -86,7 +86,7 @@ impl RawError {
     }
 }
 
-pub(crate) fn attach_shared_source(errors: Vec<RawError>, text: &str) -> Vec<Error> {
+pub(crate) fn attach_shared_source(errors: Vec<Error>, text: &str) -> Vec<super::Error> {
     if errors.is_empty() {
         return Vec::new();
     }

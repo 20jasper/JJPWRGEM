@@ -4,7 +4,7 @@ use visitor::AstVisitor;
 
 use crate::{
     Error, Result, SyntaxOptions,
-    error::{RawResult, attach_shared_source},
+    error::raw,
     tokens::TokenStream,
     traverse::{Recover, Strict, parse_tokens},
 };
@@ -144,7 +144,7 @@ impl<S: AsRef<str>> Document<S> {
                 None
             }
         };
-        let errors = attach_shared_source(errors, text);
+        let errors = raw::attach_shared_source(errors, text);
         match root {
             Some(root) => (Ok(Self { source, root }), errors),
             None => (Err(source), errors),
@@ -176,7 +176,7 @@ pub(crate) fn parse_at(
     full_source: &str,
     range: Range<usize>,
     options: SyntaxOptions,
-) -> RawResult<Document<&str>> {
+) -> raw::Result<Document<&str>> {
     parse_at_with(full_source, range, options, &mut Strict)
 }
 
@@ -185,7 +185,7 @@ fn parse_at_with<'a>(
     range: Range<usize>,
     options: SyntaxOptions,
     sink: &mut impl Recover,
-) -> RawResult<Document<&'a str>> {
+) -> raw::Result<Document<&'a str>> {
     let mut ast = AstVisitor::new();
     parse_tokens(
         &mut TokenStream::new_at_range(full_source, range, options),
