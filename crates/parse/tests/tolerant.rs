@@ -33,6 +33,7 @@ fn shape(node: Node<'_>) -> String {
 #[case(r#"{"a" [1,2],"b" {"c" null}}"#, r"{a:[1,2],b:{c:null}}")]
 #[case(r#"{"a" "b" "c" "d"}"#, r#"{a:"b",c:"d"}"#)]
 #[case("[1,2", "[1,2]")]
+#[case("[1,", "[1]")]
 #[case(r#"{"a":1"#, r"{a:1}")]
 #[case("{", "{}")]
 #[case("[", "[]")]
@@ -82,7 +83,7 @@ fn valid_input_parses_the_same_with_no_errors(#[case] source: &str) {
 #[case::structure_with_comma_mistakes(r#"{"a" 1 "b":[1,,2"#, SyntaxOptions::JSON, 5, true)]
 #[case::end_of_input_needs_a_value(r#"{"a":"#, SyntaxOptions::JSON, 1, false)]
 #[case::end_of_input_needs_a_colon(r#"{"a""#, SyntaxOptions::JSON, 1, false)]
-#[case::end_of_input_after_comma("[1,", SyntaxOptions::JSON, 1, false)]
+#[case::end_of_input_after_comma("[1,", SyntaxOptions::JSON, 1, true)]
 #[case::jsonc_closes_after_trailing_comma("[1,", SyntaxOptions::JSONC, 1, true)]
 #[case::other_token_after_end_stops("{}}1", SyntaxOptions::JSON, 2, false)]
 #[case::jsonc_accepts_nested_trailing_commas(

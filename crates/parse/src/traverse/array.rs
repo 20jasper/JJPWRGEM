@@ -26,6 +26,9 @@ enum ArrayRecovery {
     MissingClose {
         at: usize,
     },
+    ClosedByTrailingComma {
+        comma: usize,
+    },
 }
 
 impl ArrayRecovery {
@@ -38,6 +41,10 @@ impl ArrayRecovery {
                 kind: CommaKind::Trailing,
             },
             ArrayRecovery::MissingClose { at } => Repair::InsertClose { at, closer: ']' },
+            ArrayRecovery::ClosedByTrailingComma { comma } => Repair::CloseTrailingComma {
+                span: byte_range(comma),
+                closer: ']',
+            },
         }
     }
 }
@@ -112,9 +119,7 @@ impl ArrayState {
             (ArrayState::ValueOrEnd | ArrayState::CommaOrEnd, None) => {
                 ArrayRecovery::MissingClose { at: last_end }
             }
-            (ArrayState::Value, None) if options.trailing_commas => {
-                ArrayRecovery::MissingClose { at: last_end }
-            }
+            (ArrayState::Value, None) => ArrayRecovery::ClosedByTrailingComma { comma: delim },
             _ => return None,
         };
         Some(recovery)
@@ -198,7 +203,8 @@ pub fn parse_array<'a>(
                     last_end = comma.end;
                 }
                 ArrayRecovery::TrailingComma { .. } => state = ArrayState::CommaOrEnd,
-                ArrayRecovery::MissingClose { .. } => {
+                ArrayRecovery::MissingClose { .. }
+                | ArrayRecovery::ClosedByTrailingComma { .. } => {
                     let at = tokens.pos();
                     visitor.on_array_close(Close::Missing { at });
                     return Ok(open_start..at);

@@ -161,11 +161,11 @@ fn repair_patch<'a>(repair: Repair, error: &'a Error, source: Source<'a>) -> Pat
             source,
             closer.to_string(),
         ),
-        Repair::CloseTrailingComma { span } => Patch::new(
-            "consider replacing the trailing comma with a closed curly brace",
+        Repair::CloseTrailingComma { span, closer } => Patch::new(
+            format!("replace the trailing comma with `{closer}`"),
             span,
             source,
-            "}",
+            closer.to_string(),
         ),
         Repair::RemoveStrayCloser { span } => {
             Patch::new(REMOVE_TRAILING_CONTENT_HELP, span, source, "")

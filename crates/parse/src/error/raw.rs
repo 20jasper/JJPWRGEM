@@ -25,7 +25,7 @@ pub(crate) enum Repair {
     RemoveComma { span: Range<usize>, kind: CommaKind },
     InsertColon { at: usize },
     InsertClose { at: usize, closer: char },
-    CloseTrailingComma { span: Range<usize> },
+    CloseTrailingComma { span: Range<usize>, closer: char },
     RemoveStrayCloser { span: Range<usize> },
 }
 

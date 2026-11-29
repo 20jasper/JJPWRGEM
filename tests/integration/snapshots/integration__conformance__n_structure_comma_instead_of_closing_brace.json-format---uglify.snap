@@ -18,7 +18,7 @@ error: expected key, found no significant characters
   |           |
   |           expected due to `,`
   |
-help: consider replacing the trailing comma with a closed curly brace
+help: replace the trailing comma with `}`
   |
 1 - {"x": true,
 1 + {"x": true}

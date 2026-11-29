@@ -46,6 +46,7 @@ impl ObjectRecovery {
             ObjectRecovery::MissingClose { at } => Repair::InsertClose { at, closer: '}' },
             ObjectRecovery::ClosedByTrailingComma { comma } => Repair::CloseTrailingComma {
                 span: byte_range(comma),
+                closer: '}',
             },
         }
     }
