@@ -4,7 +4,6 @@ use jjpwrgem_parse::{Kind, ast::Document};
 
 use crate::{backend::Backend, range::Positions, transport::Sink};
 
-const CLOSING_BRACKET_LEN: usize = 1;
 const MAX_FOLDING_RANGES: usize = 5000;
 
 fn folding_ranges(document: &Document<String>, positions: &Positions<'_>) -> Vec<FoldingRange> {
@@ -15,8 +14,11 @@ fn folding_ranges(document: &Document<String>, positions: &Positions<'_>) -> Vec
         .filter_map(|node| {
             let range = node.span();
             let start_line = positions.line(range.start);
-            let close_line = positions.line(range.end - CLOSING_BRACKET_LEN);
-            let end_line = close_line.checked_sub(1)?;
+            let end_line = if document.is_closed(node) {
+                positions.line(range.end - 1).checked_sub(1)?
+            } else {
+                positions.line(range.start + node.text().trim_end().len() - 1)
+            };
             (end_line > start_line).then_some((start_line, end_line))
         })
         .dedup_by(|a, b| a.0 == b.0)
@@ -34,8 +36,6 @@ impl<S: Sink> Backend<S> {
         &mut self,
         params: &FoldingRangeParams,
     ) -> Option<Vec<FoldingRange>> {
-        self.with_document(&params.text_document.uri, |document, positions| {
-            folding_ranges(document, positions)
-        })
+        self.with_document(&params.text_document.uri, folding_ranges)
     }
 }

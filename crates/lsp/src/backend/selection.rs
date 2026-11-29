@@ -33,7 +33,7 @@ fn selection_range(
 ) -> SelectionRange {
     let offset = positions.offset(position);
     // iterate outer to inner to track selection chain
-    let chain = steps(document.root(), offset)
+    let chain = steps(document, offset)
         .into_iter()
         .map(|span| SelectionRange {
             range: positions.range(span),
@@ -54,30 +54,39 @@ fn selection_range(
     })
 }
 
-fn inside_container(node: Node<'_>, offset: usize) -> Option<ByteRange<usize>> {
+fn inside_container(
+    document: &Document<String>,
+    node: Node<'_>,
+    offset: usize,
+) -> Option<ByteRange<usize>> {
     let span = node.span();
-    let inside_brackets = ByteRange::from(span.start + BRACKET_LEN..span.end - BRACKET_LEN);
-
-    let offset_in_container = matches!(
-        node.kind(),
-        Kind::Array(_) | Kind::Object(_) | Kind::String(_)
-    ) && contains_inclusive(inside_brackets, offset);
-    offset_in_container.then_some(inside_brackets)
+    let interior_end = match node.kind() {
+        Kind::Array(_) | Kind::Object(_) if !document.is_closed(node) => span.end,
+        Kind::Array(_) | Kind::Object(_) | Kind::String(_) => span.end - BRACKET_LEN,
+        _ => return None,
+    };
+    let inside_brackets = ByteRange::from(span.start + BRACKET_LEN..interior_end);
+    contains_inclusive(inside_brackets, offset).then_some(inside_brackets)
 }
 
-fn value_and_interior(node: Node<'_>, offset: usize) -> impl Iterator<Item = ByteRange<usize>> {
-    std::iter::once(node.span()).chain(inside_container(node, offset))
+fn value_and_interior(
+    document: &Document<String>,
+    node: Node<'_>,
+    offset: usize,
+) -> impl Iterator<Item = ByteRange<usize>> {
+    std::iter::once(node.span()).chain(inside_container(document, node, offset))
 }
 
 /// values from outer to inner
-fn steps(root: Node<'_>, offset: usize) -> Vec<ByteRange<usize>> {
+fn steps(document: &Document<String>, offset: usize) -> Vec<ByteRange<usize>> {
+    let root = document.root();
     let mut spans = Vec::new();
     let root_span = root.span();
     // add whole document if offset is inside
     if contains_inclusive(root_span, offset) {
         spans.push(root_span);
     }
-    spans.extend(inside_container(root, offset));
+    spans.extend(inside_container(document, root, offset));
 
     // iterate outer to inner
     for member in root.path_at(offset) {
@@ -91,9 +100,9 @@ fn steps(root: Node<'_>, offset: usize) -> Vec<ByteRange<usize>> {
             }
             Some(_) => {
                 spans.push(member.span());
-                spans.extend(value_and_interior(member.value(), offset));
+                spans.extend(value_and_interior(document, member.value(), offset));
             }
-            None => spans.extend(value_and_interior(member.value(), offset)),
+            None => spans.extend(value_and_interior(document, member.value(), offset)),
         }
     }
 
@@ -139,7 +148,7 @@ mod tests {
     ) {
         let document = parse(text);
         assert_eq!(
-            inside_container(document.root(), offset),
+            inside_container(&document, document.root(), offset),
             expected.map(ByteRange::from)
         );
     }

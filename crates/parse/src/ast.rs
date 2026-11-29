@@ -3,7 +3,7 @@ use core::range::Range;
 use visitor::AstVisitor;
 
 use crate::{
-    Error, Result, SyntaxOptions,
+    Error, Node, Result, SyntaxOptions,
     error::raw,
     tokens::TokenStream,
     traverse::{Recover, Strict, parse_tokens},
@@ -116,6 +116,8 @@ impl Value {
 pub struct Document<S> {
     pub(crate) source: S,
     pub(crate) root: Value,
+    // when more facts get added, consider allowing custom visitors to avoid threading state
+    unclosed: Vec<usize>,
 }
 
 impl<S: AsRef<str>> Document<S> {
@@ -126,7 +128,11 @@ impl<S: AsRef<str>> Document<S> {
                 .map_err(|raw| raw.with_source(text))?
                 .root
         };
-        Ok(Self { source, root })
+        Ok(Self {
+            source,
+            root,
+            unclosed: Vec::new(),
+        })
     }
 
     /// returns `Document` on success and `S` on failure to avoid consuming it
@@ -137,18 +143,29 @@ impl<S: AsRef<str>> Document<S> {
         let mut errors = Vec::new();
         let text = source.as_ref();
         let result = parse_at_with(text, 0..text.len(), options, &mut errors);
-        let root = match result {
-            Ok(Document { root, .. }) => Some(root),
+        let parsed = match result {
+            Ok(Document { root, unclosed, .. }) => Some((root, unclosed)),
             Err(error) => {
                 errors.push(error);
                 None
             }
         };
         let errors = raw::attach_shared_source(errors, text);
-        match root {
-            Some(root) => (Ok(Self { source, root }), errors),
+        match parsed {
+            Some((root, unclosed)) => (
+                Ok(Self {
+                    source,
+                    root,
+                    unclosed,
+                }),
+                errors,
+            ),
             None => (Err(source), errors),
         }
+    }
+
+    pub fn is_closed(&self, node: Node<'_>) -> bool {
+        self.unclosed.binary_search(&node.span().start).is_err()
     }
 
     #[inline]
@@ -195,12 +212,13 @@ fn parse_at_with<'a>(
         &mut ast,
         sink,
     )?;
-    let root = ast
+    let (root, unclosed) = ast
         .finish()
         .expect("visitor should error if empty or unfinished");
     Ok(Document {
         source: full_source,
         root,
+        unclosed,
     })
 }
 
@@ -218,6 +236,7 @@ mod visitor {
         items: Vec<Value>,
         entries: Vec<(Range<usize>, Value)>,
         result: Option<Value>,
+        unclosed: Vec<usize>,
     }
 
     #[derive(Debug)]
@@ -281,8 +300,15 @@ mod visitor {
             }
         }
 
-        pub fn finish(self) -> Option<Value> {
-            self.result
+        fn record_close(&mut self, close: Close, open_start: usize) {
+            if matches!(close, Close::Missing { .. }) {
+                self.unclosed.push(open_start);
+            }
+        }
+
+        pub fn finish(mut self) -> Option<(Value, Vec<usize>)> {
+            self.unclosed.sort_unstable();
+            Some((self.result?, self.unclosed))
         }
     }
 
@@ -317,6 +343,7 @@ mod visitor {
                 ..
             } = frame
             {
+                self.record_close(close, open_start);
                 let entries = ObjectEntries(take_tail(&mut self.entries, first_child));
                 self.emit_value(Value::Object(open_start..close_end(close), entries));
             } else {
@@ -343,6 +370,7 @@ mod visitor {
                 first_child,
             } = frame
             {
+                self.record_close(close, open_start);
                 let items = take_tail(&mut self.items, first_child);
                 self.emit_value(Value::Array(open_start..close_end(close), items));
             } else {

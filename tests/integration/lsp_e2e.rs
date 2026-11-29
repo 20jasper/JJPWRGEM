@@ -487,6 +487,112 @@ fn selection_ranges_return_one_chain_per_position() -> TestResult {
     Ok(())
 }
 
+#[rstest]
+#[case("[\n1\n2", "0-2")]
+#[case("[\n1\n2\n", "0-2")]
+#[case("{\"a\": [\n1 2\n]", "0-2")]
+fn folding_ranges_survive_recovered_errors(
+    #[case] text: &str,
+    #[case] expected: &str,
+) -> TestResult {
+    let mut client = client(capabilities::vscode::latest)?;
+    let uri = open(&mut client, text)?;
+
+    assert_eq!(fold_lines(&mut client, &uri)?, expected);
+    Ok(())
+}
+
+#[test]
+fn document_symbols_survive_recovered_errors() -> TestResult {
+    let mut client = client(capabilities::vscode::latest)?;
+    let uri = open(&mut client, r#"{"a" 1 "b": [1 2]}"#)?;
+
+    let names: Vec<String> = symbols(&mut client, &uri)?
+        .into_iter()
+        .map(|symbol| symbol.name)
+        .collect();
+    assert_eq!(names, ["a", "b"]);
+    Ok(())
+}
+
+#[test]
+fn selection_ranges_survive_recovered_errors() -> TestResult {
+    let mut client = client(capabilities::vscode::latest)?;
+    let uri = open(&mut client, "[1 2")?;
+
+    let chains = client
+        .selection_range(&uri, vec![Position::new(0, 1)])?
+        .ok_or("expected selection ranges")?;
+    assert_eq!(chains.len(), 1);
+    assert!(chains[0].parent.is_some());
+    Ok(())
+}
+
+fn selection_chain_at(text: &str, position: Position) -> TestResult<Vec<Range>> {
+    let mut client = client(capabilities::vscode::latest)?;
+    let uri = open(&mut client, text)?;
+    let chain = client
+        .selection_range(&uri, vec![position])?
+        .ok_or("expected selection ranges")?
+        .remove(0);
+    Ok(
+        std::iter::successors(Some(&chain), |link| link.parent.as_deref())
+            .map(|link| link.range)
+            .collect(),
+    )
+}
+
+#[rstest]
+#[case(
+    "[1 23",
+    Position::new(0, 5),
+    Range::new(Position::new(0, 1), Position::new(0, 5))
+)]
+#[case(
+    "[[1]",
+    Position::new(0, 4),
+    Range::new(Position::new(0, 1), Position::new(0, 4))
+)]
+#[case(
+    "[",
+    Position::new(0, 1),
+    Range::new(Position::new(0, 1), Position::new(0, 1))
+)]
+fn selection_ranges_cover_unclosed_containers(
+    #[case] text: &str,
+    #[case] position: Position,
+    #[case] interior: Range,
+) -> TestResult {
+    let chain = selection_chain_at(text, position)?;
+    assert!(chain.iter().all(|range| range.start <= range.end));
+    assert!(chain.contains(&interior));
+    Ok(())
+}
+
+#[test]
+fn selection_ranges_cover_unclosed_containers_ending_in_a_comment() -> TestResult {
+    let mut client = client(capabilities::vscode::latest)?;
+    let uri = open_jsonc(&mut client, "[1 // ]")?;
+    let chain = client
+        .selection_range(&uri, vec![Position::new(0, 1)])?
+        .ok_or("expected selection ranges")?
+        .remove(0);
+    let ranges: Vec<Range> = std::iter::successors(Some(&chain), |link| link.parent.as_deref())
+        .map(|link| link.range)
+        .collect();
+    assert!(ranges.contains(&Range::new(Position::new(0, 1), Position::new(0, 7))));
+    Ok(())
+}
+
+#[test]
+fn formatting_is_none_for_recovered_errors() -> TestResult {
+    let mut client = client(capabilities::vscode::latest)?;
+    let uri = open(&mut client, "[1 2]")?;
+
+    assert_eq!(client.formatting(&uri, FormattingOptions::default())?, None);
+    Ok(())
+}
+
 const SETTINGS_INPUT: &str = r#"{"a":[1,2]}"#;
 
 fn configured_client(options: Option<serde_json::Value>) -> TestResult<Client> {
