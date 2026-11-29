@@ -186,9 +186,33 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                 expected.to_string(),
             )],
             ErrorKind::ExpectedEntryOrClosedDelimiter {
-                found: TokenOption(Some(_)),
+                found:
+                    TokenOption(Some(ErrorToken {
+                        tag: Token::Comma, ..
+                    })),
                 ..
-            } => Vec::new(),
+            } => vec![Patch::new(
+                "remove the leading comma",
+                error.range,
+                source,
+                "",
+            )],
+            ErrorKind::ExpectedEntryOrClosedDelimiter {
+                open_ctx:
+                    TokenWithContext {
+                        token: Token::OpenSquareBracket,
+                        ..
+                    },
+                found: TokenOption(Some(found)),
+                prev_item_end: Some(end),
+                ..
+            } if found.tag.is_start_of_value() => vec![Patch::new(
+                "insert the missing comma",
+                *end..*end,
+                source,
+                ",",
+            )],
+            ErrorKind::ExpectedEntryOrClosedDelimiter { .. } => Vec::new(),
             ErrorKind::ExpectedCommaOrClosedCurlyBrace {
                 range,
                 found:
