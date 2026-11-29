@@ -1,7 +1,20 @@
 use std::range::Range as ByteRange;
 
 use gen_lsp_types::*;
+use jjpwrgem_parse::{Node, ast::Document};
 use line_index::{LineIndex, TextSize, WideEncoding};
+
+pub(crate) const BRACKET_LEN: usize = 1;
+
+pub(crate) fn interior(document: &Document<String>, node: Node<'_>) -> ByteRange<usize> {
+    let span = node.span();
+    let end = if document.is_closed(node) {
+        span.end - BRACKET_LEN
+    } else {
+        span.end
+    };
+    ByteRange::from(span.start + BRACKET_LEN..end)
+}
 
 pub(crate) const FULL_DOCUMENT_RANGE: Range = Range {
     start: Position {

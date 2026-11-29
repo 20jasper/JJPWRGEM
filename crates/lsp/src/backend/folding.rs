@@ -2,7 +2,11 @@ use gen_lsp_types::*;
 use itertools::Itertools;
 use jjpwrgem_parse::{Kind, ast::Document};
 
-use crate::{backend::Backend, range::Positions, transport::Sink};
+use crate::{
+    backend::Backend,
+    range::{BRACKET_LEN, Positions, interior},
+    transport::Sink,
+};
 
 const MAX_FOLDING_RANGES: usize = 5000;
 
@@ -14,10 +18,12 @@ fn folding_ranges(document: &Document<String>, positions: &Positions<'_>) -> Vec
         .filter_map(|node| {
             let range = node.span();
             let start_line = positions.line(range.start);
+            let interior = interior(document, node);
             let end_line = if document.is_closed(node) {
-                positions.line(range.end - 1).checked_sub(1)?
+                positions.line(interior.end).checked_sub(1)?
             } else {
-                positions.line(range.start + node.text().trim_end().len() - 1)
+                let trimmed = node.text()[BRACKET_LEN..].trim_end();
+                positions.line(interior.start + trimmed.len() - 1)
             };
             (end_line > start_line).then_some((start_line, end_line))
         })

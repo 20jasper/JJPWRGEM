@@ -8,11 +8,9 @@ use jjpwrgem_parse::{Kind, Node, ast::Document};
 
 use crate::{
     backend::Backend,
-    range::{Positions, contains_inclusive},
+    range::{BRACKET_LEN, Positions, contains_inclusive, interior},
     transport::Sink,
 };
-
-const BRACKET_LEN: usize = 1;
 
 /// get all selection ranges for each cursor at `at`
 pub(crate) fn selection_ranges(
@@ -59,13 +57,14 @@ fn inside_container(
     node: Node<'_>,
     offset: usize,
 ) -> Option<ByteRange<usize>> {
-    let span = node.span();
-    let interior_end = match node.kind() {
-        Kind::Array(_) | Kind::Object(_) if !document.is_closed(node) => span.end,
-        Kind::Array(_) | Kind::Object(_) | Kind::String(_) => span.end - BRACKET_LEN,
+    let inside_brackets = match node.kind() {
+        Kind::Array(_) | Kind::Object(_) => interior(document, node),
+        Kind::String(_) => {
+            let span = node.span();
+            ByteRange::from(span.start + BRACKET_LEN..span.end - BRACKET_LEN)
+        }
         _ => return None,
     };
-    let inside_brackets = ByteRange::from(span.start + BRACKET_LEN..interior_end);
     contains_inclusive(inside_brackets, offset).then_some(inside_brackets)
 }
 

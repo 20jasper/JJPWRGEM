@@ -167,22 +167,6 @@ fn applying_every_first_safe_patch_yields_valid_json(#[case] source: &str) {
     );
 }
 
-fn closure(document: &Document<&str>, node: Node<'_>, out: &mut Vec<bool>) {
-    match node.kind() {
-        Kind::Array(array) => {
-            out.push(document.is_closed(node));
-            array.iter().for_each(|item| closure(document, item, out));
-        }
-        Kind::Object(object) => {
-            out.push(document.is_closed(node));
-            object
-                .iter()
-                .for_each(|(_, value)| closure(document, value, out));
-        }
-        _ => out.push(document.is_closed(node)),
-    }
-}
-
 #[rstest]
 #[case("[[1]", &[false, true, true])]
 #[case("[[1", &[false, false, true])]
@@ -193,7 +177,10 @@ fn closure(document: &Document<&str>, node: Node<'_>, out: &mut Vec<bool>) {
 fn is_closed(#[case] source: &str, #[case] expected: &[bool]) {
     let (document, _) = Document::parse_tolerant(source, SyntaxOptions::JSON);
     let document = document.unwrap();
-    let mut closed = Vec::new();
-    closure(&document, document.root(), &mut closed);
+    let closed: Vec<bool> = document
+        .root()
+        .traverse()
+        .map(|node| document.is_closed(node))
+        .collect();
     assert_eq!(closed, expected);
 }

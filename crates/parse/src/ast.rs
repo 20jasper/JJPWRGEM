@@ -263,13 +263,6 @@ mod visitor {
         }
     }
 
-    fn close_end(close: Close) -> usize {
-        match close {
-            Close::Bracket(range) => range.end,
-            Close::Missing { at } => at,
-        }
-    }
-
     impl AstVisitor {
         pub fn new() -> Self {
             Self::default()
@@ -300,9 +293,14 @@ mod visitor {
             }
         }
 
-        fn record_close(&mut self, close: Close, open_start: usize) {
-            if matches!(close, Close::Missing { .. }) {
-                self.unclosed.push(open_start);
+        #[inline]
+        fn close_span(&mut self, open_start: usize, close: Close) -> Range<usize> {
+            match close {
+                Close::Bracket(range) => open_start..range.end,
+                Close::Missing { at } => {
+                    self.unclosed.push(open_start);
+                    open_start..at
+                }
             }
         }
 
@@ -343,9 +341,9 @@ mod visitor {
                 ..
             } = frame
             {
-                self.record_close(close, open_start);
+                let span = self.close_span(open_start, close);
                 let entries = ObjectEntries(take_tail(&mut self.entries, first_child));
-                self.emit_value(Value::Object(open_start..close_end(close), entries));
+                self.emit_value(Value::Object(span, entries));
             } else {
                 unreachable!("must be an object to close object")
             }
@@ -370,9 +368,9 @@ mod visitor {
                 first_child,
             } = frame
             {
-                self.record_close(close, open_start);
+                let span = self.close_span(open_start, close);
                 let items = take_tail(&mut self.items, first_child);
-                self.emit_value(Value::Array(open_start..close_end(close), items));
+                self.emit_value(Value::Array(span, items));
             } else {
                 unreachable!("must be an array to close array")
             }
