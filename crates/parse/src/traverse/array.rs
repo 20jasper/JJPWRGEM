@@ -9,9 +9,10 @@ use crate::{
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ArrayRecovery {
-    Missing,
+    Missing(TokenWithContext),
     Extra,
     Trailing,
+    MissingClose,
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -45,24 +46,30 @@ impl ArrayState {
         Some(state)
     }
 
-    fn recover(self, next: Token, options: SyntaxOptions) -> Option<ArrayRecovery> {
-        let recovery = match (self, next) {
-            (ArrayState::CommaOrEnd, t) if t.is_start_of_value() => ArrayRecovery::Missing,
-            (ArrayState::Value | ArrayState::ValueOrEnd, Token::Comma) => ArrayRecovery::Extra,
-            (ArrayState::Value, Token::ClosedSquareBracket) if !options.trailing_commas => {
+    fn recover(
+        self,
+        found: Option<TokenWithContext>,
+        options: SyntaxOptions,
+    ) -> Option<ArrayRecovery> {
+        let recovery = match (self, found) {
+            (ArrayState::CommaOrEnd, Some(ctx)) if ctx.token.is_start_of_value() => {
+                ArrayRecovery::Missing(ctx)
+            }
+            (ArrayState::Value | ArrayState::ValueOrEnd, Some(ctx))
+                if ctx.token == Token::Comma =>
+            {
+                ArrayRecovery::Extra
+            }
+            (ArrayState::Value, Some(ctx))
+                if ctx.token == Token::ClosedSquareBracket && !options.trailing_commas =>
+            {
                 ArrayRecovery::Trailing
             }
+            (ArrayState::ValueOrEnd | ArrayState::CommaOrEnd, None) => ArrayRecovery::MissingClose,
+            (ArrayState::Value, None) if options.trailing_commas => ArrayRecovery::MissingClose,
             _ => return None,
         };
         Some(recovery)
-    }
-
-    fn closes_at_end(self, options: SyntaxOptions) -> bool {
-        match self {
-            ArrayState::ValueOrEnd | ArrayState::CommaOrEnd => true,
-            ArrayState::Value => options.trailing_commas,
-            ArrayState::End => false,
-        }
     }
 }
 
@@ -128,22 +135,12 @@ pub fn parse_array<'a>(
         let peeked = tokens.peek_token()?.copied();
         let Some(next) = state.process(peeked.map(|ctx| ctx.token), options) else {
             let error = array_error(state, text, open_start, delim, prev_item_end, peeked);
-            let Some(ctx) = peeked else {
-                if !state.closes_at_end(options) {
-                    return Err(error);
-                }
-                sink.recover(error)?;
-                let end = tokens.pos();
-                visitor.on_array_close(end..end);
-                state = ArrayState::End;
-                continue;
-            };
-            let Some(recovery) = state.recover(ctx.token, options) else {
+            let Some(recovery) = state.recover(peeked, options) else {
                 return Err(error);
             };
             sink.recover(error)?;
             match recovery {
-                ArrayRecovery::Missing => {
+                ArrayRecovery::Missing(ctx) => {
                     delim = ctx.range.start;
                     state = ArrayState::Value;
                 }
@@ -151,6 +148,11 @@ pub fn parse_array<'a>(
                     tokens.next_token()?;
                 }
                 ArrayRecovery::Trailing => state = ArrayState::CommaOrEnd,
+                ArrayRecovery::MissingClose => {
+                    let end = tokens.pos();
+                    visitor.on_array_close(end..end);
+                    state = ArrayState::End;
+                }
             }
             continue;
         };

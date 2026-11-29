@@ -279,15 +279,6 @@ impl<'a> TokenStream<'a> {
     }
 
     #[inline]
-    pub(crate) fn unread(&mut self, token: TokenWithContext) {
-        assert!(
-            self.cached.is_none(),
-            "only a consumed token can be put back"
-        );
-        self.cached = Some(token);
-    }
-
-    #[inline]
     pub fn next_token(&mut self) -> raw::Result<Option<TokenWithContext>> {
         if let Some(token) = self.cached.take() {
             Ok(Some(token))
