@@ -1,7 +1,8 @@
 use core::range::Range;
 
 use crate::{
-    Error, ErrorKind, Result, SyntaxOptions,
+    ErrorKind, SyntaxOptions,
+    error::{RawError, RawResult},
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
     traverse::{Recover, Recovery, Visitor, parse_tokens_at_depth, punctuation_at},
 };
@@ -66,9 +67,9 @@ fn object_error(
     text: &str,
     offsets: &ObjectOffsets,
     found: Option<TokenWithContext>,
-) -> Error {
+) -> RawError {
     let open = open_ctx(offsets.open_start);
-    Error::from_maybe_token_with_context(
+    RawError::from_maybe_token_with_context(
         |tok| match state {
             ObjectState::KeyOrEnd => ErrorKind::expected_entry_or_closed_delimiter(open, tok, None)
                 .expect("object should open with a curly brace"),
@@ -98,7 +99,7 @@ pub fn parse_object<'a>(
     depth: usize,
     visitor: &mut impl Visitor<'a>,
     sink: &mut impl Recover,
-) -> Result<Range<usize>> {
+) -> RawResult<Range<usize>> {
     let Some(TokenWithContext {
         token: Token::OpenCurlyBrace,
         range: open_range,

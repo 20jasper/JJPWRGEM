@@ -4,6 +4,7 @@ use visitor::AstVisitor;
 
 use crate::{
     Error, Result, SyntaxOptions,
+    error::{RawResult, attach_shared_source},
     tokens::TokenStream,
     traverse::{Recover, Strict, parse_tokens},
 };
@@ -121,7 +122,9 @@ impl<S: AsRef<str>> Document<S> {
     pub fn parse(source: S, options: SyntaxOptions) -> Result<Self> {
         let root = {
             let text = source.as_ref();
-            parse_at(text, 0..text.len(), options)?.root
+            parse_at(text, 0..text.len(), options)
+                .map_err(|raw| raw.with_source(text))?
+                .root
         };
         Ok(Self { source, root })
     }
@@ -133,12 +136,18 @@ impl<S: AsRef<str>> Document<S> {
     ) -> (std::result::Result<Self, S>, Vec<Error>) {
         let mut errors = Vec::new();
         let text = source.as_ref();
-        match parse_at_with(text, 0..text.len(), options, &mut errors) {
-            Ok(Document { root, .. }) => (Ok(Self { source, root }), errors),
+        let result = parse_at_with(text, 0..text.len(), options, &mut errors);
+        let root = match result {
+            Ok(Document { root, .. }) => Some(root),
             Err(error) => {
                 errors.push(error);
-                (Err(source), errors)
+                None
             }
+        };
+        let errors = attach_shared_source(errors, text);
+        match root {
+            Some(root) => (Ok(Self { source, root }), errors),
+            None => (Err(source), errors),
         }
     }
 
@@ -167,7 +176,7 @@ pub(crate) fn parse_at(
     full_source: &str,
     range: Range<usize>,
     options: SyntaxOptions,
-) -> Result<Document<&str>> {
+) -> RawResult<Document<&str>> {
     parse_at_with(full_source, range, options, &mut Strict)
 }
 
@@ -176,7 +185,7 @@ fn parse_at_with<'a>(
     range: Range<usize>,
     options: SyntaxOptions,
     sink: &mut impl Recover,
-) -> Result<Document<&'a str>> {
+) -> RawResult<Document<&'a str>> {
     let mut ast = AstVisitor::new();
     parse_tokens(
         &mut TokenStream::new_at_range(full_source, range, options),
