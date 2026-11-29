@@ -18,6 +18,11 @@ error: expected json value, found no significant characters
   |   |
   |   expected due to `,`
   |
+help: replace the trailing comma with `]`
+  |
+1 - [1,
+1 + [1]
+  |
 help: insert a placeholder value
   |
 1 | [1, "rust is a must"

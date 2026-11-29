@@ -5,7 +5,7 @@ use core::range::Range;
 
 use crate::{
     ErrorKind, SyntaxOptions,
-    error::raw,
+    error::raw::{self, Repair},
     tokens::{ErrorToken, Token, TokenStream, TokenWithContext, byte_range, lexical::JsonByte},
     traverse::{array::parse_array, object::parse_object},
 };
@@ -155,7 +155,7 @@ fn parse_tokens_at_depth<'a>(
             if !closer {
                 return Err(error);
             }
-            sink.recover(error)?;
+            sink.recover(error.with_repair(Repair::RemoveStrayCloser { span: twc.range }))?;
             tokens.next_token()?;
         }
     }

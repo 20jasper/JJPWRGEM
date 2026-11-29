@@ -1,4 +1,8 @@
-use jjpwrgem_parse::{Kind, Node, SyntaxOptions, ast::Document};
+use jjpwrgem_parse::{
+    Kind, Node, SyntaxOptions,
+    ast::Document,
+    diagnostics::{Applicability, Patch},
+};
 use rstest::rstest;
 
 fn shape(node: Node<'_>) -> String {
@@ -29,6 +33,7 @@ fn shape(node: Node<'_>) -> String {
 #[case(r#"{"a" [1,2],"b" {"c" null}}"#, r"{a:[1,2],b:{c:null}}")]
 #[case(r#"{"a" "b" "c" "d"}"#, r#"{a:"b",c:"d"}"#)]
 #[case("[1,2", "[1,2]")]
+#[case("[1,", "[1]")]
 #[case(r#"{"a":1"#, r"{a:1}")]
 #[case("{", "{}")]
 #[case("[", "[]")]
@@ -78,7 +83,7 @@ fn valid_input_parses_the_same_with_no_errors(#[case] source: &str) {
 #[case::structure_with_comma_mistakes(r#"{"a" 1 "b":[1,,2"#, SyntaxOptions::JSON, 5, true)]
 #[case::end_of_input_needs_a_value(r#"{"a":"#, SyntaxOptions::JSON, 1, false)]
 #[case::end_of_input_needs_a_colon(r#"{"a""#, SyntaxOptions::JSON, 1, false)]
-#[case::end_of_input_after_comma("[1,", SyntaxOptions::JSON, 1, false)]
+#[case::end_of_input_after_comma("[1,", SyntaxOptions::JSON, 1, true)]
 #[case::jsonc_closes_after_trailing_comma("[1,", SyntaxOptions::JSONC, 1, true)]
 #[case::other_token_after_end_stops("{}}1", SyntaxOptions::JSON, 2, false)]
 #[case::jsonc_accepts_nested_trailing_commas(
@@ -129,4 +134,35 @@ fn nested_unclosed_containers_end_together() {
     assert_eq!(span_of(doc.root()), 0..7);
     let inner = doc.root().as_object().and_then(|object| object.get("a"));
     assert_eq!(inner.map(span_of), Some(5..7));
+}
+
+#[rstest]
+#[case::separators_and_extra_closer(r#"[{"a" 1 "b":2,, "c":[1 2,]} 3,]]"#)]
+#[case::missing_closes(r#"{"a" 1 "b":[1 2,{"c" null"#)]
+#[case::leading_comma(r#"{,"a":[,1,2]}"#)]
+fn applying_every_first_safe_patch_yields_valid_json(#[case] source: &str) {
+    let errors = jjpwrgem_parse::validate_str_tolerant(source, SyntaxOptions::JSON);
+    assert_ne!(errors, []);
+    let mut patches: Vec<_> = errors
+        .iter()
+        .map(|error| {
+            Vec::<Patch<'_>>::from(error)
+                .into_iter()
+                .find(|patch| patch.applicability == Applicability::Safe)
+                .expect("every recovered error has a safe patch")
+        })
+        .collect();
+    patches.sort_by_key(|patch| std::cmp::Reverse(patch.span.start));
+    let mut fixed = source.to_string();
+    for patch in &patches {
+        fixed.replace_range(patch.span.start..patch.span.end, &patch.replacement);
+    }
+    assert_eq!(
+        jjpwrgem_parse::validate_str_tolerant(&fixed, SyntaxOptions::JSON),
+        []
+    );
+    assert!(
+        Document::parse(&fixed, SyntaxOptions::JSON).is_ok(),
+        "{fixed}"
+    );
 }

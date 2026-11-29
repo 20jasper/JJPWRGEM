@@ -2,17 +2,51 @@ use core::range::Range;
 
 use crate::{
     SyntaxOptions,
-    error::{ErrorKind, raw},
+    error::{
+        ErrorKind,
+        raw::{self, CommaKind, Repair},
+    },
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
     traverse::{Close, Recover, Visitor, parse_tokens_at_depth, punctuation_at},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ArrayRecovery {
-    Missing(TokenWithContext),
-    Extra,
-    Trailing,
-    MissingClose,
+    MissingComma {
+        found: TokenWithContext,
+        at: usize,
+    },
+    ExtraComma {
+        comma: Range<usize>,
+        kind: CommaKind,
+    },
+    TrailingComma {
+        comma: usize,
+    },
+    MissingClose {
+        at: usize,
+    },
+    ClosedByTrailingComma {
+        comma: usize,
+    },
+}
+
+impl ArrayRecovery {
+    fn repair(&self) -> Repair {
+        match *self {
+            ArrayRecovery::MissingComma { at, .. } => Repair::InsertArrayComma { at },
+            ArrayRecovery::ExtraComma { comma, kind } => Repair::RemoveComma { span: comma, kind },
+            ArrayRecovery::TrailingComma { comma } => Repair::RemoveComma {
+                span: byte_range(comma),
+                kind: CommaKind::Trailing,
+            },
+            ArrayRecovery::MissingClose { at } => Repair::InsertClose { at, closer: ']' },
+            ArrayRecovery::ClosedByTrailingComma { comma } => Repair::CloseTrailingComma {
+                span: byte_range(comma),
+                closer: ']',
+            },
+        }
+    }
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -55,23 +89,37 @@ impl ArrayState {
         self,
         found: Option<TokenWithContext>,
         options: SyntaxOptions,
+        delim: usize,
+        insert_at: usize,
     ) -> Option<ArrayRecovery> {
         let recovery = match (self, found) {
             (ArrayState::CommaOrEnd, Some(ctx)) if ctx.token.is_start_of_value() => {
-                ArrayRecovery::Missing(ctx)
+                ArrayRecovery::MissingComma {
+                    found: ctx,
+                    at: insert_at,
+                }
             }
-            (ArrayState::Value | ArrayState::ValueOrEnd, Some(ctx))
-                if ctx.token == Token::Comma =>
-            {
-                ArrayRecovery::Extra
+            (ArrayState::Value, Some(ctx)) if ctx.token == Token::Comma => {
+                ArrayRecovery::ExtraComma {
+                    comma: ctx.range,
+                    kind: CommaKind::Extra,
+                }
+            }
+            (ArrayState::ValueOrEnd, Some(ctx)) if ctx.token == Token::Comma => {
+                ArrayRecovery::ExtraComma {
+                    comma: ctx.range,
+                    kind: CommaKind::Leading,
+                }
             }
             (ArrayState::Value, Some(ctx))
                 if ctx.token == Token::ClosedSquareBracket && !options.trailing_commas =>
             {
-                ArrayRecovery::Trailing
+                ArrayRecovery::TrailingComma { comma: delim }
             }
-            (ArrayState::ValueOrEnd | ArrayState::CommaOrEnd, None) => ArrayRecovery::MissingClose,
-            (ArrayState::Value, None) if options.trailing_commas => ArrayRecovery::MissingClose,
+            (ArrayState::ValueOrEnd | ArrayState::CommaOrEnd, None) => {
+                ArrayRecovery::MissingClose { at: insert_at }
+            }
+            (ArrayState::Value, None) => ArrayRecovery::ClosedByTrailingComma { comma: delim },
             _ => return None,
         };
         Some(recovery)
@@ -103,6 +151,25 @@ fn array_error(
         found,
         text,
     )
+}
+
+#[cold]
+#[inline(never)]
+fn array_recovery(
+    state: ArrayState,
+    found: Option<TokenWithContext>,
+    options: SyntaxOptions,
+    text: &str,
+    open_start: usize,
+    delim: usize,
+    prev_item_end: Option<usize>,
+) -> raw::Result<(raw::Error, ArrayRecovery)> {
+    let error = array_error(state, text, open_start, delim, prev_item_end, found);
+    let insert_at = prev_item_end.unwrap_or(open_start + 1);
+    let Some(recovery) = state.recover(found, options, delim, insert_at) else {
+        return Err(error);
+    };
+    Ok((error.with_repair(recovery.repair()), recovery))
 }
 
 pub fn parse_array<'a>(
@@ -139,21 +206,27 @@ pub fn parse_array<'a>(
     while state != ArrayState::End {
         let peeked = tokens.peek_token()?.copied();
         let Some((next, ctx)) = state.process(peeked, options) else {
-            let error = array_error(state, text, open_start, delim, prev_item_end, peeked);
-            let Some(recovery) = state.recover(peeked, options) else {
-                return Err(error);
-            };
+            let (error, recovery) = array_recovery(
+                state,
+                peeked,
+                options,
+                text,
+                open_start,
+                delim,
+                prev_item_end,
+            )?;
             sink.recover(error)?;
             match recovery {
-                ArrayRecovery::Missing(ctx) => {
-                    delim = ctx.range.start;
+                ArrayRecovery::MissingComma { found, .. } => {
+                    delim = found.range.start;
                     state = ArrayState::Value;
                 }
-                ArrayRecovery::Extra => {
+                ArrayRecovery::ExtraComma { .. } => {
                     tokens.next_token()?;
                 }
-                ArrayRecovery::Trailing => state = ArrayState::CommaOrEnd,
-                ArrayRecovery::MissingClose => {
+                ArrayRecovery::TrailingComma { .. } => state = ArrayState::CommaOrEnd,
+                ArrayRecovery::MissingClose { .. }
+                | ArrayRecovery::ClosedByTrailingComma { .. } => {
                     let at = tokens.pos();
                     visitor.on_array_close(Close::Missing { at });
                     return Ok(open_start..at);

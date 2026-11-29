@@ -11,6 +11,24 @@ pub(crate) const STDIN: &str = "stdin";
 
 pub(crate) type Result<T> = std::result::Result<T, Error>;
 
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum CommaKind {
+    Extra,
+    Leading,
+    Trailing,
+}
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum Repair {
+    InsertArrayComma { at: usize },
+    InsertObjectComma { at: usize, key: Range<usize> },
+    RemoveComma { span: Range<usize>, kind: CommaKind },
+    InsertColon { at: usize },
+    InsertClose { at: usize, closer: char },
+    CloseTrailingComma { span: Range<usize>, closer: char },
+    RemoveStrayCloser { span: Range<usize> },
+}
+
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct Error(Box<Inner>);
 
@@ -18,11 +36,21 @@ pub struct Error(Box<Inner>);
 struct Inner {
     kind: ErrorKind,
     range: Range<usize>,
+    repair: Option<Repair>,
 }
 
 impl Error {
     pub(crate) fn new(kind: ErrorKind, range: Range<usize>) -> Self {
-        Self(Box::new(Inner { kind, range }))
+        Self(Box::new(Inner {
+            kind,
+            range,
+            repair: None,
+        }))
+    }
+
+    pub(crate) fn with_repair(mut self, repair: Repair) -> Self {
+        self.0.repair = Some(repair);
+        self
     }
 
     pub(crate) fn from_unterminated(kind: ErrorKind, text: &str) -> Self {
@@ -75,10 +103,15 @@ impl Error {
     #[cold]
     #[inline(never)]
     fn with_shared_source(self, text: Arc<str>, name: Arc<str>) -> super::Error {
-        let Inner { kind, range } = *self.0;
+        let Inner {
+            kind,
+            range,
+            repair,
+        } = *self.0;
         ErrorInner {
             kind,
             range,
+            repair,
             source_text: text,
             source_name: name,
         }

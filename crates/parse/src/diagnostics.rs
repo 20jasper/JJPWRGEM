@@ -3,15 +3,15 @@ use std::{borrow::Cow, path::Path};
 
 use crate::{
     Error, ErrorKind,
-    error::raw,
+    error::raw::{self, CommaKind, Repair},
     tokens::{
-        ErrorToken, JsonByte, JsonCharOption, Token, TokenOption, TokenWithContext,
+        ErrorToken, JsonByte, JsonCharOption, Token, TokenOption,
         lexical::{JsonChar, trim_end_whitespace},
     },
 };
 
 pub(crate) const EXPECTED_COMMA_OR_CLOSED_CURLY_MESSAGE: &str = "the preceding key/value pair";
-pub(crate) const INSERT_MISSING_CLOSED_BRACE_HELP: &str = "insert the missing closed brace";
+pub(crate) const REMOVE_TRAILING_CONTENT_HELP: &str = "consider removing the trailing content";
 pub(crate) const REMOVE_EXPONENT_HELP: &str = "remove the exponent";
 pub(crate) const INSERT_EXPONENT_PLACEHOLDER_DIGIT_HELP: &str = "insert a placeholder digit";
 pub(crate) const EXPONENT_PLACEHOLDER_DIGIT: &str = "5";
@@ -128,48 +128,53 @@ fn exponent_patch_suggestions(exponent_range: Range<usize>, source: Source<'_>) 
     ]
 }
 
+fn repair_patch<'a>(repair: Repair, source_text: &str, source: Source<'a>) -> Patch<'a> {
+    match repair {
+        Repair::InsertArrayComma { at } => {
+            Patch::new("insert the missing comma", at..at, source, ",")
+        }
+        Repair::InsertObjectComma { at, key } => Patch::new(
+            format!("is {} a key? consider adding a comma", &source_text[key]),
+            at..at,
+            source,
+            ",",
+        ),
+        Repair::RemoveComma {
+            span,
+            kind: CommaKind::Extra,
+        } => Patch::new("remove the extra comma", span, source, ""),
+        Repair::RemoveComma {
+            span,
+            kind: CommaKind::Leading,
+        } => Patch::new("remove the leading comma", span, source, ""),
+        Repair::RemoveComma {
+            span,
+            kind: CommaKind::Trailing,
+        } => Patch::new("consider removing the trailing comma", span, source, ""),
+        Repair::InsertColon { at } => Patch::new("insert the missing colon", at..at, source, ": "),
+        Repair::InsertClose { at, closer } => Patch::new(
+            format!("insert the missing closed delimiter `{closer}`"),
+            at..at,
+            source,
+            closer.to_string(),
+        ),
+        Repair::CloseTrailingComma { span, closer } => Patch::new(
+            format!("replace the trailing comma with `{closer}`"),
+            span,
+            source,
+            closer.to_string(),
+        ),
+        Repair::RemoveStrayCloser { span } => {
+            Patch::new(REMOVE_TRAILING_CONTENT_HELP, span, source, "")
+        }
+    }
+    .safe()
+}
+
 impl<'a> From<&'a Error> for Vec<Patch<'a>> {
     fn from(error: &'a Error) -> Self {
         let source = error_source(error);
         let mut patches = match &error.kind {
-            ErrorKind::ExpectedKey(
-                TokenWithContext {
-                    token: Token::Comma,
-                    range: comma_range,
-                },
-                TokenOption(Some(ErrorToken { tag, .. })),
-            )
-            | ErrorKind::ExpectedValue(
-                Some(TokenWithContext {
-                    token: Token::Comma,
-                    range: comma_range,
-                }),
-                TokenOption(Some(ErrorToken {
-                    tag: tag @ (Token::Comma | Token::ClosedSquareBracket),
-                    ..
-                })),
-            ) => {
-                let help = match tag {
-                    Token::Comma => "remove the extra comma",
-                    _ => "consider removing the trailing comma",
-                };
-                vec![Patch::new(help, *comma_range, source, "").safe()]
-            }
-            ErrorKind::ExpectedKey(
-                TokenWithContext {
-                    token: Token::Comma,
-                    range: comma_range,
-                },
-                TokenOption(None),
-            ) => vec![
-                Patch::new(
-                    "consider replacing the trailing comma with a closed curly brace",
-                    *comma_range,
-                    source,
-                    "}",
-                )
-                .safe(),
-            ],
             ErrorKind::ExpectedColon(ctx, TokenOption(None)) => {
                 let r = ctx.range;
                 vec![
@@ -200,77 +205,8 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                     .placeholder(),
                 ]
             }
-            ErrorKind::ExpectedColon(ctx, _) => {
-                let r = ctx.range;
-                vec![Patch::new("insert the missing colon", r.end..r.end, source, ": ").safe()]
-            }
-            ErrorKind::ExpectedEntryOrClosedDelimiter {
-                expected,
-                found: TokenOption(None),
-                ..
-            } => vec![
-                Patch::new(
-                    Cow::Owned(format!("insert the missing closed delimiter `{expected}`")),
-                    error.range.end..error.range.end,
-                    source,
-                    expected.to_string(),
-                )
-                .safe(),
-            ],
-            ErrorKind::ExpectedEntryOrClosedDelimiter {
-                found:
-                    TokenOption(Some(ErrorToken {
-                        tag: Token::Comma, ..
-                    })),
-                ..
-            } => vec![Patch::new("remove the leading comma", error.range, source, "").safe()],
-            ErrorKind::ExpectedEntryOrClosedDelimiter {
-                open_ctx:
-                    TokenWithContext {
-                        token: Token::OpenSquareBracket,
-                        ..
-                    },
-                found: TokenOption(Some(found)),
-                prev_item_end: Some(end),
-                ..
-            } if found.tag.is_start_of_value() => {
-                vec![Patch::new("insert the missing comma", *end..*end, source, ",").safe()]
-            }
+            ErrorKind::ExpectedColon(_, _) => Vec::new(),
             ErrorKind::ExpectedEntryOrClosedDelimiter { .. } => Vec::new(),
-            ErrorKind::ExpectedCommaOrClosedCurlyBrace {
-                range,
-                found:
-                    TokenOption(Some(
-                        t @ ErrorToken {
-                            tag: Token::String, ..
-                        },
-                    )),
-                ..
-            } => {
-                let s = t.content();
-                vec![
-                    Patch::new(
-                        Cow::Owned(format!("is {s} a key? consider adding a comma")),
-                        range.end..range.end,
-                        source,
-                        ",",
-                    )
-                    .safe(),
-                ]
-            }
-            ErrorKind::ExpectedCommaOrClosedCurlyBrace {
-                range,
-                found: TokenOption(None),
-                ..
-            } => vec![
-                Patch::new(
-                    INSERT_MISSING_CLOSED_BRACE_HELP,
-                    range.end..range.end,
-                    source,
-                    "}",
-                )
-                .safe(),
-            ],
             ErrorKind::ExpectedCommaOrClosedCurlyBrace { .. } => Vec::new(),
             ErrorKind::ExpectedValue(_, TokenOption(None)) => vec![
                 Patch::new(
@@ -325,8 +261,12 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                 )
                 .safe(),
             ],
-            ErrorKind::TokenAfterEnd(token) => vec![Patch::new(
-                format!("consider removing the trailing content (starting with {token})"),
+            ErrorKind::TokenAfterEnd(ErrorToken {
+                tag: Token::ClosedCurlyBrace | Token::ClosedSquareBracket,
+                ..
+            }) => Vec::new(),
+            ErrorKind::TokenAfterEnd(_) => vec![Patch::new(
+                REMOVE_TRAILING_CONTENT_HELP,
                 error.range.start..error.source_text.len(),
                 source,
                 "",
@@ -419,7 +359,12 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
             ErrorKind::ExpectedKey(_, _) => Vec::new(),
             ErrorKind::NestingTooDeep(_) => Vec::new(),
         };
-        patches.sort_by_key(|patch| patch.applicability);
+        patches.splice(
+            0..0,
+            error
+                .repair
+                .map(|repair| repair_patch(repair, &error.source_text, source)),
+        );
         patches
     }
 }
@@ -529,31 +474,5 @@ impl<'a> From<&'a Error> for Diagnostic<'a> {
             patches: error.into(),
             source: error_source(error),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{SyntaxOptions, validate_str_tolerant};
-
-    #[test]
-    fn applicability_orders_safe_before_placeholders() {
-        assert!(Applicability::Safe < Applicability::MaybeIncorrect);
-        assert!(Applicability::MaybeIncorrect < Applicability::HasPlaceholders);
-    }
-
-    #[test]
-    fn patches_are_sorted_by_applicability() {
-        let errors = validate_str_tolerant("[1e]", SyntaxOptions::JSON);
-        let patches = Vec::<Patch<'_>>::from(&errors[0]);
-        let applicabilities: Vec<_> = patches.iter().map(|patch| patch.applicability).collect();
-        assert_eq!(
-            applicabilities,
-            [
-                Applicability::MaybeIncorrect,
-                Applicability::HasPlaceholders
-            ]
-        );
     }
 }
