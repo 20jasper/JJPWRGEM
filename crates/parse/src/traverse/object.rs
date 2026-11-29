@@ -39,8 +39,13 @@ fn open_ctx(open_start: usize) -> TokenWithContext {
 }
 
 impl ObjectState {
-    fn process(self, next: Option<Token>, options: SyntaxOptions) -> Option<Self> {
-        let next = next?;
+    fn process(
+        self,
+        found: Option<TokenWithContext>,
+        options: SyntaxOptions,
+    ) -> Option<(Self, TokenWithContext)> {
+        let ctx = found?;
+        let next = ctx.token;
         let state = match self {
             ObjectState::KeyOrEnd | ObjectState::CommaOrEnd if next == Token::ClosedCurlyBrace => {
                 ObjectState::End
@@ -55,7 +60,7 @@ impl ObjectState {
             ObjectState::Value if next.is_start_of_value() => ObjectState::CommaOrEnd,
             _ => return None,
         };
-        Some(state)
+        Some((state, ctx))
     }
 
     fn recover(
@@ -143,7 +148,6 @@ pub fn parse_object<'a>(
     let mut state = ObjectState::KeyOrEnd;
     let mut pending = None;
     while state != ObjectState::End {
-        // a colon is only consumed once seen and a value is parsed from its first token, everything else is taken right away
         let found = match pending.take() {
             Some(ctx) => Some(ctx),
             None if matches!(state, ObjectState::Colon | ObjectState::Value) => {
@@ -151,7 +155,7 @@ pub fn parse_object<'a>(
             }
             None => tokens.next_token()?,
         };
-        let Some(next) = state.process(found.map(|ctx| ctx.token), options) else {
+        let Some((next, ctx)) = state.process(found, options) else {
             let error = object_error(state, text, &offsets, found);
             let Some(recovery) = state.recover(found, options) else {
                 return Err(error);
@@ -181,7 +185,6 @@ pub fn parse_object<'a>(
             }
             continue;
         };
-        let ctx = found.expect("the end of input is never accepted");
         match next {
             ObjectState::End => visitor.on_object_close(ctx.range),
             ObjectState::Key | ObjectState::KeyOrEnd => {

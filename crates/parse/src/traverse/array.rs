@@ -25,8 +25,13 @@ enum ArrayState {
 }
 
 impl ArrayState {
-    fn process(self, next: Option<Token>, options: SyntaxOptions) -> Option<Self> {
-        let next = next?;
+    fn process(
+        self,
+        found: Option<TokenWithContext>,
+        options: SyntaxOptions,
+    ) -> Option<(Self, TokenWithContext)> {
+        let ctx = found?;
+        let next = ctx.token;
         let state = match self {
             ArrayState::ValueOrEnd if next == Token::ClosedSquareBracket => ArrayState::End,
             ArrayState::ValueOrEnd | ArrayState::Value if next.is_start_of_value() => {
@@ -43,7 +48,7 @@ impl ArrayState {
             },
             _ => return None,
         };
-        Some(state)
+        Some((state, ctx))
     }
 
     fn recover(
@@ -133,7 +138,7 @@ pub fn parse_array<'a>(
     let mut state = ArrayState::ValueOrEnd;
     while state != ArrayState::End {
         let peeked = tokens.peek_token()?.copied();
-        let Some(next) = state.process(peeked.map(|ctx| ctx.token), options) else {
+        let Some((next, ctx)) = state.process(peeked, options) else {
             let error = array_error(state, text, open_start, delim, prev_item_end, peeked);
             let Some(recovery) = state.recover(peeked, options) else {
                 return Err(error);
@@ -156,7 +161,6 @@ pub fn parse_array<'a>(
             }
             continue;
         };
-        let ctx = peeked.expect("the end of input is never accepted");
         match next {
             ArrayState::End => {
                 tokens.next_token()?;
