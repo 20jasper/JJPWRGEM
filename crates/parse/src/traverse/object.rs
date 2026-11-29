@@ -185,10 +185,6 @@ fn object_error(
     )
 }
 
-// Kept out of line so building the error and its repair stays out of the hot
-// loop of `parse_object`, which is inlined into `parse_tokens_at_depth`.
-// The found token comes split into scalars so it is passed in registers: passing
-// the whole `Option<TokenWithContext>` makes the loop keep it in memory.
 #[cold]
 #[inline(never)]
 fn object_recovery(
