@@ -43,12 +43,20 @@ impl<'a> Context<'a> {
         }
     }
 }
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone, Copy)]
+pub enum Applicability {
+    Safe,
+    MaybeIncorrect,
+    HasPlaceholders,
+}
+
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct Patch<'a> {
     pub message: Cow<'a, str>,
     pub span: Range<usize>,
     pub source: Source<'a>,
     pub replacement: Cow<'a, str>,
+    pub applicability: Applicability,
 }
 
 impl<'a> Patch<'a> {
@@ -63,6 +71,21 @@ impl<'a> Patch<'a> {
             span,
             source,
             replacement: replacement.into(),
+            applicability: Applicability::MaybeIncorrect,
+        }
+    }
+
+    fn safe(self) -> Self {
+        Self {
+            applicability: Applicability::Safe,
+            ..self
+        }
+    }
+
+    fn placeholder(self) -> Self {
+        Self {
+            applicability: Applicability::HasPlaceholders,
+            ..self
         }
     }
 }
@@ -100,14 +123,15 @@ fn exponent_patch_suggestions(exponent_range: Range<usize>, source: Source<'_>) 
             exponent_range.end..exponent_range.end,
             source,
             EXPONENT_PLACEHOLDER_DIGIT,
-        ),
+        )
+        .placeholder(),
     ]
 }
 
 impl<'a> From<&'a Error> for Vec<Patch<'a>> {
     fn from(error: &'a Error) -> Self {
         let source = error_source(error);
-        match &error.kind {
+        let mut patches = match &error.kind {
             ErrorKind::ExpectedKey(
                 TokenWithContext {
                     token: Token::Comma,
@@ -129,7 +153,7 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                     Token::Comma => "remove the extra comma",
                     _ => "consider removing the trailing comma",
                 };
-                vec![Patch::new(help, *comma_range, source, "")]
+                vec![Patch::new(help, *comma_range, source, "").safe()]
             }
             ErrorKind::ExpectedKey(
                 TokenWithContext {
@@ -137,20 +161,26 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                     range: comma_range,
                 },
                 TokenOption(None),
-            ) => vec![Patch::new(
-                "consider replacing the trailing comma with a closed curly brace",
-                *comma_range,
-                source,
-                "}",
-            )],
+            ) => vec![
+                Patch::new(
+                    "consider replacing the trailing comma with a closed curly brace",
+                    *comma_range,
+                    source,
+                    "}",
+                )
+                .safe(),
+            ],
             ErrorKind::ExpectedColon(ctx, TokenOption(None)) => {
                 let r = ctx.range;
-                vec![Patch::new(
-                    "insert colon, placeholder value, and closing curly brace",
-                    r.end..r.end,
-                    source,
-                    r#": "garlic bread" }"#,
-                )]
+                vec![
+                    Patch::new(
+                        "insert colon, placeholder value, and closing curly brace",
+                        r.end..r.end,
+                        source,
+                        r#": "garlic bread" }"#,
+                    )
+                    .placeholder(),
+                ]
             }
             ErrorKind::ExpectedColon(
                 ctx,
@@ -160,44 +190,40 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                 })),
             ) => {
                 let r = ctx.range;
-                vec![Patch::new(
-                    "insert colon and placeholder value",
-                    r.end..r.end,
-                    source,
-                    r#": "🐟🛹""#,
-                )]
+                vec![
+                    Patch::new(
+                        "insert colon and placeholder value",
+                        r.end..r.end,
+                        source,
+                        r#": "🐟🛹""#,
+                    )
+                    .placeholder(),
+                ]
             }
             ErrorKind::ExpectedColon(ctx, _) => {
                 let r = ctx.range;
-                vec![Patch::new(
-                    "insert the missing colon",
-                    r.end..r.end,
-                    source,
-                    ": ",
-                )]
+                vec![Patch::new("insert the missing colon", r.end..r.end, source, ": ").safe()]
             }
             ErrorKind::ExpectedEntryOrClosedDelimiter {
                 expected,
                 found: TokenOption(None),
                 ..
-            } => vec![Patch::new(
-                Cow::Owned(format!("insert the missing closed delimiter `{expected}`")),
-                error.range.end..error.range.end,
-                source,
-                expected.to_string(),
-            )],
+            } => vec![
+                Patch::new(
+                    Cow::Owned(format!("insert the missing closed delimiter `{expected}`")),
+                    error.range.end..error.range.end,
+                    source,
+                    expected.to_string(),
+                )
+                .safe(),
+            ],
             ErrorKind::ExpectedEntryOrClosedDelimiter {
                 found:
                     TokenOption(Some(ErrorToken {
                         tag: Token::Comma, ..
                     })),
                 ..
-            } => vec![Patch::new(
-                "remove the leading comma",
-                error.range,
-                source,
-                "",
-            )],
+            } => vec![Patch::new("remove the leading comma", error.range, source, "").safe()],
             ErrorKind::ExpectedEntryOrClosedDelimiter {
                 open_ctx:
                     TokenWithContext {
@@ -207,12 +233,9 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                 found: TokenOption(Some(found)),
                 prev_item_end: Some(end),
                 ..
-            } if found.tag.is_start_of_value() => vec![Patch::new(
-                "insert the missing comma",
-                *end..*end,
-                source,
-                ",",
-            )],
+            } if found.tag.is_start_of_value() => {
+                vec![Patch::new("insert the missing comma", *end..*end, source, ",").safe()]
+            }
             ErrorKind::ExpectedEntryOrClosedDelimiter { .. } => Vec::new(),
             ErrorKind::ExpectedCommaOrClosedCurlyBrace {
                 range,
@@ -225,30 +248,39 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                 ..
             } => {
                 let s = t.content();
-                vec![Patch::new(
-                    Cow::Owned(format!("is {s} a key? consider adding a comma")),
-                    range.end..range.end,
-                    source,
-                    ",",
-                )]
+                vec![
+                    Patch::new(
+                        Cow::Owned(format!("is {s} a key? consider adding a comma")),
+                        range.end..range.end,
+                        source,
+                        ",",
+                    )
+                    .safe(),
+                ]
             }
             ErrorKind::ExpectedCommaOrClosedCurlyBrace {
                 range,
                 found: TokenOption(None),
                 ..
-            } => vec![Patch::new(
-                INSERT_MISSING_CLOSED_BRACE_HELP,
-                range.end..range.end,
-                source,
-                "}",
-            )],
+            } => vec![
+                Patch::new(
+                    INSERT_MISSING_CLOSED_BRACE_HELP,
+                    range.end..range.end,
+                    source,
+                    "}",
+                )
+                .safe(),
+            ],
             ErrorKind::ExpectedCommaOrClosedCurlyBrace { .. } => Vec::new(),
-            ErrorKind::ExpectedValue(_, TokenOption(None)) => vec![Patch::new(
-                "insert a placeholder value",
-                error.range.end..error.range.end,
-                source,
-                " \"rust is a must\"",
-            )],
+            ErrorKind::ExpectedValue(_, TokenOption(None)) => vec![
+                Patch::new(
+                    "insert a placeholder value",
+                    error.range.end..error.range.end,
+                    source,
+                    " \"rust is a must\"",
+                )
+                .placeholder(),
+            ],
             ErrorKind::ExpectedValue(
                 _,
                 TokenOption(Some(ErrorToken {
@@ -262,12 +294,15 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                 "{}",
             )],
             ErrorKind::ExpectedValue(_, _) => Vec::new(),
-            ErrorKind::UnexpectedControlCharacterInString(escaped) => vec![Patch::new(
-                "replace the control character with its escaped form",
-                error.range,
-                source,
-                escaped.to_string(),
-            )],
+            ErrorKind::UnexpectedControlCharacterInString(escaped) => vec![
+                Patch::new(
+                    "replace the control character with its escaped form",
+                    error.range,
+                    source,
+                    escaped.to_string(),
+                )
+                .safe(),
+            ],
             ErrorKind::UnexpectedComment => {
                 let start = trim_end_whitespace(&error.source_text[..error.range.start]).len();
                 vec![Patch::new(
@@ -281,12 +316,15 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                     },
                 )]
             }
-            ErrorKind::UnterminatedComment => vec![Patch::new(
-                "close the comment",
-                error.range.end..error.range.end,
-                source,
-                "*/",
-            )],
+            ErrorKind::UnterminatedComment => vec![
+                Patch::new(
+                    "close the comment",
+                    error.range.end..error.range.end,
+                    source,
+                    "*/",
+                )
+                .safe(),
+            ],
             ErrorKind::TokenAfterEnd(token) => vec![Patch::new(
                 format!("consider removing the trailing content (starting with {token})"),
                 error.range.start..error.source_text.len(),
@@ -294,7 +332,7 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                 "",
             )],
             ErrorKind::ExpectedDigitFollowingMinus(range, found) => {
-                let patch_info = match found.0 {
+                let (message, replacement) = match found.0 {
                     None => ("insert placeholder digits after the minus sign", "194"),
                     Some(JsonChar('.')) => (
                         "did you mean to add a fraction? consider adding a 0 before the period",
@@ -302,29 +340,24 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                     ),
                     _ => return vec![],
                 };
-                let (message, replacement) = patch_info;
-                {
-                    vec![Patch::new(
-                        message,
-                        range.end..range.end,
-                        source,
-                        replacement,
-                    )]
-                }
+                vec![Patch::new(message, range.end..range.end, source, replacement).placeholder()]
             }
             ErrorKind::UnexpectedLeadingZero { extra, .. } => {
-                vec![Patch::new("remove the leading zeros", *extra, source, "")]
+                vec![Patch::new("remove the leading zeros", *extra, source, "").safe()]
             }
             ErrorKind::ExpectedDigitAfterDot {
                 maybe_c: JsonCharOption(None),
                 number_range,
                 ..
-            } => vec![Patch::new(
-                "insert placeholder digit after the decimal point",
-                number_range.end..number_range.end,
-                source,
-                "0",
-            )],
+            } => vec![
+                Patch::new(
+                    "insert placeholder digit after the decimal point",
+                    number_range.end..number_range.end,
+                    source,
+                    "0",
+                )
+                .placeholder(),
+            ],
             ErrorKind::ExpectedPlusOrMinusOrDigitAfterE {
                 e_range, maybe_c, ..
             } => {
@@ -357,12 +390,15 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                 ..
             } => match maybe_c.0.as_ref() {
                 Some(c) if c.is_control() => {
-                    vec![Patch::new(
-                        "escape the control character",
-                        slash_range.start..error.range.end,
-                        source,
-                        c.escape(),
-                    )]
+                    vec![
+                        Patch::new(
+                            "escape the control character",
+                            slash_range.start..error.range.end,
+                            source,
+                            c.escape(),
+                        )
+                        .safe(),
+                    ]
                 }
                 _ => {
                     vec![Patch::new(
@@ -382,7 +418,9 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
             ErrorKind::ExpectedMinusOrDigit(_) => Vec::new(),
             ErrorKind::ExpectedKey(_, _) => Vec::new(),
             ErrorKind::NestingTooDeep(_) => Vec::new(),
-        }
+        };
+        patches.sort_by_key(|patch| patch.applicability);
+        patches
     }
 }
 
@@ -491,5 +529,31 @@ impl<'a> From<&'a Error> for Diagnostic<'a> {
             patches: error.into(),
             source: error_source(error),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{SyntaxOptions, validate_str_tolerant};
+
+    #[test]
+    fn applicability_orders_safe_before_placeholders() {
+        assert!(Applicability::Safe < Applicability::MaybeIncorrect);
+        assert!(Applicability::MaybeIncorrect < Applicability::HasPlaceholders);
+    }
+
+    #[test]
+    fn patches_are_sorted_by_applicability() {
+        let errors = validate_str_tolerant("[1e]", SyntaxOptions::JSON);
+        let patches = Vec::<Patch<'_>>::from(&errors[0]);
+        let applicabilities: Vec<_> = patches.iter().map(|patch| patch.applicability).collect();
+        assert_eq!(
+            applicabilities,
+            [
+                Applicability::MaybeIncorrect,
+                Applicability::HasPlaceholders
+            ]
+        );
     }
 }

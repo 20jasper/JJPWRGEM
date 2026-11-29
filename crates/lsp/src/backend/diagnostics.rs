@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use gen_lsp_types::*;
 use jjpwrgem_parse::{
     Error,
-    diagnostics::{Context, Patch},
+    diagnostics::{Applicability, Context, Patch},
 };
 
 use crate::{
@@ -66,6 +66,7 @@ fn error_code_actions(
     Vec::<Patch<'_>>::from(error)
         .into_iter()
         .map(|patch| {
+            let is_preferred = (patch.applicability == Applicability::Safe).then_some(true);
             let changes = HashMap::from([(
                 uri.clone(),
                 vec![TextEdit {
@@ -76,6 +77,7 @@ fn error_code_actions(
             CodeActionResponse::CodeAction(CodeAction {
                 title: patch.message.into_owned(),
                 kind: Some(CodeActionKind::QuickFix),
+                is_preferred,
                 diagnostics: diagnostics.clone(),
                 edit: Some(WorkspaceEdit {
                     changes: Some(changes),
@@ -218,5 +220,30 @@ mod tests {
             PositionEncoding::Utf16,
         );
         assert_eq!(actions, Vec::new());
+    }
+
+    fn preferred(text: &str) -> Vec<Option<bool>> {
+        build_code_actions(
+            &dummy_uri(),
+            &errors(text),
+            everything(),
+            PositionEncoding::Utf16,
+        )
+        .into_iter()
+        .map(|action| match action {
+            CodeActionResponse::CodeAction(action) => action.is_preferred,
+            CodeActionResponse::Command(_) => None,
+        })
+        .collect()
+    }
+
+    #[test]
+    fn safe_quick_fix_is_preferred() {
+        assert_eq!(preferred(r#"{"a": 1,}"#), [Some(true)]);
+    }
+
+    #[test]
+    fn non_safe_quick_fix_is_not_preferred() {
+        assert_eq!(preferred(r#"{"a": }"#), [None]);
     }
 }
