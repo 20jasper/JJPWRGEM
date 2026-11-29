@@ -4,8 +4,17 @@ use crate::{
     ErrorKind, SyntaxOptions,
     error::raw,
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
-    traverse::{Recover, Recovery, Visitor, parse_tokens_at_depth, punctuation_at},
+    traverse::{Close, Recover, Visitor, parse_tokens_at_depth, punctuation_at},
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ObjectRecovery {
+    MissingComma(TokenWithContext),
+    ExtraComma,
+    TrailingComma(TokenWithContext),
+    MissingColon(TokenWithContext),
+    MissingClose,
+}
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 #[repr(u8)]
@@ -30,8 +39,13 @@ fn open_ctx(open_start: usize) -> TokenWithContext {
 }
 
 impl ObjectState {
-    fn process(self, next: Option<Token>, options: SyntaxOptions) -> Option<Self> {
-        let next = next?;
+    fn process(
+        self,
+        found: Option<TokenWithContext>,
+        options: SyntaxOptions,
+    ) -> Option<(Self, TokenWithContext)> {
+        let ctx = found?;
+        let next = ctx.token;
         let state = match self {
             ObjectState::KeyOrEnd | ObjectState::CommaOrEnd if next == Token::ClosedCurlyBrace => {
                 ObjectState::End
@@ -46,16 +60,31 @@ impl ObjectState {
             ObjectState::Value if next.is_start_of_value() => ObjectState::CommaOrEnd,
             _ => return None,
         };
-        Some(state)
+        Some((state, ctx))
     }
 
-    fn recover(self, next: Token, options: SyntaxOptions) -> Option<Recovery> {
-        let recovery = match (self, next) {
-            (ObjectState::CommaOrEnd, Token::String) => Recovery::MissingComma,
-            (ObjectState::Key | ObjectState::KeyOrEnd, Token::Comma) => Recovery::ExtraComma,
-            (ObjectState::Key, Token::ClosedCurlyBrace) if !options.trailing_commas => {
-                Recovery::TrailingComma
+    fn recover(
+        self,
+        found: Option<TokenWithContext>,
+        options: SyntaxOptions,
+    ) -> Option<ObjectRecovery> {
+        let recovery = match (self, found) {
+            (ObjectState::CommaOrEnd, Some(ctx)) if ctx.token == Token::String => {
+                ObjectRecovery::MissingComma(ctx)
             }
+            (ObjectState::Key | ObjectState::KeyOrEnd, Some(ctx)) if ctx.token == Token::Comma => {
+                ObjectRecovery::ExtraComma
+            }
+            (ObjectState::Key, Some(ctx))
+                if ctx.token == Token::ClosedCurlyBrace && !options.trailing_commas =>
+            {
+                ObjectRecovery::TrailingComma(ctx)
+            }
+            (ObjectState::Colon, Some(ctx)) if ctx.token.is_start_of_value() => {
+                ObjectRecovery::MissingColon(ctx)
+            }
+            (ObjectState::KeyOrEnd | ObjectState::CommaOrEnd, None) => ObjectRecovery::MissingClose,
+            (ObjectState::Key, None) if options.trailing_commas => ObjectRecovery::MissingClose,
             _ => return None,
         };
         Some(recovery)
@@ -119,38 +148,45 @@ pub fn parse_object<'a>(
     let mut state = ObjectState::KeyOrEnd;
     let mut pending = None;
     while state != ObjectState::End {
-        // a value is parsed from its first token, everything else is taken right away
         let found = match pending.take() {
             Some(ctx) => Some(ctx),
-            None if state == ObjectState::Value => tokens.peek_token()?.copied(),
+            None if matches!(state, ObjectState::Colon | ObjectState::Value) => {
+                tokens.peek_token()?.copied()
+            }
             None => tokens.next_token()?,
         };
-        let Some(next) = state.process(found.map(|ctx| ctx.token), options) else {
+        let Some((next, ctx)) = state.process(found, options) else {
             let error = object_error(state, text, &offsets, found);
-            let Some(ctx) = found else {
-                return Err(error);
-            };
-            let Some(recovery) = state.recover(ctx.token, options) else {
+            let Some(recovery) = state.recover(found, options) else {
                 return Err(error);
             };
             sink.recover(error)?;
             match recovery {
-                Recovery::MissingComma => {
+                ObjectRecovery::MissingComma(ctx) => {
                     offsets.delim = ctx.range.start;
                     state = ObjectState::Key;
                     pending = Some(ctx);
                 }
-                Recovery::ExtraComma => {}
-                Recovery::TrailingComma => {
+                ObjectRecovery::ExtraComma => {}
+                ObjectRecovery::TrailingComma(ctx) => {
                     state = ObjectState::CommaOrEnd;
                     pending = Some(ctx);
+                }
+                ObjectRecovery::MissingColon(ctx) => {
+                    visitor.on_object_key_val_delim();
+                    offsets.last_pair = ctx.range;
+                    state = ObjectState::Value;
+                }
+                ObjectRecovery::MissingClose => {
+                    let at = tokens.pos();
+                    visitor.on_object_close(Close::Missing { at });
+                    return Ok(open_start..at);
                 }
             }
             continue;
         };
-        let ctx = found.expect("the end of input is never accepted");
         match next {
-            ObjectState::End => visitor.on_object_close(ctx.range),
+            ObjectState::End => visitor.on_object_close(Close::Bracket(ctx.range)),
             ObjectState::Key | ObjectState::KeyOrEnd => {
                 offsets.delim = ctx.range.start;
             }
@@ -163,6 +199,7 @@ pub fn parse_object<'a>(
                 offsets.key = ctx.range;
             }
             ObjectState::Value => {
+                tokens.next_token()?;
                 visitor.on_object_key_val_delim();
                 offsets.last_pair = ctx.range;
             }
@@ -175,6 +212,5 @@ pub fn parse_object<'a>(
         state = next;
     }
 
-    // the cursor sits right after the closing `}`
     Ok(open_start..tokens.pos())
 }

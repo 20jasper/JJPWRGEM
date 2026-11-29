@@ -209,7 +209,7 @@ mod visitor {
 
     use crate::{
         ast::{ObjectEntries, Value},
-        traverse::Visitor,
+        traverse::{Close, Visitor},
     };
 
     #[derive(Debug, Default)]
@@ -241,6 +241,13 @@ mod visitor {
             all
         } else {
             scratch.split_off(start)
+        }
+    }
+
+    fn close_end(close: Close) -> usize {
+        match close {
+            Close::Bracket(range) => range.end,
+            Close::Missing { at } => at,
         }
     }
 
@@ -299,7 +306,7 @@ mod visitor {
         }
 
         #[inline]
-        fn on_object_close(&mut self, close_range: Range<usize>) {
+        fn on_object_close(&mut self, close: Close) {
             let frame = self
                 .stack
                 .pop()
@@ -311,7 +318,7 @@ mod visitor {
             } = frame
             {
                 let entries = ObjectEntries(take_tail(&mut self.entries, first_child));
-                self.emit_value(Value::Object(open_start..close_range.end, entries));
+                self.emit_value(Value::Object(open_start..close_end(close), entries));
             } else {
                 unreachable!("must be an object to close object")
             }
@@ -326,7 +333,7 @@ mod visitor {
         }
 
         #[inline]
-        fn on_array_close(&mut self, close_range: Range<usize>) {
+        fn on_array_close(&mut self, close: Close) {
             let frame = self
                 .stack
                 .pop()
@@ -337,7 +344,7 @@ mod visitor {
             } = frame
             {
                 let items = take_tail(&mut self.items, first_child);
-                self.emit_value(Value::Array(open_start..close_range.end, items));
+                self.emit_value(Value::Array(open_start..close_end(close), items));
             } else {
                 unreachable!("must be an array to close array")
             }

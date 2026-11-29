@@ -4,8 +4,16 @@ use crate::{
     SyntaxOptions,
     error::{ErrorKind, raw},
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
-    traverse::{Recover, Recovery, Visitor, parse_tokens_at_depth, punctuation_at},
+    traverse::{Close, Recover, Visitor, parse_tokens_at_depth, punctuation_at},
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ArrayRecovery {
+    Missing(TokenWithContext),
+    Extra,
+    Trailing,
+    MissingClose,
+}
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 #[repr(u8)]
@@ -17,8 +25,13 @@ enum ArrayState {
 }
 
 impl ArrayState {
-    fn process(self, next: Option<Token>, options: SyntaxOptions) -> Option<Self> {
-        let next = next?;
+    fn process(
+        self,
+        found: Option<TokenWithContext>,
+        options: SyntaxOptions,
+    ) -> Option<(Self, TokenWithContext)> {
+        let ctx = found?;
+        let next = ctx.token;
         let state = match self {
             ArrayState::ValueOrEnd if next == Token::ClosedSquareBracket => ArrayState::End,
             ArrayState::ValueOrEnd | ArrayState::Value if next.is_start_of_value() => {
@@ -35,16 +48,30 @@ impl ArrayState {
             },
             _ => return None,
         };
-        Some(state)
+        Some((state, ctx))
     }
 
-    fn recover(self, next: Token, options: SyntaxOptions) -> Option<Recovery> {
-        let recovery = match (self, next) {
-            (ArrayState::CommaOrEnd, t) if t.is_start_of_value() => Recovery::MissingComma,
-            (ArrayState::Value | ArrayState::ValueOrEnd, Token::Comma) => Recovery::ExtraComma,
-            (ArrayState::Value, Token::ClosedSquareBracket) if !options.trailing_commas => {
-                Recovery::TrailingComma
+    fn recover(
+        self,
+        found: Option<TokenWithContext>,
+        options: SyntaxOptions,
+    ) -> Option<ArrayRecovery> {
+        let recovery = match (self, found) {
+            (ArrayState::CommaOrEnd, Some(ctx)) if ctx.token.is_start_of_value() => {
+                ArrayRecovery::Missing(ctx)
             }
+            (ArrayState::Value | ArrayState::ValueOrEnd, Some(ctx))
+                if ctx.token == Token::Comma =>
+            {
+                ArrayRecovery::Extra
+            }
+            (ArrayState::Value, Some(ctx))
+                if ctx.token == Token::ClosedSquareBracket && !options.trailing_commas =>
+            {
+                ArrayRecovery::Trailing
+            }
+            (ArrayState::ValueOrEnd | ArrayState::CommaOrEnd, None) => ArrayRecovery::MissingClose,
+            (ArrayState::Value, None) if options.trailing_commas => ArrayRecovery::MissingClose,
             _ => return None,
         };
         Some(recovery)
@@ -111,32 +138,33 @@ pub fn parse_array<'a>(
     let mut state = ArrayState::ValueOrEnd;
     while state != ArrayState::End {
         let peeked = tokens.peek_token()?.copied();
-        let Some(next) = state.process(peeked.map(|ctx| ctx.token), options) else {
+        let Some((next, ctx)) = state.process(peeked, options) else {
             let error = array_error(state, text, open_start, delim, prev_item_end, peeked);
-            let Some(ctx) = peeked else {
-                return Err(error);
-            };
-            let Some(recovery) = state.recover(ctx.token, options) else {
+            let Some(recovery) = state.recover(peeked, options) else {
                 return Err(error);
             };
             sink.recover(error)?;
             match recovery {
-                Recovery::MissingComma => {
+                ArrayRecovery::Missing(ctx) => {
                     delim = ctx.range.start;
                     state = ArrayState::Value;
                 }
-                Recovery::ExtraComma => {
+                ArrayRecovery::Extra => {
                     tokens.next_token()?;
                 }
-                Recovery::TrailingComma => state = ArrayState::CommaOrEnd,
+                ArrayRecovery::Trailing => state = ArrayState::CommaOrEnd,
+                ArrayRecovery::MissingClose => {
+                    let at = tokens.pos();
+                    visitor.on_array_close(Close::Missing { at });
+                    return Ok(open_start..at);
+                }
             }
             continue;
         };
-        let ctx = peeked.expect("the end of input is never accepted");
         match next {
             ArrayState::End => {
                 tokens.next_token()?;
-                visitor.on_array_close(ctx.range);
+                visitor.on_array_close(Close::Bracket(ctx.range));
             }
             ArrayState::Value | ArrayState::ValueOrEnd => {
                 tokens.next_token()?;
@@ -154,6 +182,5 @@ pub fn parse_array<'a>(
         state = next;
     }
 
-    // the cursor sits right after the closing `]`
     Ok(open_start..tokens.pos())
 }
