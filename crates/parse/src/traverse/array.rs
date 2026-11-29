@@ -153,6 +153,27 @@ fn array_error(
     )
 }
 
+// Kept out of line so building the error and its repair stays out of the hot
+// loop of `parse_array`, which is inlined into `parse_tokens_at_depth`.
+#[cold]
+#[inline(never)]
+fn array_recovery(
+    state: ArrayState,
+    found: Option<TokenWithContext>,
+    options: SyntaxOptions,
+    text: &str,
+    open_start: usize,
+    delim: usize,
+    prev_item_end: Option<usize>,
+) -> raw::Result<(raw::Error, ArrayRecovery)> {
+    let error = array_error(state, text, open_start, delim, prev_item_end, found);
+    let insert_at = prev_item_end.unwrap_or_else(|| byte_range(open_start).end);
+    let Some(recovery) = state.recover(found, options, delim, insert_at) else {
+        return Err(error);
+    };
+    Ok((error.with_repair(recovery.repair()), recovery))
+}
+
 pub fn parse_array<'a>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
@@ -187,12 +208,16 @@ pub fn parse_array<'a>(
     while state != ArrayState::End {
         let peeked = tokens.peek_token()?.copied();
         let Some((next, ctx)) = state.process(peeked, options) else {
-            let error = array_error(state, text, open_start, delim, prev_item_end, peeked);
-            let insert_at = prev_item_end.unwrap_or(open_range.end);
-            let Some(recovery) = state.recover(peeked, options, delim, insert_at) else {
-                return Err(error);
-            };
-            sink.recover(error.with_repair(recovery.repair()))?;
+            let (error, recovery) = array_recovery(
+                state,
+                peeked,
+                options,
+                text,
+                open_start,
+                delim,
+                prev_item_end,
+            )?;
+            sink.recover(error)?;
             match recovery {
                 ArrayRecovery::MissingComma { found, .. } => {
                     delim = found.range.start;

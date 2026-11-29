@@ -185,6 +185,28 @@ fn object_error(
     )
 }
 
+// Kept out of line so building the error and its repair stays out of the hot
+// loop of `parse_object`, which is inlined into `parse_tokens_at_depth`.
+// The found token comes split into scalars so it is passed in registers: passing
+// the whole `Option<TokenWithContext>` makes the loop keep it in memory.
+#[cold]
+#[inline(never)]
+fn object_recovery(
+    state: ObjectState,
+    found_token: Option<Token>,
+    found_range: Range<usize>,
+    options: SyntaxOptions,
+    text: &str,
+    offsets: &ObjectOffsets,
+) -> raw::Result<(raw::Error, ObjectRecovery)> {
+    let found = found_token.map(|token| TokenWithContext::new(token, found_range));
+    let error = object_error(state, text, offsets, found);
+    let Some(recovery) = state.recover(found, options, offsets) else {
+        return Err(error);
+    };
+    Ok((error.with_repair(recovery.repair()), recovery))
+}
+
 pub fn parse_object<'a>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
@@ -220,11 +242,11 @@ pub fn parse_object<'a>(
             None => tokens.next_token()?,
         };
         let Some((next, ctx)) = state.process(found, options) else {
-            let error = object_error(state, text, &offsets, found);
-            let Some(recovery) = state.recover(found, options, &offsets) else {
-                return Err(error);
-            };
-            sink.recover(error.with_repair(recovery.repair()))?;
+            let (found_token, found_range) =
+                found.map_or((None, 0..0), |f| (Some(f.token), f.range));
+            let (error, recovery) =
+                object_recovery(state, found_token, found_range, options, text, &offsets)?;
+            sink.recover(error)?;
             match recovery {
                 ObjectRecovery::MissingComma { found, .. } => {
                     offsets.delim = found.range.start;
