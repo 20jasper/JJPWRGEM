@@ -53,8 +53,7 @@ jobs:
           cargo-token: ${{ steps.crates-io.outputs.token }}
           github-token: ${{ steps.app-token.outputs.token }}
           pr-title: Release
-          # binaries are built after sampo tags the merge commit, so scripts/release/releases.sh creates each
-          # release in one call with all assets, checksums, notes footer and CLI-only --latest
+          # binaries are built after sampo tags the merge commit, so the releases job creates the releases
           create-github-release: false
         env:
           HK: "0"
@@ -185,11 +184,19 @@ jobs:
       && contains(fromJSON('["success", "skipped"]'), needs.wasm.result)
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: app-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
-          persist-credentials: false
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+      - uses: ./.github/actions/setup-rust
       - if: needs.plan.outputs.cli == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -201,9 +208,16 @@ jobs:
         with:
           name: release-jjpwrgem-lsp
           path: assets/jjpwrgem-lsp
-      - run: ./scripts/release/releases.sh assets
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - run: |
+          for dir in assets/*/; do
+            if [ -d "$dir" ]; then (cd "$dir" && cat ./*.sha256 >sha256.sum); fi
+          done
+      - uses: bruits/sampo/crates/sampo-github-action@342d0b51261c5bbc6794174a4887e03e3f3a20ce # v0.23.0
+        with:
+          command: publish
+          github-token: ${{ steps.app-token.outputs.token }}
+          create-github-release: jjpwrgem,jjpwrgem-lsp
+          release-assets: assets/{{crate}}/*
 
   # after the cli release, since the npm package downloads its binaries
   host-npm:
