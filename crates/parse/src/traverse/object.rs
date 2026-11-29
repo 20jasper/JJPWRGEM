@@ -107,13 +107,12 @@ impl ObjectState {
         found: Option<TokenWithContext>,
         options: SyntaxOptions,
         offsets: &ObjectOffsets,
-        last_end: usize,
     ) -> Option<ObjectRecovery> {
         let recovery = match (self, found) {
             (ObjectState::CommaOrEnd, Some(ctx)) if ctx.token == Token::String => {
                 ObjectRecovery::MissingComma {
                     found: ctx,
-                    at: last_end,
+                    at: offsets.last_pair.end,
                 }
             }
             (ObjectState::Key, Some(ctx)) if ctx.token == Token::Comma => {
@@ -143,7 +142,9 @@ impl ObjectState {
                 }
             }
             (ObjectState::KeyOrEnd | ObjectState::CommaOrEnd, None) => {
-                ObjectRecovery::MissingClose { at: last_end }
+                ObjectRecovery::MissingClose {
+                    at: offsets.last_pair.end,
+                }
             }
             (ObjectState::Key, None) => ObjectRecovery::ClosedByTrailingComma {
                 comma: offsets.delim,
@@ -206,9 +207,8 @@ pub fn parse_object<'a>(
         open_start,
         delim: open_start,
         key: open_start..open_start,
-        last_pair: open_start..open_start,
+        last_pair: open_range,
     };
-    let mut last_end = open_range.end;
     let mut state = ObjectState::KeyOrEnd;
     let mut pending = None;
     while state != ObjectState::End {
@@ -221,7 +221,7 @@ pub fn parse_object<'a>(
         };
         let Some((next, ctx)) = state.process(found, options) else {
             let error = object_error(state, text, &offsets, found);
-            let Some(recovery) = state.recover(found, options, &offsets, last_end) else {
+            let Some(recovery) = state.recover(found, options, &offsets) else {
                 return Err(error);
             };
             sink.recover(error.with_repair(recovery.repair()))?;
@@ -231,7 +231,7 @@ pub fn parse_object<'a>(
                     state = ObjectState::Key;
                     pending = Some(found);
                 }
-                ObjectRecovery::ExtraComma { comma, .. } => last_end = comma.end,
+                ObjectRecovery::ExtraComma { .. } => {}
                 ObjectRecovery::TrailingComma { found, .. } => {
                     state = ObjectState::CommaOrEnd;
                     pending = Some(found);
@@ -272,7 +272,6 @@ pub fn parse_object<'a>(
                 let value_range =
                     parse_tokens_at_depth(tokens, options, text, false, visitor, sink, depth + 1)?;
                 offsets.last_pair = offsets.last_pair.start..value_range.end;
-                last_end = value_range.end;
             }
         }
         state = next;

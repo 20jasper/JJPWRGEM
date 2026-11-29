@@ -90,13 +90,13 @@ impl ArrayState {
         found: Option<TokenWithContext>,
         options: SyntaxOptions,
         delim: usize,
-        last_end: usize,
+        insert_at: usize,
     ) -> Option<ArrayRecovery> {
         let recovery = match (self, found) {
             (ArrayState::CommaOrEnd, Some(ctx)) if ctx.token.is_start_of_value() => {
                 ArrayRecovery::MissingComma {
                     found: ctx,
-                    at: last_end,
+                    at: insert_at,
                 }
             }
             (ArrayState::Value, Some(ctx)) if ctx.token == Token::Comma => {
@@ -117,7 +117,7 @@ impl ArrayState {
                 ArrayRecovery::TrailingComma { comma: delim }
             }
             (ArrayState::ValueOrEnd | ArrayState::CommaOrEnd, None) => {
-                ArrayRecovery::MissingClose { at: last_end }
+                ArrayRecovery::MissingClose { at: insert_at }
             }
             (ArrayState::Value, None) => ArrayRecovery::ClosedByTrailingComma { comma: delim },
             _ => return None,
@@ -183,13 +183,13 @@ pub fn parse_array<'a>(
 
     let mut delim = open_start;
     let mut prev_item_end = None;
-    let mut last_end = open_range.end;
     let mut state = ArrayState::ValueOrEnd;
     while state != ArrayState::End {
         let peeked = tokens.peek_token()?.copied();
         let Some((next, ctx)) = state.process(peeked, options) else {
             let error = array_error(state, text, open_start, delim, prev_item_end, peeked);
-            let Some(recovery) = state.recover(peeked, options, delim, last_end) else {
+            let insert_at = prev_item_end.unwrap_or(open_range.end);
+            let Some(recovery) = state.recover(peeked, options, delim, insert_at) else {
                 return Err(error);
             };
             sink.recover(error.with_repair(recovery.repair()))?;
@@ -198,9 +198,8 @@ pub fn parse_array<'a>(
                     delim = found.range.start;
                     state = ArrayState::Value;
                 }
-                ArrayRecovery::ExtraComma { comma, .. } => {
+                ArrayRecovery::ExtraComma { .. } => {
                     tokens.next_token()?;
-                    last_end = comma.end;
                 }
                 ArrayRecovery::TrailingComma { .. } => state = ArrayState::CommaOrEnd,
                 ArrayRecovery::MissingClose { .. }
@@ -220,7 +219,6 @@ pub fn parse_array<'a>(
             ArrayState::Value | ArrayState::ValueOrEnd => {
                 tokens.next_token()?;
                 delim = ctx.range.start;
-                last_end = ctx.range.end;
             }
             ArrayState::CommaOrEnd => {
                 if delim != open_start {
@@ -229,7 +227,6 @@ pub fn parse_array<'a>(
                 let item =
                     parse_tokens_at_depth(tokens, options, text, false, visitor, sink, depth + 1)?;
                 prev_item_end = Some(item.end);
-                last_end = item.end;
             }
         }
         state = next;
