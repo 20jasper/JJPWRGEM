@@ -1,4 +1,4 @@
-use std::{collections::HashMap, range::Range as ByteRange};
+use std::collections::HashMap;
 
 use gen_lsp_types::*;
 use jjpwrgem_parse::{
@@ -12,7 +12,7 @@ use crate::{
     transport::Sink,
 };
 
-fn diagnostics_from_error(uri: &Uri, positions: &Positions, error: &Error) -> Vec<Diagnostic> {
+fn diagnostics_from_error(uri: &Uri, positions: &Positions<'_>, error: &Error) -> Vec<Diagnostic> {
     let related: Vec<_> = Vec::<Context<'_>>::from(error)
         .into_iter()
         .map(|ctx| DiagnosticRelatedInformation {
@@ -35,9 +35,9 @@ fn diagnostics_from_error(uri: &Uri, positions: &Positions, error: &Error) -> Ve
 }
 
 /// positions for the document the errors were reported against
-fn error_positions(errors: &[Error], encoding: PositionEncoding) -> Option<(&str, Positions)> {
+fn error_positions(errors: &[Error], encoding: PositionEncoding) -> Option<Positions<'_>> {
     let text = errors.first()?.source_text();
-    Some((text, Positions::new(text, encoding)))
+    Some(Positions::new(text, encoding))
 }
 
 fn build_code_actions(
@@ -46,12 +46,10 @@ fn build_code_actions(
     requested: Range,
     encoding: PositionEncoding,
 ) -> Vec<CodeActionResponse> {
-    let Some((text, positions)) = error_positions(errors, encoding) else {
+    let Some(positions) = error_positions(errors, encoding) else {
         return Vec::new();
     };
-    let requested_span = ByteRange::from(
-        positions.offset(text, requested.start)..positions.offset(text, requested.end),
-    );
+    let requested_span = positions.span(requested);
     errors
         .iter()
         .filter(|error| overlaps(*error.range(), requested_span))
@@ -59,7 +57,11 @@ fn build_code_actions(
         .collect()
 }
 
-fn error_code_actions(uri: &Uri, positions: &Positions, error: &Error) -> Vec<CodeActionResponse> {
+fn error_code_actions(
+    uri: &Uri,
+    positions: &Positions<'_>,
+    error: &Error,
+) -> Vec<CodeActionResponse> {
     let diagnostics = Some(diagnostics_from_error(uri, positions, error));
     Vec::<Patch<'_>>::from(error)
         .into_iter()
@@ -90,7 +92,7 @@ pub(super) fn diagnostics_for(
     errors: &[Error],
     encoding: PositionEncoding,
 ) -> Vec<Diagnostic> {
-    let Some((_, positions)) = error_positions(errors, encoding) else {
+    let Some(positions) = error_positions(errors, encoding) else {
         return Vec::new();
     };
     errors

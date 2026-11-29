@@ -4,14 +4,14 @@ use serde_json::Value;
 
 use crate::{
     backend::{Backend, OpenDocument, diagnostics::diagnostics_for, settings::format_settings},
-    range::Positions,
+    range::{PositionEncoding, Positions},
     transport::Sink,
 };
 
 fn apply_change(
     text: &mut String,
     change: TextDocumentContentChangeEvent,
-    positions: &Positions,
+    encoding: PositionEncoding,
 ) -> bool {
     let (range, new_text) = match change {
         TextDocumentContentChangeEvent::TextDocumentContentChangePartial(change) => {
@@ -23,13 +23,12 @@ fn apply_change(
         }
     };
 
-    let start = positions.offset(text, range.start);
-    let end = positions.offset(text, range.end);
-    if start > end || end > text.len() {
+    let span = Positions::new(text, encoding).span(range);
+    if text.get(span.start..span.end).is_none() {
         return false;
     }
 
-    text.replace_range(start..end, &new_text);
+    text.replace_range(span, &new_text);
     true
 }
 
@@ -73,8 +72,7 @@ impl<S: Sink> Backend<S> {
             Err(source) => source,
         };
         for change in params.content_changes {
-            let positions = Positions::new(&text, self.position_encoding);
-            if !apply_change(&mut text, change, &positions) {
+            if !apply_change(&mut text, change, self.position_encoding) {
                 self.warn("ignored invalid content change");
             }
         }
@@ -132,7 +130,6 @@ impl<S: Sink> Backend<S> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::range::PositionEncoding;
 
     #[expect(deprecated, reason = "the field is required to build the struct")]
     fn change(range: Option<Range>, text: &str) -> TextDocumentContentChangeEvent {
@@ -149,8 +146,7 @@ mod tests {
 
     fn apply(text: &str, change: TextDocumentContentChangeEvent) -> (bool, String) {
         let mut text = text.to_owned();
-        let positions = Positions::new(&text, PositionEncoding::Utf16);
-        let applied = apply_change(&mut text, change, &positions);
+        let applied = apply_change(&mut text, change, PositionEncoding::Utf16);
         (applied, text)
     }
 

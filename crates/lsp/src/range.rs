@@ -51,14 +51,16 @@ pub fn contains_inclusive(span: ByteRange<usize>, offset: usize) -> bool {
     (span.start..=span.end).contains(&offset)
 }
 
-pub struct Positions {
+pub struct Positions<'a> {
+    text: &'a str,
     index: LineIndex,
     encoding: PositionEncoding,
 }
 
-impl Positions {
-    pub fn new(text: &str, encoding: PositionEncoding) -> Self {
+impl<'a> Positions<'a> {
+    pub fn new(text: &'a str, encoding: PositionEncoding) -> Self {
         Self {
+            text,
             index: LineIndex::new(text),
             encoding,
         }
@@ -75,19 +77,20 @@ impl Positions {
         }
     }
 
-    pub fn offset(&self, text: &str, position: Position) -> usize {
+    pub fn span(&self, range: Range) -> ByteRange<usize> {
+        ByteRange::from(self.offset(range.start)..self.offset(range.end))
+    }
+
+    pub fn offset(&self, position: Position) -> usize {
         let Some(line_range) = self.index.line(position.line) else {
-            return text.len();
+            return self.text.len();
         };
         let line_start = usize::from(line_range.start());
-        let mut line_end = usize::from(line_range.end());
-        if line_end > line_start && text.as_bytes()[line_end - 1] == b'\n' {
-            line_end -= 1;
-            if line_end > line_start && text.as_bytes()[line_end - 1] == b'\r' {
-                line_end -= 1;
-            }
-        }
-        let line = &text[line_start..line_end];
+        let full_line = &self.text[line_start..usize::from(line_range.end())];
+        let line = full_line
+            .strip_suffix('\n')
+            .map_or(full_line, |line| line.strip_suffix('\r').unwrap_or(line));
+        let line_end = line_start + line.len();
 
         let mut units = 0;
         for (offset, character) in line.char_indices() {
@@ -128,11 +131,6 @@ impl Positions {
             }
         }
     }
-}
-
-#[cfg(test)]
-fn position_to_byte_offset(text: &str, position: Position, encoding: PositionEncoding) -> usize {
-    Positions::new(text, encoding).offset(text, position)
 }
 
 #[cfg(test)]
@@ -209,7 +207,7 @@ mod tests {
         #[case] expected: usize,
     ) {
         assert_eq!(
-            position_to_byte_offset(text, position, PositionEncoding::Utf8),
+            Positions::new(text, PositionEncoding::Utf8).offset(position),
             expected
         );
     }
@@ -234,7 +232,7 @@ mod tests {
         #[case] expected: usize,
     ) {
         assert_eq!(
-            position_to_byte_offset(text, position, PositionEncoding::Utf16),
+            Positions::new(text, PositionEncoding::Utf16).offset(position),
             expected
         );
     }

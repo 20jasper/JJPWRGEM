@@ -16,10 +16,9 @@ pub fn read_msg_text(
         if inp.read_line(buf)? == 0 {
             return Ok(false);
         }
-        if !buf.ends_with("\r\n") {
+        let Some(buf) = buf.strip_suffix("\r\n") else {
             return Err(invalid_data(format!("malformed header: {buf:?}")));
-        }
-        let buf = &buf[..buf.len() - 2];
+        };
         if buf.is_empty() {
             break;
         }
