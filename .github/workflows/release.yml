@@ -47,13 +47,14 @@ jobs:
       - id: crates-io
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
       - id: sampo
-        uses: bruits/sampo/crates/sampo-github-action@dc653d6ac85c45f139b0af898fb2dd1507f3fcd8 # v0.22.1
+        uses: bruits/sampo/crates/sampo-github-action@342d0b51261c5bbc6794174a4887e03e3f3a20ce # v0.23.0
         with:
           command: auto
           cargo-token: ${{ steps.crates-io.outputs.token }}
           github-token: ${{ steps.app-token.outputs.token }}
           pr-title: Release
-          # handle releases via script since sampo doesn't handle binary assets or turning off releases granularity
+          # binaries are built after sampo tags the merge commit, so scripts/release/releases.sh creates each
+          # release in one call with all assets, checksums, notes footer and CLI-only --latest
           create-github-release: false
         env:
           HK: "0"
