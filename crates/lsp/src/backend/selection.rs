@@ -8,7 +8,7 @@ use jjpwrgem_parse::{Kind, Node, ast::Document};
 
 use crate::{
     backend::Backend,
-    range::{PositionEncoding, Positions, contains_inclusive},
+    range::{Positions, contains_inclusive},
     transport::Sink,
 };
 
@@ -17,22 +17,21 @@ const BRACKET_LEN: usize = 1;
 /// get all selection ranges for each cursor at `at`
 pub(crate) fn selection_ranges(
     document: &Document<String>,
-    encoding: PositionEncoding,
+    positions: &Positions<'_>,
     at: &[Position],
 ) -> Vec<SelectionRange> {
-    let positions = Positions::new(document.source(), encoding);
     at.iter()
-        .map(|&position| selection_range(document, &positions, position))
+        .map(|&position| selection_range(document, positions, position))
         .collect()
 }
 
 /// get a single selection range
 fn selection_range(
     document: &Document<String>,
-    positions: &Positions,
+    positions: &Positions<'_>,
     position: Position,
 ) -> SelectionRange {
-    let offset = positions.offset(document.source(), position);
+    let offset = positions.offset(position);
     // iterate outer to inner to track selection chain
     let chain = steps(document.root(), offset)
         .into_iter()
@@ -107,8 +106,8 @@ impl<S: Sink> Backend<S> {
         &mut self,
         params: &SelectionRangeParams,
     ) -> Option<Vec<SelectionRange>> {
-        self.with_document(&params.text_document.uri, |document| {
-            selection_ranges(document, self.position_encoding, &params.positions)
+        self.with_document(&params.text_document.uri, |document, positions| {
+            selection_ranges(document, positions, &params.positions)
         })
     }
 }
@@ -119,6 +118,7 @@ mod tests {
     use rstest::rstest;
 
     use super::*;
+    use crate::range::PositionEncoding;
 
     fn parse(text: &str) -> Document<String> {
         Document::parse(text.to_owned(), SyntaxOptions::JSON).expect("valid json")
@@ -151,7 +151,12 @@ mod tests {
     /// ranges from innermost to outermost at `position`
     fn chain_at(text: &str, position: Position) -> Vec<Range> {
         let document = parse(text);
-        let selection = selection_ranges(&document, PositionEncoding::Utf16, &[position]).remove(0);
+        let selection = selection_ranges(
+            &document,
+            &Positions::new(document.source(), PositionEncoding::Utf16),
+            &[position],
+        )
+        .remove(0);
         std::iter::successors(Some(&selection), |selection| selection.parent.as_deref())
             .map(|selection| selection.range)
             .collect()

@@ -51,14 +51,16 @@ pub fn contains_inclusive(span: ByteRange<usize>, offset: usize) -> bool {
     (span.start..=span.end).contains(&offset)
 }
 
-pub struct Positions {
+pub struct Positions<'a> {
+    text: &'a str,
     index: LineIndex,
     encoding: PositionEncoding,
 }
 
-impl Positions {
-    pub fn new(text: &str, encoding: PositionEncoding) -> Self {
+impl<'a> Positions<'a> {
+    pub fn new(text: &'a str, encoding: PositionEncoding) -> Self {
         Self {
+            text,
             index: LineIndex::new(text),
             encoding,
         }
@@ -75,7 +77,12 @@ impl Positions {
         }
     }
 
-    pub fn offset(&self, text: &str, position: Position) -> usize {
+    pub fn span(&self, range: Range) -> ByteRange<usize> {
+        ByteRange::from(self.offset(range.start)..self.offset(range.end))
+    }
+
+    pub fn offset(&self, position: Position) -> usize {
+        let text = self.text;
         let Some(line_range) = self.index.line(position.line) else {
             return text.len();
         };
@@ -128,11 +135,6 @@ impl Positions {
             }
         }
     }
-}
-
-#[cfg(test)]
-fn position_to_byte_offset(text: &str, position: Position, encoding: PositionEncoding) -> usize {
-    Positions::new(text, encoding).offset(text, position)
 }
 
 #[cfg(test)]
@@ -209,7 +211,7 @@ mod tests {
         #[case] expected: usize,
     ) {
         assert_eq!(
-            position_to_byte_offset(text, position, PositionEncoding::Utf8),
+            Positions::new(text, PositionEncoding::Utf8).offset(position),
             expected
         );
     }
@@ -234,7 +236,7 @@ mod tests {
         #[case] expected: usize,
     ) {
         assert_eq!(
-            position_to_byte_offset(text, position, PositionEncoding::Utf16),
+            Positions::new(text, PositionEncoding::Utf16).offset(position),
             expected
         );
     }

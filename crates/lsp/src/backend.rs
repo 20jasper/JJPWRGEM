@@ -5,7 +5,7 @@ use jjpwrgem_parse::{SyntaxOptions, ast::Document, format::FormatSettings};
 
 use crate::{
     lsp_server::req_queue::Outgoing,
-    range::PositionEncoding,
+    range::{PositionEncoding, Positions},
     transport::{Sink, Writer},
 };
 
@@ -67,10 +67,17 @@ impl<S: Sink> Backend<S> {
         self.out.sink_mut()
     }
 
-    fn with_document<T>(&self, uri: &Uri, f: impl FnOnce(&Document<String>) -> T) -> Option<T> {
+    fn with_document<T>(
+        &self,
+        uri: &Uri,
+        f: impl FnOnce(&Document<String>, &Positions<'_>) -> T,
+    ) -> Option<T> {
         let open = self.documents.get(uri)?;
         match (&open.parsed, open.errors.is_empty()) {
-            (Ok(document), true) => Some(f(document)),
+            (Ok(document), true) => {
+                let positions = Positions::new(document.source(), self.position_encoding);
+                Some(f(document, &positions))
+            }
             _ => None,
         }
     }

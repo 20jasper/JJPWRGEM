@@ -2,17 +2,12 @@ use gen_lsp_types::*;
 use itertools::Itertools;
 use jjpwrgem_parse::{Kind, ast::Document};
 
-use crate::{
-    backend::Backend,
-    range::{PositionEncoding, Positions},
-    transport::Sink,
-};
+use crate::{backend::Backend, range::Positions, transport::Sink};
 
 const CLOSING_BRACKET_LEN: usize = 1;
 const MAX_FOLDING_RANGES: usize = 5000;
 
-fn folding_ranges(document: &Document<String>, encoding: PositionEncoding) -> Vec<FoldingRange> {
-    let positions = Positions::new(document.source(), encoding);
+fn folding_ranges(document: &Document<String>, positions: &Positions<'_>) -> Vec<FoldingRange> {
     document
         .root()
         .traverse()
@@ -39,8 +34,8 @@ impl<S: Sink> Backend<S> {
         &mut self,
         params: &FoldingRangeParams,
     ) -> Option<Vec<FoldingRange>> {
-        self.with_document(&params.text_document.uri, |document| {
-            folding_ranges(document, self.position_encoding)
+        self.with_document(&params.text_document.uri, |document, positions| {
+            folding_ranges(document, positions)
         })
     }
 }

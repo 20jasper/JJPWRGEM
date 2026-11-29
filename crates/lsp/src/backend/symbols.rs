@@ -3,26 +3,18 @@ use std::range::Range as Span;
 use gen_lsp_types::*;
 use jjpwrgem_parse::{Kind, Node, ast::Document};
 
-use crate::{
-    backend::Backend,
-    range::{PositionEncoding, Positions},
-    transport::Sink,
-};
+use crate::{backend::Backend, range::Positions, transport::Sink};
 
 const MAX_SYMBOLS: usize = 5000;
 const MAX_DETAIL_CHARS: usize = 100;
 
-fn document_symbols(
-    document: &Document<String>,
-    encoding: PositionEncoding,
-) -> Vec<DocumentSymbol> {
-    let positions = Positions::new(document.source(), encoding);
+fn document_symbols(document: &Document<String>, positions: &Positions<'_>) -> Vec<DocumentSymbol> {
     let mut remaining = MAX_SYMBOLS;
-    map_children(&positions, document.root(), &mut remaining).unwrap_or_default()
+    map_children(positions, document.root(), &mut remaining).unwrap_or_default()
 }
 
 fn map_children(
-    positions: &Positions,
+    positions: &Positions<'_>,
     node: Node<'_>,
     remaining: &mut usize,
 ) -> Option<Vec<DocumentSymbol>> {
@@ -50,7 +42,7 @@ fn map_children(
 
 /// Returns `None` once the symbol cap is exhausted, which ends the caller's iteration.
 fn child_symbol(
-    positions: &Positions,
+    positions: &Positions<'_>,
     name: String,
     selection: Span<usize>,
     node: Node<'_>,
@@ -62,7 +54,7 @@ fn child_symbol(
 }
 
 fn symbol(
-    positions: &Positions,
+    positions: &Positions<'_>,
     name: String,
     selection: Span<usize>,
     node: Node<'_>,
@@ -110,11 +102,8 @@ impl<S: Sink> Backend<S> {
         &mut self,
         params: &DocumentSymbolParams,
     ) -> Option<DocumentSymbolResponse> {
-        self.with_document(&params.text_document.uri, |document| {
-            DocumentSymbolResponse::DocumentSymbolList(document_symbols(
-                document,
-                self.position_encoding,
-            ))
+        self.with_document(&params.text_document.uri, |document, positions| {
+            DocumentSymbolResponse::DocumentSymbolList(document_symbols(document, positions))
         })
     }
 }
