@@ -49,6 +49,14 @@ impl ArrayState {
         };
         Some(recovery)
     }
+
+    fn closes_at_end(self, options: SyntaxOptions) -> bool {
+        match self {
+            ArrayState::ValueOrEnd | ArrayState::CommaOrEnd => true,
+            ArrayState::Value => options.trailing_commas,
+            ArrayState::End => false,
+        }
+    }
 }
 
 fn open_ctx(open_start: usize) -> TokenWithContext {
@@ -114,7 +122,14 @@ pub fn parse_array<'a>(
         let Some(next) = state.process(peeked.map(|ctx| ctx.token), options) else {
             let error = array_error(state, text, open_start, delim, prev_item_end, peeked);
             let Some(ctx) = peeked else {
-                return Err(error);
+                if !state.closes_at_end(options) {
+                    return Err(error);
+                }
+                sink.recover(error)?;
+                let end = tokens.pos();
+                visitor.on_array_close(end..end);
+                state = ArrayState::End;
+                continue;
             };
             let Some(recovery) = state.recover(ctx.token, options) else {
                 return Err(error);
@@ -129,6 +144,7 @@ pub fn parse_array<'a>(
                     tokens.next_token()?;
                 }
                 Recovery::TrailingComma => state = ArrayState::CommaOrEnd,
+                Recovery::MissingColon => unreachable!("arrays have no colons"),
             }
             continue;
         };

@@ -56,9 +56,18 @@ impl ObjectState {
             (ObjectState::Key, Token::ClosedCurlyBrace) if !options.trailing_commas => {
                 Recovery::TrailingComma
             }
+            (ObjectState::Colon, t) if t.is_start_of_value() => Recovery::MissingColon,
             _ => return None,
         };
         Some(recovery)
+    }
+
+    fn closes_at_end(self, options: SyntaxOptions) -> bool {
+        match self {
+            ObjectState::KeyOrEnd | ObjectState::CommaOrEnd => true,
+            ObjectState::Key => options.trailing_commas,
+            _ => false,
+        }
     }
 }
 
@@ -128,7 +137,14 @@ pub fn parse_object<'a>(
         let Some(next) = state.process(found.map(|ctx| ctx.token), options) else {
             let error = object_error(state, text, &offsets, found);
             let Some(ctx) = found else {
-                return Err(error);
+                if !state.closes_at_end(options) {
+                    return Err(error);
+                }
+                sink.recover(error)?;
+                let end = tokens.pos();
+                visitor.on_object_close(end..end);
+                state = ObjectState::End;
+                continue;
             };
             let Some(recovery) = state.recover(ctx.token, options) else {
                 return Err(error);
@@ -141,6 +157,12 @@ pub fn parse_object<'a>(
                     pending = Some(ctx);
                 }
                 Recovery::ExtraComma => {}
+                Recovery::MissingColon => {
+                    visitor.on_object_key_val_delim();
+                    offsets.last_pair = ctx.range;
+                    state = ObjectState::Value;
+                    tokens.unread(ctx);
+                }
                 Recovery::TrailingComma => {
                     state = ObjectState::CommaOrEnd;
                     pending = Some(ctx);

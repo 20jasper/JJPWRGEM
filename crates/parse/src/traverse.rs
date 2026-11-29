@@ -50,14 +50,11 @@ impl Recover for Vec<raw::Error> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[expect(
-    clippy::enum_variant_names,
-    reason = "each variant names the comma it recovers"
-)]
 enum Recovery {
     MissingComma,
     ExtraComma,
     TrailingComma,
+    MissingColon,
 }
 
 pub fn parse_tokens<'a>(
@@ -147,11 +144,21 @@ fn parse_tokens_at_depth<'a>(
         }
     };
 
-    if fail_on_multiple_value && let Some(twc) = tokens.peek_token()?.copied() {
-        return Err(raw::Error::new(
-            ErrorKind::TokenAfterEnd(ErrorToken::new(twc.token, twc.range, text)),
-            twc.range,
-        ));
+    if fail_on_multiple_value {
+        while let Some(twc) = tokens.peek_token()?.copied() {
+            let error = raw::Error::new(
+                ErrorKind::TokenAfterEnd(ErrorToken::new(twc.token, twc.range, text)),
+                twc.range,
+            );
+            if !matches!(
+                twc.token,
+                Token::ClosedCurlyBrace | Token::ClosedSquareBracket
+            ) {
+                return Err(error);
+            }
+            sink.recover(error)?;
+            tokens.next_token()?;
+        }
     }
 
     Ok(range)

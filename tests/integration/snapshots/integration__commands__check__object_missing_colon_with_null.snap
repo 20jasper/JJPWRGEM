@@ -22,3 +22,19 @@ help: insert the missing colon
   |
 1 | {"hi":  null 
   |      +
+
+error: expected comma or closed curly brace, found no significant characters
+ --> stdin:1:10
+  |
+1 | {"hi" null 
+  | -     ---^
+  | |     |
+  | |     expected due to the preceding key/value pair
+  | object opened here by `{`
+  |
+help: insert the missing closed brace
+  |
+1 | {"hi" null} 
+  |           +
+
+error: found 2 errors
