@@ -82,19 +82,15 @@ impl<'a> Positions<'a> {
     }
 
     pub fn offset(&self, position: Position) -> usize {
-        let text = self.text;
         let Some(line_range) = self.index.line(position.line) else {
-            return text.len();
+            return self.text.len();
         };
         let line_start = usize::from(line_range.start());
-        let mut line_end = usize::from(line_range.end());
-        if line_end > line_start && text.as_bytes()[line_end - 1] == b'\n' {
-            line_end -= 1;
-            if line_end > line_start && text.as_bytes()[line_end - 1] == b'\r' {
-                line_end -= 1;
-            }
-        }
-        let line = &text[line_start..line_end];
+        let full_line = &self.text[line_start..usize::from(line_range.end())];
+        let line = full_line
+            .strip_suffix('\n')
+            .map_or(full_line, |line| line.strip_suffix('\r').unwrap_or(line));
+        let line_end = line_start + line.len();
 
         let mut units = 0;
         for (offset, character) in line.char_indices() {

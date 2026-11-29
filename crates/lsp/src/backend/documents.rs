@@ -24,11 +24,11 @@ fn apply_change(
     };
 
     let span = Positions::new(text, encoding).span(range);
-    if span.start > span.end || span.end > text.len() {
+    if text.get(span.start..span.end).is_none() {
         return false;
     }
 
-    text.replace_range(span.start..span.end, &new_text);
+    text.replace_range(span, &new_text);
     true
 }
 
