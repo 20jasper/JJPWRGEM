@@ -18,15 +18,3 @@ release_state() {
 tag_commit() {
   git ls-remote --tags origin "refs/tags/$1" "refs/tags/$1^{}" | awk 'END { print $1 }'
 }
-
-notes() {
-  local version=$1 dir=$2
-  heading="^## \\[?${version//./\\.}([] ]|$)" awk '
-    /^## / { if (found) exit; found = $0 ~ ENVIRON["heading"]; next }
-    found
-  ' "$dir/CHANGELOG.md"
-  if [ -f "$dir/release-footer.md" ]; then
-    echo
-    version=$version envsubst "\$version" <"$dir/release-footer.md"
-  fi
-}

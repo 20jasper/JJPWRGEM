@@ -498,54 +498,54 @@ url = "https://github.com/bearcove/tracey/releases/download/v1.4.0/tracey-aarch6
 url_api = "https://api.github.com/repos/bearcove/tracey/releases/assets/421264818"
 
 [[tools."github:bruits/sampo"]]
-version = "0.24.1"
+version = "0.25.0"
 backend = "github:bruits/sampo"
-specifiers = ["0.24.1"]
+specifiers = ["0.25.0"]
 
 [tools."github:bruits/sampo".options]
 version_prefix = "cargo-sampo-v"
 
 [tools."github:bruits/sampo"."platforms.linux-arm64"]
-checksum = "sha256:edf379465c3d38079effa8e0ec0faa5b935b2de085a8b41f389576d069d8f5c0"
+checksum = "sha256:a8232aa7fc2a23b76e85dc999684929178b261f34ff85cfc577adea04eba22b0"
 checksum_source = "mise-versions"
-url = "https://github.com/bruits/sampo/releases/download/cargo-sampo-v0.24.1/sampo-0.24.1-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/bruits/sampo/releases/assets/734780390"
+url = "https://github.com/bruits/sampo/releases/download/cargo-sampo-v0.25.0/sampo-0.25.0-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/bruits/sampo/releases/assets/808993311"
 
 [tools."github:bruits/sampo"."platforms.linux-arm64-musl"]
-checksum = "sha256:edf379465c3d38079effa8e0ec0faa5b935b2de085a8b41f389576d069d8f5c0"
+checksum = "sha256:a8232aa7fc2a23b76e85dc999684929178b261f34ff85cfc577adea04eba22b0"
 checksum_source = "mise-versions"
-url = "https://github.com/bruits/sampo/releases/download/cargo-sampo-v0.24.1/sampo-0.24.1-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/bruits/sampo/releases/assets/734780390"
+url = "https://github.com/bruits/sampo/releases/download/cargo-sampo-v0.25.0/sampo-0.25.0-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/bruits/sampo/releases/assets/808993311"
 
 [tools."github:bruits/sampo"."platforms.linux-x64"]
-checksum = "sha256:56ac1065ba26efccd032e8c2ab594e1405ad70f56758c42ccb206f41b25c319b"
+checksum = "sha256:d570a13daa69660fdb9f29acecc0deeefaf65c47a1b635755319236048415a16"
 checksum_source = "mise-versions"
-url = "https://github.com/bruits/sampo/releases/download/cargo-sampo-v0.24.1/sampo-0.24.1-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/bruits/sampo/releases/assets/734780350"
+url = "https://github.com/bruits/sampo/releases/download/cargo-sampo-v0.25.0/sampo-0.25.0-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/bruits/sampo/releases/assets/808993258"
 
 [tools."github:bruits/sampo"."platforms.linux-x64-musl"]
-checksum = "sha256:56ac1065ba26efccd032e8c2ab594e1405ad70f56758c42ccb206f41b25c319b"
+checksum = "sha256:d570a13daa69660fdb9f29acecc0deeefaf65c47a1b635755319236048415a16"
 checksum_source = "mise-versions"
-url = "https://github.com/bruits/sampo/releases/download/cargo-sampo-v0.24.1/sampo-0.24.1-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/bruits/sampo/releases/assets/734780350"
+url = "https://github.com/bruits/sampo/releases/download/cargo-sampo-v0.25.0/sampo-0.25.0-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/bruits/sampo/releases/assets/808993258"
 
 [tools."github:bruits/sampo"."platforms.macos-arm64"]
-checksum = "sha256:b96d665a6e23dec66a76b3eae2ec6e4c7579f52751d3af6976c3d141666d7afb"
+checksum = "sha256:e062264a502ada4a747585b322023572b0b8812e0a4127ac6f1f030481ee986a"
 checksum_source = "mise-versions"
-url = "https://github.com/bruits/sampo/releases/download/cargo-sampo-v0.24.1/sampo-0.24.1-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/bruits/sampo/releases/assets/734780496"
+url = "https://github.com/bruits/sampo/releases/download/cargo-sampo-v0.25.0/sampo-0.25.0-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/bruits/sampo/releases/assets/808993468"
 
 [tools."github:bruits/sampo"."platforms.macos-x64"]
-checksum = "sha256:d15f270e5810d1e478c73f681f03f209a0ac0d648db148411788488368117d34"
+checksum = "sha256:184be9e8ad722b03b44cf753753c7f67b492bd739e199689852a0f33be75e49d"
 checksum_source = "mise-versions"
-url = "https://github.com/bruits/sampo/releases/download/cargo-sampo-v0.24.1/sampo-0.24.1-x86_64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/bruits/sampo/releases/assets/734780457"
+url = "https://github.com/bruits/sampo/releases/download/cargo-sampo-v0.25.0/sampo-0.25.0-x86_64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/bruits/sampo/releases/assets/808993396"
 
 [tools."github:bruits/sampo"."platforms.windows-x64"]
-checksum = "sha256:e3971161e96b990859e4e9effdfb3b44fd550c6f5274799e02c227a15fb726a2"
+checksum = "sha256:3855f0a3d73c193afbe47aa2b2bd9d09557794c3938e15c35ec9843a4f587f16"
 checksum_source = "mise-versions"
-url = "https://github.com/bruits/sampo/releases/download/cargo-sampo-v0.24.1/sampo-0.24.1-x86_64-pc-windows-msvc.tar.gz"
-url_api = "https://api.github.com/repos/bruits/sampo/releases/assets/734780544"
+url = "https://github.com/bruits/sampo/releases/download/cargo-sampo-v0.25.0/sampo-0.25.0-x86_64-pc-windows-msvc.tar.gz"
+url_api = "https://api.github.com/repos/bruits/sampo/releases/assets/808993511"
 
 [[tools."github:gungraun/gungraun"]]
 version = "0.20.0"
