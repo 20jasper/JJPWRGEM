@@ -89,7 +89,7 @@ fn parse_tokens_at_depth<'a>(
             0..text.len(),
         ));
     }
-    let peeked = tokens.peek_token()?.copied();
+    let peeked = tokens.peek_token(sink)?;
     let Some(peeked) = peeked else {
         let pos = tokens.pos();
         return Err(raw::Error::new(
@@ -102,7 +102,7 @@ fn parse_tokens_at_depth<'a>(
         Token::OpenSquareBracket => parse_array(tokens, options, text, depth, visitor, sink)?,
         t if t.is_scalar() => {
             let token_ctx = tokens
-                .next_token()?
+                .next_token(sink)?
                 .expect("peek guaranteed a value for scalar token");
             let range = token_ctx.range;
 
@@ -116,9 +116,9 @@ fn parse_tokens_at_depth<'a>(
                     if let Some(TokenWithContext {
                         token: Token::Exponent,
                         range: er,
-                    }) = tokens.peek_token()?.copied()
+                    }) = tokens.peek_token(sink)?
                     {
-                        let exp_ctx = tokens.next_token()?.expect("peek guaranteed");
+                        let exp_ctx = tokens.next_token(sink)?.expect("peek guaranteed");
                         debug_assert_eq!(
                             exp_ctx.range, er,
                             "peeked exponent range must match the consumed token"
@@ -143,7 +143,7 @@ fn parse_tokens_at_depth<'a>(
     };
 
     if fail_on_multiple_value {
-        while let Some(twc) = tokens.peek_token()?.copied() {
+        while let Some(twc) = tokens.peek_token(sink)? {
             let closer = matches!(
                 twc.token,
                 Token::ClosedCurlyBrace | Token::ClosedSquareBracket
@@ -156,7 +156,7 @@ fn parse_tokens_at_depth<'a>(
                 return Err(error);
             }
             sink.recover(error.with_repair(Repair::RemoveStrayCloser { span: twc.range }))?;
-            tokens.next_token()?;
+            tokens.next_token(sink)?;
         }
     }
 

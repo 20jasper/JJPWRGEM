@@ -181,7 +181,7 @@ pub fn parse_array<'a>(
     sink: &mut impl Recover,
 ) -> raw::Result<Range<usize>> {
     // unreachable, but using an unreachable macro is ~10% slower due to worse codegen. Why? That's a great question
-    let maybe_token = tokens.next_token()?;
+    let maybe_token = tokens.next_token(sink)?;
     let Some(TokenWithContext {
         token: Token::OpenSquareBracket,
         range: open_range,
@@ -204,7 +204,7 @@ pub fn parse_array<'a>(
     let mut prev_item_end = None;
     let mut state = ArrayState::ValueOrEnd;
     while state != ArrayState::End {
-        let peeked = tokens.peek_token()?.copied();
+        let peeked = tokens.peek_token(sink)?;
         let Some((next, ctx)) = state.process(peeked, options) else {
             let (error, recovery) = array_recovery(
                 state,
@@ -222,7 +222,7 @@ pub fn parse_array<'a>(
                     state = ArrayState::Value;
                 }
                 ArrayRecovery::ExtraComma { .. } => {
-                    tokens.next_token()?;
+                    tokens.next_token(sink)?;
                 }
                 ArrayRecovery::TrailingComma { .. } => state = ArrayState::CommaOrEnd,
                 ArrayRecovery::MissingClose { .. }
@@ -236,11 +236,11 @@ pub fn parse_array<'a>(
         };
         match next {
             ArrayState::End => {
-                tokens.next_token()?;
+                tokens.next_token(sink)?;
                 visitor.on_array_close(Close::Bracket(ctx.range));
             }
             ArrayState::Value | ArrayState::ValueOrEnd => {
-                tokens.next_token()?;
+                tokens.next_token(sink)?;
                 delim = ctx.range.start;
             }
             ArrayState::CommaOrEnd => {

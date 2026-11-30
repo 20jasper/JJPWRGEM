@@ -1,0 +1,30 @@
+---
+source: tests/integration/commands/check.rs
+expression: output.snapshot_display()
+---
+args: ["check"]
+status: 1
+success: false
+stdin ---
+{"a":1.}
+stdout ---
+
+stderr ---
+error: expected fraction digit following dot, found `}`
+ --> stdin:1:8
+  |
+1 | {"a":1.}
+  |      --^
+  |      ||
+  |      |decimal point found here
+  |      number found here
+  |
+help: remove the dot
+  |
+1 - {"a":1.}
+1 + {"a":1}
+  |
+help: insert placeholder digit after the decimal point
+  |
+1 | {"a":1.0}
+  |        +

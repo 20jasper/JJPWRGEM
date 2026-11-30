@@ -296,6 +296,50 @@ fn code_action_fixes_a_trailing_comma() -> TestResult {
     Ok(())
 }
 
+#[test]
+fn code_action_removes_a_dot_without_fraction_digits() -> TestResult {
+    let mut client = client(capabilities::vscode::latest)?;
+    let uri = open(&mut client, "[1.]")?;
+    let diagnostics = client.diagnostics(&uri)?;
+    let range = Range::new(Position::new(0, 0), Position::new(u32::MAX, u32::MAX));
+
+    let actions = client
+        .code_action(&uri, range, diagnostics)?
+        .expect("expected code actions");
+    let titles: Vec<_> = actions
+        .iter()
+        .map(|action| {
+            let CodeActionResponse::CodeAction(CodeAction { title, .. }) = action else {
+                panic!("expected a code action: {action:?}");
+            };
+            title.as_str()
+        })
+        .collect();
+    assert_eq!(
+        titles,
+        [
+            "remove the dot",
+            "insert placeholder digit after the decimal point"
+        ]
+    );
+
+    let CodeActionResponse::CodeAction(CodeAction {
+        edit: Some(WorkspaceEdit {
+            changes: Some(changes),
+            ..
+        }),
+        ..
+    }) = &actions[0]
+    else {
+        panic!("expected an edit: {actions:?}");
+    };
+    let edits = changes.get(&uri).expect("expected edits for the document");
+    client.did_change(&uri, edits)?;
+    assert_eq!(client.document_text(&uri), Some("[1]"));
+    assert_eq!(client.diagnostics(&uri)?, []);
+    Ok(())
+}
+
 fn symbols(client: &mut Client, uri: &Uri) -> TestResult<Vec<DocumentSymbol>> {
     match client.document_symbol(uri)? {
         Some(DocumentSymbolResponse::DocumentSymbolList(symbols)) => Ok(symbols),

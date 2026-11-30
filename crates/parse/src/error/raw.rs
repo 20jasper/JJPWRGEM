@@ -27,6 +27,7 @@ pub(crate) enum Repair {
     InsertClose { at: usize, closer: char },
     CloseTrailingComma { span: Range<usize>, closer: char },
     RemoveStrayCloser { span: Range<usize> },
+    RemoveDot { at: usize },
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -46,6 +47,10 @@ impl Error {
             range,
             repair: None,
         }))
+    }
+
+    pub(crate) fn repair(&self) -> Option<Repair> {
+        self.0.repair
     }
 
     pub(crate) fn with_repair(mut self, repair: Repair) -> Self {

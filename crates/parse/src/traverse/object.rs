@@ -214,7 +214,7 @@ pub fn parse_object<'a>(
     let Some(TokenWithContext {
         token: Token::OpenCurlyBrace,
         range: open_range,
-    }) = tokens.next_token()?
+    }) = tokens.next_token(sink)?
     else {
         unreachable!("callers only parse an object after seeing its `{{`");
     };
@@ -233,9 +233,9 @@ pub fn parse_object<'a>(
         let found = match pending.take() {
             Some(ctx) => Some(ctx),
             None if matches!(state, ObjectState::Colon | ObjectState::Value) => {
-                tokens.peek_token()?.copied()
+                tokens.peek_token(sink)?
             }
-            None => tokens.next_token()?,
+            None => tokens.next_token(sink)?,
         };
         let Some((next, ctx)) = state.process(found, options) else {
             let (found_token, found_range) =
@@ -282,7 +282,7 @@ pub fn parse_object<'a>(
                 offsets.key = ctx.range;
             }
             ObjectState::Value => {
-                tokens.next_token()?;
+                tokens.next_token(sink)?;
                 visitor.on_object_key_val_delim();
                 offsets.last_pair = ctx.range;
             }

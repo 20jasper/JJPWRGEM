@@ -5,13 +5,17 @@ use crate::{
     Error, ErrorKind,
     error::raw::{self, CommaKind, Repair},
     tokens::{
-        ErrorToken, JsonByte, JsonCharOption, Token, TokenOption,
+        ErrorToken, JsonByte, Token, TokenOption,
         lexical::{JsonChar, trim_end_whitespace},
     },
 };
 
 pub(crate) const EXPECTED_COMMA_OR_CLOSED_CURLY_MESSAGE: &str = "the preceding key/value pair";
 pub(crate) const REMOVE_TRAILING_CONTENT_HELP: &str = "consider removing the trailing content";
+pub(crate) const REMOVE_DOT_HELP: &str = "remove the dot";
+pub(crate) const INSERT_FRACTION_PLACEHOLDER_DIGIT_HELP: &str =
+    "insert placeholder digit after the decimal point";
+pub(crate) const FRACTION_PLACEHOLDER_DIGIT: &str = "0";
 pub(crate) const REMOVE_EXPONENT_HELP: &str = "remove the exponent";
 pub(crate) const INSERT_EXPONENT_PLACEHOLDER_DIGIT_HELP: &str = "insert a placeholder digit";
 pub(crate) const EXPONENT_PLACEHOLDER_DIGIT: &str = "5";
@@ -167,6 +171,7 @@ fn repair_patch<'a>(repair: Repair, source_text: &str, source: Source<'a>) -> Pa
         Repair::RemoveStrayCloser { span } => {
             Patch::new(REMOVE_TRAILING_CONTENT_HELP, span, source, "")
         }
+        Repair::RemoveDot { at } => Patch::new(REMOVE_DOT_HELP, at..at + 1, source, ""),
     }
     .safe()
 }
@@ -285,19 +290,17 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
             ErrorKind::UnexpectedLeadingZero { extra, .. } => {
                 vec![Patch::new("remove the leading zeros", *extra, source, "").safe()]
             }
-            ErrorKind::ExpectedDigitAfterDot {
-                maybe_c: JsonCharOption(None),
-                number_range,
-                ..
-            } => vec![
-                Patch::new(
-                    "insert placeholder digit after the decimal point",
-                    number_range.end..number_range.end,
-                    source,
-                    "0",
-                )
-                .placeholder(),
-            ],
+            ErrorKind::ExpectedDigitAfterDot { dot_range, .. } if error.repair.is_some() => {
+                vec![
+                    Patch::new(
+                        INSERT_FRACTION_PLACEHOLDER_DIGIT_HELP,
+                        dot_range.end..dot_range.end,
+                        source,
+                        FRACTION_PLACEHOLDER_DIGIT,
+                    )
+                    .placeholder(),
+                ]
+            }
             ErrorKind::ExpectedPlusOrMinusOrDigitAfterE {
                 e_range, maybe_c, ..
             } => {

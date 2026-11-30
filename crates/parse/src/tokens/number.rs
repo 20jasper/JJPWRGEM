@@ -2,7 +2,7 @@ use core::{iter::Peekable, range::Range};
 
 use crate::{
     ErrorKind,
-    error::raw,
+    error::raw::{self, Repair},
     tokens::{
         ByteWithContext, CharWithContext, Token, TokenWithContext, byte_range, current_byte_pos,
         lexical::JsonByte,
@@ -72,6 +72,16 @@ impl MantissaState {
     }
 }
 
+fn ends_number_after_dot(next: Option<u8>) -> bool {
+    match next {
+        None => true,
+        Some(b) => {
+            matches!(b, b'e' | b'E' | b'/' | b' ' | b'\t' | b'\n' | b'\r')
+                || JsonByte(b).as_token().is_some()
+        }
+    }
+}
+
 #[cold]
 #[inline(never)]
 fn mantissa_error(state: MantissaState, input: &str, start: usize, at: usize) -> raw::Error {
@@ -92,15 +102,22 @@ fn mantissa_error(state: MantissaState, input: &str, start: usize, at: usize) ->
             )
         }
         MantissaState::Zero => leading_zero_error(input, start, at),
-        MantissaState::Dot => raw::Error::from_maybe_json_char_with_context(
-            |c| ErrorKind::ExpectedDigitAfterDot {
-                number_range: start..at,
-                dot_range: byte_range(at - 1),
-                maybe_c: c,
-            },
-            char_at(input, at),
-            input,
-        ),
+        MantissaState::Dot => {
+            let error = raw::Error::from_maybe_json_char_with_context(
+                |c| ErrorKind::ExpectedDigitAfterDot {
+                    number_range: start..at,
+                    dot_range: byte_range(at - 1),
+                    maybe_c: c,
+                },
+                char_at(input, at),
+                input,
+            );
+            if ends_number_after_dot(input.as_bytes().get(at).copied()) {
+                error.with_repair(Repair::RemoveDot { at: at - 1 })
+            } else {
+                error
+            }
+        }
         MantissaState::Integer | MantissaState::Fraction | MantissaState::End => {
             unreachable!("{state:?} accepts any byte")
         }

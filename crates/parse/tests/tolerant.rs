@@ -45,6 +45,10 @@ fn shape(node: Node<'_>) -> String {
 #[case(r#"{"a":1}}}"#, r"{a:1}")]
 #[case(r#"{"a" 1 "b":[1 2"#, r"{a:1,b:[1,2]}")]
 #[case(r#"{"a" 1,, "b":[1,,2]}]"#, r"{a:1,b:[1,2]}")]
+#[case("[1.]", "[1]")]
+#[case("1.", "1")]
+#[case(r#"{"a": -2., "b" 3.}"#, r"{a:-2,b:3}")]
+#[case("[1. , 2. ]", "[1,2]")]
 fn recovered_input_leaves_the_intended_tree(#[case] source: &str, #[case] expected: &str) {
     let (doc, errors) = Document::parse_tolerant(source, SyntaxOptions::JSON);
     assert_ne!(errors, []);
@@ -52,6 +56,13 @@ fn recovered_input_leaves_the_intended_tree(#[case] source: &str, #[case] expect
         shape(doc.expect("every error should be recovered").root()),
         expected
     );
+}
+
+#[test]
+fn a_dot_without_digits_is_one_error() {
+    let (doc, errors) = Document::parse_tolerant("[1.]", SyntaxOptions::JSON);
+    assert_eq!(errors.len(), 1);
+    assert!(doc.is_ok());
 }
 
 #[rstest]

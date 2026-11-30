@@ -38,6 +38,8 @@ use crate::{
 #[case(crate::common::fixture_tuple!(UNEXPECTED_LETTER_IN_NUMBER))]
 #[case(crate::common::fixture_tuple!(NEGATIVE_FRACTION_MISSING_INTEGER))]
 #[case(crate::common::fixture_tuple!(MISSING_FRACTION))]
+#[case(crate::common::fixture_tuple!(MISSING_FRACTION_IN_ARRAY))]
+#[case(crate::common::fixture_tuple!(MISSING_FRACTION_IN_OBJECT))]
 #[case(crate::common::fixture_tuple!(EXPONENT_MISSING_TRAILING_DIGITS))]
 #[case(crate::common::fixture_tuple!(EXPONENT_MISSING_DIGITS_AFTER_SIGN))]
 #[case(crate::common::fixture_tuple!(ARRAY_OPEN))]

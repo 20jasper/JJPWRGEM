@@ -18,3 +18,13 @@ error: expected fraction digit following dot, found `e`
   |  ||
   |  |decimal point found here
   |  number found here
+  |
+help: remove the dot
+  |
+1 - [0.e1]
+1 + [0e1]
+  |
+help: insert placeholder digit after the decimal point
+  |
+1 | [0.0e1]
+  |    +
