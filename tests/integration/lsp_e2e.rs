@@ -487,6 +487,76 @@ fn selection_ranges_return_one_chain_per_position() -> TestResult {
     Ok(())
 }
 
+#[rstest]
+#[case("[\n1\n2", "0-2")]
+#[case("[\n1\n2\n", "0-2")]
+#[case("{\"a\": [\n1 2\n]", "0-2")]
+fn folding_ranges_survive_recovered_errors(
+    #[case] text: &str,
+    #[case] expected: &str,
+) -> TestResult {
+    let mut client = client(capabilities::vscode::latest)?;
+    let uri = open(&mut client, text)?;
+
+    assert_eq!(fold_lines(&mut client, &uri)?, expected);
+    Ok(())
+}
+
+#[test]
+fn document_symbols_survive_recovered_errors() -> TestResult {
+    let mut client = client(capabilities::vscode::latest)?;
+    let uri = open(&mut client, r#"{"a" 1 "b": [1 2]}"#)?;
+
+    let names: Vec<String> = symbols(&mut client, &uri)?
+        .into_iter()
+        .map(|symbol| symbol.name)
+        .collect();
+    assert_eq!(names, ["a", "b"]);
+    Ok(())
+}
+
+type Open = fn(&mut Client, &str) -> TestResult<Uri>;
+
+fn selection_chain_at(open: Open, text: &str, position: Position) -> TestResult<Vec<Range>> {
+    let mut client = client(capabilities::vscode::latest)?;
+    let uri = open(&mut client, text)?;
+    let chain = client
+        .selection_range(&uri, vec![position])?
+        .ok_or("expected selection ranges")?
+        .remove(0);
+    Ok(
+        std::iter::successors(Some(&chain), |link| link.parent.as_deref())
+            .map(|link| link.range)
+            .collect(),
+    )
+}
+
+#[rstest]
+#[case(open, "[1 23", Position::new(0, 5), (1, 5))]
+#[case(open, "[[1]", Position::new(0, 4), (1, 4))]
+#[case(open, "[", Position::new(0, 1), (1, 1))]
+#[case(open_jsonc, "[1 // ]", Position::new(0, 1), (1, 7))]
+fn selection_ranges_cover_unclosed_containers(
+    #[case] open: Open,
+    #[case] text: &str,
+    #[case] position: Position,
+    #[case] (start, end): (u32, u32),
+) -> TestResult {
+    let chain = selection_chain_at(open, text, position)?;
+    assert!(chain.iter().all(|range| range.start <= range.end));
+    assert!(chain.contains(&Range::new(Position::new(0, start), Position::new(0, end))));
+    Ok(())
+}
+
+#[test]
+fn formatting_is_none_for_recovered_errors() -> TestResult {
+    let mut client = client(capabilities::vscode::latest)?;
+    let uri = open(&mut client, "[1 2]")?;
+
+    assert_eq!(client.formatting(&uri, FormattingOptions::default())?, None);
+    Ok(())
+}
+
 const SETTINGS_INPUT: &str = r#"{"a":[1,2]}"#;
 
 fn configured_client(options: Option<serde_json::Value>) -> TestResult<Client> {

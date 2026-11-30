@@ -72,13 +72,19 @@ impl<S: Sink> Backend<S> {
         uri: &Uri,
         f: impl FnOnce(&Document<String>, &Positions<'_>) -> T,
     ) -> Option<T> {
-        let open = self.documents.get(uri)?;
-        match (&open.parsed, open.errors.is_empty()) {
-            (Ok(document), true) => {
-                let positions = Positions::new(document.source(), self.position_encoding);
-                Some(f(document, &positions))
-            }
-            _ => None,
+        let document = self.documents.get(uri)?.parsed.as_ref().ok()?;
+        let positions = Positions::new(document.source(), self.position_encoding);
+        Some(f(document, &positions))
+    }
+
+    fn with_valid_document<T>(
+        &self,
+        uri: &Uri,
+        f: impl FnOnce(&Document<String>, &Positions<'_>) -> T,
+    ) -> Option<T> {
+        if !self.documents.get(uri)?.errors.is_empty() {
+            return None;
         }
+        self.with_document(uri, f)
     }
 }
