@@ -72,7 +72,7 @@ jobs:
         env:
           HK: "0"
 
-  # whether the cli and lsp tags still lack a published GitHub release, and the cli its npm package
+  # whether the cli, lsp and vscode tags still lack a published GitHub release, and the cli its npm package
   plan:
     needs: release
     if: always() && contains(fromJSON('["success", "skipped"]'), needs.release.result)
@@ -85,6 +85,7 @@ jobs:
       cli: ${{ steps.plan.outputs.cli }}
       lsp_tag: ${{ steps.plan.outputs.lsp_tag }}
       lsp: ${{ steps.plan.outputs.lsp }}
+      vscode: ${{ steps.plan.outputs.vscode }}
       npm: ${{ steps.plan.outputs.npm }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -208,6 +209,13 @@ jobs:
         with:
           name: release-jjpwrgem-lsp
           path: assets/jjpwrgem-lsp
+      - if: needs.plan.outputs.vscode == 'true'
+        uses: ./.github/actions/setup-node
+      - if: needs.plan.outputs.vscode == 'true'
+        run: |
+          pnpm --filter jjpwrgem-vscode run vsce:pack
+          mkdir -p assets/jjpwrgem-vscode
+          mv npm-packages/jjpwrgem-vscode/jjpwrgem-vscode-*.vsix assets/jjpwrgem-vscode/
       - run: |
           for dir in assets/*/; do
             if [ -d "$dir" ]; then (cd "$dir" && cat ./*.sha256 >sha256.sum); fi
@@ -216,8 +224,14 @@ jobs:
         with:
           command: publish
           github-token: ${{ steps.app-token.outputs.token }}
-          create-github-release: jjpwrgem,jjpwrgem-lsp
+          create-github-release: true
           release-assets: assets/{{crate}}/*
+      # sampo leaves the latest release to GitHub, which picks whichever was published last
+      - if: needs.plan.outputs.cli == 'true'
+        run: gh release edit "$TAG" --latest
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
 
   # after the cli release, since the npm package downloads its binaries
   host-npm:
