@@ -324,7 +324,11 @@ mod visitor {
             }
         }
 
-        #[inline]
+        #[inline(always)]
+        #[expect(
+            clippy::inline_always,
+            reason = "plain #[inline] is not enough to inline it into the parse loop"
+        )]
         fn on_object_close(&mut self, close: Close) {
             let frame = self
                 .stack
@@ -352,7 +356,11 @@ mod visitor {
             });
         }
 
-        #[inline]
+        #[inline(always)]
+        #[expect(
+            clippy::inline_always,
+            reason = "plain #[inline] is not enough to inline it into the parse loop"
+        )]
         fn on_array_close(&mut self, close: Close) {
             let frame = self
                 .stack

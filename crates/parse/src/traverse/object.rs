@@ -203,40 +203,50 @@ fn object_recovery(
     Ok((error.with_repair(recovery.repair()), recovery))
 }
 
-pub fn parse_object<'a>(
+struct ObjectCursor {
+    state: ObjectState,
+    offsets: ObjectOffsets,
+    pending: Option<TokenWithContext>,
+}
+
+/// Parses entries until the object closes. Without `TOLERANT`, stops at the
+/// first unexpected token and returns where it stopped, so the happy-path
+/// loop has no recovery edges.
+#[inline(always)]
+#[expect(
+    clippy::inline_always,
+    reason = "both loops must be specialized in place so the fast one has no recovery paths"
+)]
+fn object_entries<'a, const TOLERANT: bool>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
     text: &'a str,
     depth: usize,
     visitor: &mut impl Visitor<'a>,
-) -> raw::Result<Range<usize>> {
-    let Some(TokenWithContext {
-        token: Token::OpenCurlyBrace,
-        range: open_range,
-    }) = tokens.next_token()?
-    else {
-        unreachable!("callers only parse an object after seeing its `{{`");
-    };
-    visitor.on_object_open(open_range);
-    let open_start = open_range.start;
-
-    let mut offsets = ObjectOffsets {
-        open_start,
-        delim: open_start,
-        key: open_start..open_start,
-        last_pair: open_range,
-    };
-    let mut state = ObjectState::KeyOrEnd;
-    let mut pending = None;
-    let close = loop {
+    cursor: ObjectCursor,
+) -> raw::Result<Result<Close, ObjectCursor>> {
+    let ObjectCursor {
+        mut state,
+        mut offsets,
+        mut pending,
+    } = cursor;
+    loop {
+        let peeks = matches!(state, ObjectState::Colon | ObjectState::Value);
         let found = match pending.take() {
             Some(ctx) => Some(ctx),
-            None if matches!(state, ObjectState::Colon | ObjectState::Value) => {
-                tokens.peek_token()?.copied()
-            }
+            None if peeks => tokens.peek_token()?.copied(),
             None => tokens.next_token()?,
         };
         let Some((next, ctx)) = state.process(found, options) else {
+            if !TOLERANT {
+                // A peeked token is still in the stream; a consumed one must
+                // be handed over.
+                return Ok(Err(ObjectCursor {
+                    state,
+                    offsets,
+                    pending: if peeks { None } else { found },
+                }));
+            }
             let (found_token, found_range) =
                 found.map_or((None, 0..0), |f| (Some(f.token), f.range));
             let (error, recovery) =
@@ -260,13 +270,13 @@ pub fn parse_object<'a>(
                 }
                 ObjectRecovery::MissingClose { .. }
                 | ObjectRecovery::ClosedByTrailingComma { .. } => {
-                    break Close::Missing { at: tokens.pos() };
+                    return Ok(Ok(Close::Missing { at: tokens.pos() }));
                 }
             }
             continue;
         };
         match next {
-            ObjectState::End => break Close::Bracket(ctx.range),
+            ObjectState::End => return Ok(Ok(Close::Bracket(ctx.range))),
             ObjectState::Key | ObjectState::KeyOrEnd => {
                 offsets.delim = ctx.range.start;
             }
@@ -290,6 +300,55 @@ pub fn parse_object<'a>(
             }
         }
         state = next;
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn object_entries_tolerant<'a>(
+    tokens: &mut TokenStream<'a>,
+    options: SyntaxOptions,
+    text: &'a str,
+    depth: usize,
+    visitor: &mut impl Visitor<'a>,
+    cursor: ObjectCursor,
+) -> raw::Result<Close> {
+    match object_entries::<true>(tokens, options, text, depth, visitor, cursor)? {
+        Ok(close) => Ok(close),
+        Err(_) => unreachable!("the tolerant loop recovers instead of stopping"),
+    }
+}
+
+pub fn parse_object<'a>(
+    tokens: &mut TokenStream<'a>,
+    options: SyntaxOptions,
+    text: &'a str,
+    depth: usize,
+    visitor: &mut impl Visitor<'a>,
+) -> raw::Result<Range<usize>> {
+    let Some(TokenWithContext {
+        token: Token::OpenCurlyBrace,
+        range: open_range,
+    }) = tokens.next_token()?
+    else {
+        unreachable!("callers only parse an object after seeing its `{{`");
+    };
+    visitor.on_object_open(open_range);
+    let open_start = open_range.start;
+
+    let cursor = ObjectCursor {
+        state: ObjectState::KeyOrEnd,
+        offsets: ObjectOffsets {
+            open_start,
+            delim: open_start,
+            key: open_start..open_start,
+            last_pair: open_range,
+        },
+        pending: None,
+    };
+    let close = match object_entries::<false>(tokens, options, text, depth, visitor, cursor)? {
+        Ok(close) => close,
+        Err(cursor) => object_entries_tolerant(tokens, options, text, depth, visitor, cursor)?,
     };
     visitor.on_object_close(close);
 

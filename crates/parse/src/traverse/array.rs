@@ -172,6 +172,109 @@ fn array_recovery(
     Ok((error.with_repair(recovery.repair()), recovery))
 }
 
+#[derive(Debug, Clone, Copy)]
+struct ArrayCursor {
+    state: ArrayState,
+    delim: usize,
+    prev_item_end: Option<usize>,
+}
+
+/// Parses items until the array closes. Without `TOLERANT`, stops at the
+/// first unexpected token and returns where it stopped, so the happy-path
+/// loop has no recovery edges.
+#[inline(always)]
+#[expect(
+    clippy::inline_always,
+    reason = "both loops must be specialized in place so the fast one has no recovery paths"
+)]
+fn array_items<'a, const TOLERANT: bool>(
+    tokens: &mut TokenStream<'a>,
+    options: SyntaxOptions,
+    text: &'a str,
+    depth: usize,
+    visitor: &mut impl Visitor<'a>,
+    open_start: usize,
+    cursor: ArrayCursor,
+) -> raw::Result<Result<Close, ArrayCursor>> {
+    let ArrayCursor {
+        mut state,
+        mut delim,
+        mut prev_item_end,
+    } = cursor;
+    loop {
+        let peeked = tokens.peek_token()?.copied();
+        let Some((next, ctx)) = state.process(peeked, options) else {
+            if !TOLERANT {
+                return Ok(Err(ArrayCursor {
+                    state,
+                    delim,
+                    prev_item_end,
+                }));
+            }
+            let (error, recovery) = array_recovery(
+                state,
+                peeked,
+                options,
+                text,
+                open_start,
+                delim,
+                prev_item_end,
+            )?;
+            tokens.recover(error);
+            match recovery {
+                ArrayRecovery::MissingComma { found, .. } => {
+                    delim = found.range.start;
+                    state = ArrayState::Value;
+                }
+                ArrayRecovery::ExtraComma { .. } => {
+                    tokens.next_token()?;
+                }
+                ArrayRecovery::TrailingComma { .. } => state = ArrayState::CommaOrEnd,
+                ArrayRecovery::MissingClose { .. }
+                | ArrayRecovery::ClosedByTrailingComma { .. } => {
+                    return Ok(Ok(Close::Missing { at: tokens.pos() }));
+                }
+            }
+            continue;
+        };
+        match next {
+            ArrayState::End => {
+                tokens.next_token()?;
+                return Ok(Ok(Close::Bracket(ctx.range)));
+            }
+            ArrayState::Value | ArrayState::ValueOrEnd => {
+                tokens.next_token()?;
+                delim = ctx.range.start;
+            }
+            ArrayState::CommaOrEnd => {
+                if delim != open_start {
+                    visitor.on_item_delim();
+                }
+                let item = parse_tokens_at_depth(tokens, options, text, false, visitor, depth + 1)?;
+                prev_item_end = Some(item.end);
+            }
+        }
+        state = next;
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn array_items_tolerant<'a>(
+    tokens: &mut TokenStream<'a>,
+    options: SyntaxOptions,
+    text: &'a str,
+    depth: usize,
+    visitor: &mut impl Visitor<'a>,
+    open_start: usize,
+    cursor: ArrayCursor,
+) -> raw::Result<Close> {
+    match array_items::<true>(tokens, options, text, depth, visitor, open_start, cursor)? {
+        Ok(close) => Ok(close),
+        Err(_) => unreachable!("the tolerant loop recovers instead of stopping"),
+    }
+}
+
 pub fn parse_array<'a>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
@@ -199,57 +302,18 @@ pub fn parse_array<'a>(
     visitor.on_array_open(open_range);
     let open_start = open_range.start;
 
-    let mut delim = open_start;
-    let mut prev_item_end = None;
-    let mut state = ArrayState::ValueOrEnd;
-    let close = loop {
-        let peeked = tokens.peek_token()?.copied();
-        let Some((next, ctx)) = state.process(peeked, options) else {
-            let (error, recovery) = array_recovery(
-                state,
-                peeked,
-                options,
-                text,
-                open_start,
-                delim,
-                prev_item_end,
-            )?;
-            tokens.recover(error);
-            match recovery {
-                ArrayRecovery::MissingComma { found, .. } => {
-                    delim = found.range.start;
-                    state = ArrayState::Value;
-                }
-                ArrayRecovery::ExtraComma { .. } => {
-                    tokens.next_token()?;
-                }
-                ArrayRecovery::TrailingComma { .. } => state = ArrayState::CommaOrEnd,
-                ArrayRecovery::MissingClose { .. }
-                | ArrayRecovery::ClosedByTrailingComma { .. } => {
-                    break Close::Missing { at: tokens.pos() };
-                }
-            }
-            continue;
-        };
-        match next {
-            ArrayState::End => {
-                tokens.next_token()?;
-                break Close::Bracket(ctx.range);
-            }
-            ArrayState::Value | ArrayState::ValueOrEnd => {
-                tokens.next_token()?;
-                delim = ctx.range.start;
-            }
-            ArrayState::CommaOrEnd => {
-                if delim != open_start {
-                    visitor.on_item_delim();
-                }
-                let item = parse_tokens_at_depth(tokens, options, text, false, visitor, depth + 1)?;
-                prev_item_end = Some(item.end);
-            }
-        }
-        state = next;
+    let cursor = ArrayCursor {
+        state: ArrayState::ValueOrEnd,
+        delim: open_start,
+        prev_item_end: None,
     };
+    let close =
+        match array_items::<false>(tokens, options, text, depth, visitor, open_start, cursor)? {
+            Ok(close) => close,
+            Err(cursor) => {
+                array_items_tolerant(tokens, options, text, depth, visitor, open_start, cursor)?
+            }
+        };
     visitor.on_array_close(close);
 
     Ok(open_start..tokens.pos())
