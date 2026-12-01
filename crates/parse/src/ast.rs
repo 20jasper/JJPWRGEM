@@ -180,11 +180,11 @@ impl<S: AsRef<str>> Document<S> {
     /// recovers past errors to report all of them.
     pub fn parse(source: S, options: SyntaxOptions) -> Parsed<S> {
         let text = source.as_ref();
-        match parse_at_with(text, 0..text.len(), options) {
-            Outcome::Complete {
-                value: Document { root, unclosed, .. },
-                errors,
-            } => {
+        let mut ast = AstVisitor::new();
+        let mut tokens = TokenStream::new(text, options);
+        match parse_tokens(&mut tokens, options, text, &mut ast) {
+            Outcome::Complete { errors, .. } => {
+                let (root, unclosed) = ast.finish();
                 let errors = raw::attach_shared_source(errors, text);
                 let document = Self {
                     source,
@@ -230,26 +230,7 @@ impl<S: AsRef<str>> Document<S> {
     }
 }
 
-pub(crate) fn parse_at_with(
-    full_source: &str,
-    range: Range<usize>,
-    options: SyntaxOptions,
-) -> Outcome<Document<&str>> {
-    let mut ast = AstVisitor::new();
-    let mut tokens = TokenStream::new_at_range(full_source, range, options);
-    parse_tokens(&mut tokens, options, full_source, &mut ast).map(|_| {
-        let (root, unclosed) = ast
-            .finish()
-            .expect("visitor should error if empty or unfinished");
-        Document {
-            source: full_source,
-            root,
-            unclosed,
-        }
-    })
-}
-
-mod visitor {
+pub(crate) mod visitor {
     use core::range::Range;
 
     use crate::{
@@ -257,12 +238,12 @@ mod visitor {
         traverse::{Close, Visitor},
     };
 
-    #[derive(Debug, Default)]
+    #[derive(Debug)]
     pub struct AstVisitor {
         stack: Vec<AstFrame>,
         items: Vec<Value>,
         entries: Vec<(Range<usize>, Value)>,
-        result: Option<Value>,
+        result: Value,
         unclosed: Vec<usize>,
     }
 
@@ -292,12 +273,18 @@ mod visitor {
 
     impl AstVisitor {
         pub fn new() -> Self {
-            Self::default()
+            Self {
+                stack: Vec::new(),
+                items: Vec::new(),
+                entries: Vec::new(),
+                result: Value::Null(0..0),
+                unclosed: Vec::new(),
+            }
         }
 
         fn last_emitted_mut(&mut self) -> &mut Value {
             match self.stack.last() {
-                None => self.result.as_mut().expect("must have emitted a value"),
+                None => &mut self.result,
                 Some(AstFrame::Array { .. }) => self.items.last_mut().expect("must have item"),
                 Some(AstFrame::Object { .. }) => {
                     &mut self.entries.last_mut().expect("must have entry").1
@@ -308,7 +295,7 @@ mod visitor {
         fn emit_value(&mut self, value: Value) {
             match self.stack.last_mut() {
                 None => {
-                    self.result = Some(value);
+                    self.result = value;
                 }
                 Some(AstFrame::Array { .. }) => self.items.push(value),
                 Some(AstFrame::Object { current_key, .. }) => {
@@ -331,9 +318,9 @@ mod visitor {
             }
         }
 
-        pub fn finish(mut self) -> Option<(Value, Vec<usize>)> {
+        pub fn finish(mut self) -> (Value, Vec<usize>) {
             self.unclosed.sort_unstable();
-            Some((self.result?, self.unclosed))
+            (self.result, self.unclosed)
         }
     }
 

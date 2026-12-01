@@ -1,11 +1,11 @@
 use crate::{
     Result, SyntaxOptions,
-    ast::{Value, parse_at_with},
+    ast::{Value, visitor::AstVisitor},
     check::NoopVisitor,
     error::raw,
     format::{LineEnding, uglify::UglifyEmitVisitor},
     tokens::TokenStream,
-    traverse::{Outcome, Visitor, parse_tokens},
+    traverse::{Outcome, parse_tokens},
 };
 
 #[derive(Debug)]
@@ -17,44 +17,13 @@ pub struct JsonlinesDocument<S> {
 impl<S: AsRef<str>> JsonlinesDocument<S> {
     // jsonlines[impl utf8] — `S: AsRef<str>` is always valid UTF-8 in Rust.
     pub fn parse(source: S) -> Result<Self> {
-        let text = source.as_ref();
-        // jsonlines[impl end-of-file]
-        let text = text.strip_suffix('\n').unwrap_or(text);
-
         let mut values = Vec::new();
-        let mut errors = Vec::new();
-        let mut offset = 0usize;
-
-        // jsonlines[impl newline-delimiter]
-        for line in text.split('\n') {
-            let r = offset..offset + line.len();
-
-            // jsonlines[impl each-line-is-a-valid-json-value]
-            match parse_at_with(text, r, SyntaxOptions::JSON) {
-                Outcome::Complete {
-                    value,
-                    errors: line_errors,
-                } => {
-                    errors.extend(line_errors);
-                    values.push(value.root);
-                }
-                Outcome::Stopped {
-                    errors: line_errors,
-                    fatal,
-                } => {
-                    errors.extend(line_errors);
-                    errors.push(fatal);
-                }
-            }
-
-            offset = r.end + 1;
-        }
-
-        if errors.is_empty() {
-            Ok(Self { source, values })
-        } else {
-            Err(raw::attach_shared_source(errors, text))
-        }
+        visit_lines(source.as_ref(), |_, tokens, text| {
+            let mut ast = AstVisitor::new();
+            parse_tokens(tokens, SyntaxOptions::JSON, text, &mut ast)
+                .map(|_| values.push(ast.finish().0))
+        })?;
+        Ok(Self { source, values })
     }
 
     pub fn source(&self) -> &S {
@@ -74,22 +43,21 @@ pub fn parse(source: &str) -> Result<JsonlinesDocument<&str>> {
     JsonlinesDocument::parse(source)
 }
 
-fn visit_lines<'a, V: Visitor<'a>>(
+fn visit_lines<'a>(
     source: &'a str,
-    visitor: &mut V,
-    mut between_lines: impl FnMut(&mut V),
+    mut visit_line: impl FnMut(usize, &mut TokenStream<'a>, &'a str) -> Outcome<()>,
 ) -> Result<()> {
+    // jsonlines[impl end-of-file]
     let text = source.strip_suffix('\n').unwrap_or(source);
     let mut errors = Vec::new();
     let mut offset = 0usize;
 
+    // jsonlines[impl newline-delimiter]
     for (i, line) in text.split('\n').enumerate() {
-        if i > 0 {
-            between_lines(visitor);
-        }
         let range = offset..offset + line.len();
         let mut tokens = TokenStream::new_at_range(text, range, SyntaxOptions::JSON);
-        match parse_tokens(&mut tokens, SyntaxOptions::JSON, text, visitor) {
+        // jsonlines[impl each-line-is-a-valid-json-value]
+        match visit_line(i, &mut tokens, text) {
             Outcome::Complete {
                 errors: line_errors,
                 ..
@@ -116,14 +84,19 @@ pub fn format(source: &str, line_ending: LineEnding) -> Result<String> {
     let mut visitor = UglifyEmitVisitor {
         buf: String::with_capacity(source.len()),
     };
-    visit_lines(source, &mut visitor, |visitor| {
-        visitor.buf.push_str(line_ending.as_str());
+    visit_lines(source, |i, tokens, text| {
+        if i > 0 {
+            visitor.buf.push_str(line_ending.as_str());
+        }
+        parse_tokens(tokens, SyntaxOptions::JSON, text, &mut visitor).map(|_| ())
     })?;
     Ok(visitor.buf)
 }
 
 pub fn validate(source: &str) -> Result<()> {
-    visit_lines(source, &mut NoopVisitor, |_| {})
+    visit_lines(source, |_, tokens, text| {
+        parse_tokens(tokens, SyntaxOptions::JSON, text, &mut NoopVisitor).map(|_| ())
+    })
 }
 
 #[cfg(test)]
