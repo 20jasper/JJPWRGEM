@@ -33,45 +33,27 @@ pub trait Visitor<'a> {
 
 const MAX_DEPTH: usize = 128;
 
-pub trait Recover {
-    fn recover(&mut self, error: raw::Error) -> raw::Result<()>;
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct Strict;
-
-impl Recover for Strict {
-    #[inline]
-    fn recover(&mut self, error: raw::Error) -> raw::Result<()> {
-        Err(error)
-    }
-}
-
-impl Recover for Vec<raw::Error> {
-    #[inline]
-    fn recover(&mut self, error: raw::Error) -> raw::Result<()> {
-        self.push(error);
-        Ok(())
-    }
-}
-
 pub fn parse_tokens<'a>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
     text: &'a str,
     fail_on_multiple_value: bool,
     visitor: &mut impl Visitor<'a>,
-    sink: &mut impl Recover,
 ) -> raw::Result<Range<usize>> {
-    parse_tokens_at_depth(
-        tokens,
-        options,
-        text,
-        fail_on_multiple_value,
-        visitor,
-        sink,
-        0,
-    )
+    parse_tokens_at_depth(tokens, options, text, fail_on_multiple_value, visitor, 0)
+}
+
+pub fn parse_tokens_strict<'a>(
+    tokens: &mut TokenStream<'a>,
+    options: SyntaxOptions,
+    text: &'a str,
+    visitor: &mut impl Visitor<'a>,
+) -> raw::Result<Range<usize>> {
+    let result = parse_tokens(tokens, options, text, true, visitor);
+    match tokens.take_errors().into_iter().next() {
+        Some(first) => Err(first),
+        None => result,
+    }
 }
 
 fn parse_tokens_at_depth<'a>(
@@ -80,7 +62,6 @@ fn parse_tokens_at_depth<'a>(
     text: &'a str,
     fail_on_multiple_value: bool,
     visitor: &mut impl Visitor<'a>,
-    sink: &mut impl Recover,
     depth: usize,
 ) -> raw::Result<Range<usize>> {
     if depth >= MAX_DEPTH {
@@ -98,8 +79,8 @@ fn parse_tokens_at_depth<'a>(
         ));
     };
     let range = match peeked.token {
-        Token::OpenCurlyBrace => parse_object(tokens, options, text, depth, visitor, sink)?,
-        Token::OpenSquareBracket => parse_array(tokens, options, text, depth, visitor, sink)?,
+        Token::OpenCurlyBrace => parse_object(tokens, options, text, depth, visitor)?,
+        Token::OpenSquareBracket => parse_array(tokens, options, text, depth, visitor)?,
         t if t.is_scalar() => {
             let token_ctx = tokens
                 .next_token()?
@@ -155,7 +136,7 @@ fn parse_tokens_at_depth<'a>(
             if !closer {
                 return Err(error);
             }
-            sink.recover(error.with_repair(Repair::RemoveStrayCloser { span: twc.range }))?;
+            tokens.recover(error.with_repair(Repair::RemoveStrayCloser { span: twc.range }));
             tokens.next_token()?;
         }
     }
@@ -337,13 +318,11 @@ mod tests {
         ];
 
         let mut from_tokens: RecordingVisitor = RecordingVisitor::default();
-        parse_tokens(
+        parse_tokens_strict(
             &mut TokenStream::new(json, SyntaxOptions::JSON),
             SyntaxOptions::JSON,
             json,
-            true,
             &mut from_tokens,
-            &mut Strict,
         )
         .unwrap();
 

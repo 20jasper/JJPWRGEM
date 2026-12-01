@@ -7,7 +7,7 @@ use crate::{
         raw::{self, CommaKind, Repair},
     },
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
-    traverse::{Close, Recover, Visitor, parse_tokens_at_depth, punctuation_at},
+    traverse::{Close, Visitor, parse_tokens_at_depth, punctuation_at},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -178,7 +178,6 @@ pub fn parse_array<'a>(
     text: &'a str,
     depth: usize,
     visitor: &mut impl Visitor<'a>,
-    sink: &mut impl Recover,
 ) -> raw::Result<Range<usize>> {
     // unreachable, but using an unreachable macro is ~10% slower due to worse codegen. Why? That's a great question
     let maybe_token = tokens.next_token()?;
@@ -215,7 +214,7 @@ pub fn parse_array<'a>(
                 delim,
                 prev_item_end,
             )?;
-            sink.recover(error)?;
+            tokens.recover(error);
             match recovery {
                 ArrayRecovery::MissingComma { found, .. } => {
                     delim = found.range.start;
@@ -247,8 +246,7 @@ pub fn parse_array<'a>(
                 if delim != open_start {
                     visitor.on_item_delim();
                 }
-                let item =
-                    parse_tokens_at_depth(tokens, options, text, false, visitor, sink, depth + 1)?;
+                let item = parse_tokens_at_depth(tokens, options, text, false, visitor, depth + 1)?;
                 prev_item_end = Some(item.end);
             }
         }

@@ -237,6 +237,7 @@ impl Iterator for TokenStreamInner<'_> {
 pub struct TokenStream<'a> {
     inner: TokenStreamInner<'a>,
     cached: Option<TokenWithContext>,
+    errors: Vec<raw::Error>,
 }
 
 impl<'a> TokenStream<'a> {
@@ -253,7 +254,18 @@ impl<'a> TokenStream<'a> {
         Self {
             inner: TokenStreamInner::new_at_range(full_source, range, comments),
             cached: None,
+            errors: Vec::new(),
         }
+    }
+
+    #[inline]
+    pub(crate) fn recover(&mut self, error: raw::Error) {
+        self.errors.push(error);
+    }
+
+    #[inline]
+    pub(crate) fn take_errors(&mut self) -> Vec<raw::Error> {
+        std::mem::take(&mut self.errors)
     }
 
     pub fn new(s: &'a str, options: SyntaxOptions) -> Self {

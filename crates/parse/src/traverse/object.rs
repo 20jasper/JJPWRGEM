@@ -4,7 +4,7 @@ use crate::{
     ErrorKind, SyntaxOptions,
     error::raw::{self, CommaKind, Repair},
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
-    traverse::{Close, Recover, Visitor, parse_tokens_at_depth, punctuation_at},
+    traverse::{Close, Visitor, parse_tokens_at_depth, punctuation_at},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -209,7 +209,6 @@ pub fn parse_object<'a>(
     text: &'a str,
     depth: usize,
     visitor: &mut impl Visitor<'a>,
-    sink: &mut impl Recover,
 ) -> raw::Result<Range<usize>> {
     let Some(TokenWithContext {
         token: Token::OpenCurlyBrace,
@@ -242,7 +241,7 @@ pub fn parse_object<'a>(
                 found.map_or((None, 0..0), |f| (Some(f.token), f.range));
             let (error, recovery) =
                 object_recovery(state, found_token, found_range, options, text, &offsets)?;
-            sink.recover(error)?;
+            tokens.recover(error);
             match recovery {
                 ObjectRecovery::MissingComma { found, .. } => {
                     offsets.delim = found.range.start;
@@ -288,7 +287,7 @@ pub fn parse_object<'a>(
             }
             ObjectState::CommaOrEnd => {
                 let value_range =
-                    parse_tokens_at_depth(tokens, options, text, false, visitor, sink, depth + 1)?;
+                    parse_tokens_at_depth(tokens, options, text, false, visitor, depth + 1)?;
                 offsets.last_pair = offsets.last_pair.start..value_range.end;
             }
         }
