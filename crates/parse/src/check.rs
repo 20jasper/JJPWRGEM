@@ -3,9 +3,8 @@ use core::range::Range;
 use crate::{
     Error, Result, SyntaxOptions,
     error::raw,
-    recover::Strict,
     tokens::TokenStream,
-    traverse::{Close, Visitor, parse_tokens},
+    traverse::{Close, Visitor, parse_tokens, parse_tokens_strict},
 };
 
 #[derive(Debug)]
@@ -40,8 +39,8 @@ impl<'a> Visitor<'a> for NoopVisitor {
 
 pub fn validate_str(json: &str, options: SyntaxOptions) -> Result<()> {
     let mut visitor = NoopVisitor;
-    parse_tokens(
-        &mut TokenStream::new(json, options, Strict),
+    parse_tokens_strict(
+        &mut TokenStream::new(json, options),
         options,
         json,
         true,
@@ -52,15 +51,10 @@ pub fn validate_str(json: &str, options: SyntaxOptions) -> Result<()> {
 }
 
 pub fn validate_str_tolerant(json: &str, options: SyntaxOptions) -> Vec<Error> {
-    let mut errors: Vec<raw::Error> = Vec::new();
+    let mut tokens = TokenStream::new(json, options);
     let mut visitor = NoopVisitor;
-    let result = parse_tokens(
-        &mut TokenStream::new(json, options, &mut errors),
-        options,
-        json,
-        true,
-        &mut visitor,
-    );
+    let result = parse_tokens(&mut tokens, options, json, true, &mut visitor);
+    let mut errors = tokens.take_errors();
     errors.extend(result.err());
     raw::attach_shared_source(errors, json)
 }

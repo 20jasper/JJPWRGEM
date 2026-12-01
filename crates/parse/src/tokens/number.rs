@@ -321,10 +321,15 @@ mod tests {
     use rstest::rstest;
 
     use super::*;
-    use crate::{SyntaxOptions, recover::Strict, tokens::stream};
+    use crate::{SyntaxOptions, tokens::stream};
 
     fn str_to_tokens(s: &str) -> raw::Result<Vec<TokenWithContext>> {
-        stream::TokenStream::new(s, SyntaxOptions::JSON, Strict).collect()
+        let mut stream = stream::TokenStream::new(s, SyntaxOptions::JSON);
+        let tokens = (&mut stream).collect();
+        match stream.take_errors().into_iter().next() {
+            Some(first) => Err(first),
+            None => tokens,
+        }
     }
 
     #[rstest]

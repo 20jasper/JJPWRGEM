@@ -8,9 +8,6 @@ use core::{fmt::Display, iter::Peekable, range::Range};
 pub use lexical::{JsonByte, JsonChar};
 pub use stream::TokenStream;
 
-#[cfg(feature = "bench")]
-pub use crate::recover::Strict;
-
 #[repr(u8)]
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum Token {
@@ -257,10 +254,15 @@ impl From<bool> for Token {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ErrorKind, SyntaxOptions, error::raw, recover::Strict};
+    use crate::{ErrorKind, SyntaxOptions, error::raw};
 
     fn str_to_tokens(s: &str) -> raw::Result<Vec<TokenWithContext>> {
-        stream::TokenStream::new(s, SyntaxOptions::JSON, Strict).collect()
+        let mut stream = stream::TokenStream::new(s, SyntaxOptions::JSON);
+        let tokens = (&mut stream).collect();
+        match stream.take_errors().into_iter().next() {
+            Some(first) => Err(first),
+            None => tokens,
+        }
     }
 
     fn ctx(token: Token, range: Range<usize>) -> TokenWithContext {

@@ -4,9 +4,8 @@ use crate::{
     Result, SyntaxOptions,
     ast::Document,
     format::Emitter,
-    recover::Strict,
     tokens::TokenStream,
-    traverse::{Close, Visitor, parse_tokens, visit_document},
+    traverse::{Close, Visitor, parse_tokens_strict, visit_document},
 };
 
 pub fn uglify_str(json: &str) -> Result<String> {
@@ -19,8 +18,8 @@ pub fn uglify_str_into(buf: &mut String, json: &str) -> Result<()> {
     let mut visitor = UglifyEmitVisitor {
         buf: std::mem::take(buf),
     };
-    parse_tokens(
-        &mut TokenStream::new(json, SyntaxOptions::JSON, Strict),
+    parse_tokens_strict(
+        &mut TokenStream::new(json, SyntaxOptions::JSON),
         SyntaxOptions::JSON,
         json,
         true,

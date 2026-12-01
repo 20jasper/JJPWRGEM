@@ -6,7 +6,6 @@ use crate::{
         ErrorKind,
         raw::{self, CommaKind, Repair},
     },
-    recover::Recover,
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
     traverse::{Close, Visitor, parse_tokens_at_depth, punctuation_at},
 };
@@ -174,7 +173,7 @@ fn array_recovery(
 }
 
 pub fn parse_array<'a>(
-    tokens: &mut TokenStream<'a, impl Recover>,
+    tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
     text: &'a str,
     depth: usize,
@@ -215,7 +214,7 @@ pub fn parse_array<'a>(
                 delim,
                 prev_item_end,
             )?;
-            tokens.recover(error)?;
+            tokens.recover(error);
             match recovery {
                 ArrayRecovery::MissingComma { found, .. } => {
                     delim = found.range.start;

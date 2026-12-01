@@ -3,11 +3,7 @@ use core::range::Range;
 use visitor::AstVisitor;
 
 use crate::{
-    Error, Node, Result, SyntaxOptions,
-    error::raw,
-    recover::{Recover, Strict},
-    tokens::TokenStream,
-    traverse::parse_tokens,
+    Error, Node, Result, SyntaxOptions, error::raw, tokens::TokenStream, traverse::parse_tokens,
 };
 
 pub(crate) const QUOTE_LEN: usize = 1;
@@ -141,9 +137,8 @@ impl<S: AsRef<str>> Document<S> {
         source: S,
         options: SyntaxOptions,
     ) -> (std::result::Result<Self, S>, Vec<Error>) {
-        let mut errors = Vec::new();
         let text = source.as_ref();
-        let result = parse_at_with(text, 0..text.len(), options, &mut errors);
+        let (result, mut errors) = parse_at_with(text, 0..text.len(), options);
         let parsed = match result {
             Ok(Document { root, unclosed, .. }) => Some((root, unclosed)),
             Err(error) => {
@@ -195,31 +190,33 @@ pub(crate) fn parse_at(
     range: Range<usize>,
     options: SyntaxOptions,
 ) -> raw::Result<Document<&str>> {
-    parse_at_with(full_source, range, options, &mut Strict)
+    let (result, errors) = parse_at_with(full_source, range, options);
+    match errors.into_iter().next() {
+        Some(first) => Err(first),
+        None => result,
+    }
 }
 
-fn parse_at_with<'a>(
-    full_source: &'a str,
+fn parse_at_with(
+    full_source: &str,
     range: Range<usize>,
     options: SyntaxOptions,
-    recover: &mut impl Recover,
-) -> raw::Result<Document<&'a str>> {
+) -> (raw::Result<Document<&str>>, Vec<raw::Error>) {
     let mut ast = AstVisitor::new();
-    parse_tokens(
-        &mut TokenStream::new_at_range(full_source, range, options, recover),
-        options,
-        full_source,
-        true,
-        &mut ast,
-    )?;
-    let (root, unclosed) = ast
-        .finish()
-        .expect("visitor should error if empty or unfinished");
-    Ok(Document {
-        source: full_source,
-        root,
-        unclosed,
-    })
+    let mut tokens = TokenStream::new_at_range(full_source, range, options);
+    let result = parse_tokens(&mut tokens, options, full_source, true, &mut ast);
+    let errors = tokens.take_errors();
+    let result = result.map(|_| {
+        let (root, unclosed) = ast
+            .finish()
+            .expect("visitor should error if empty or unfinished");
+        Document {
+            source: full_source,
+            root,
+            unclosed,
+        }
+    });
+    (result, errors)
 }
 
 mod visitor {

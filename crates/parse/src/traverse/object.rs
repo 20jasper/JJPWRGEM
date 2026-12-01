@@ -3,7 +3,6 @@ use core::range::Range;
 use crate::{
     ErrorKind, SyntaxOptions,
     error::raw::{self, CommaKind, Repair},
-    recover::Recover,
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
     traverse::{Close, Visitor, parse_tokens_at_depth, punctuation_at},
 };
@@ -205,7 +204,7 @@ fn object_recovery(
 }
 
 pub fn parse_object<'a>(
-    tokens: &mut TokenStream<'a, impl Recover>,
+    tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
     text: &'a str,
     depth: usize,
@@ -242,7 +241,7 @@ pub fn parse_object<'a>(
                 found.map_or((None, 0..0), |f| (Some(f.token), f.range));
             let (error, recovery) =
                 object_recovery(state, found_token, found_range, options, text, &offsets)?;
-            tokens.recover(error)?;
+            tokens.recover(error);
             match recovery {
                 ObjectRecovery::MissingComma { found, .. } => {
                     offsets.delim = found.range.start;

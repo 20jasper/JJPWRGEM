@@ -3,7 +3,6 @@ use core::{iter::Peekable, range::Range};
 use crate::{
     ErrorKind, SyntaxOptions,
     error::raw::{self, Repair},
-    recover::Recover,
     tokens::{
         ByteWithContext, BytesWithContext, FALSE, NULL, TRUE, Token, TokenWithContext,
         current_byte_pos,
@@ -61,25 +60,20 @@ fn block_comment_len(rest: &[u8]) -> Option<usize> {
 }
 
 #[derive(Debug, Clone)]
-struct TokenStreamInner<'a, R> {
+struct TokenStreamInner<'a> {
     input: &'a str,
     pos: usize,
     comments: Comments,
-    recover: R,
+    errors: Vec<raw::Error>,
 }
 
-impl<'a, R: Recover> TokenStreamInner<'a, R> {
-    fn new_at_range(
-        full_source: &'a str,
-        range: Range<usize>,
-        comments: Comments,
-        recover: R,
-    ) -> Self {
+impl<'a> TokenStreamInner<'a> {
+    fn new_at_range(full_source: &'a str, range: Range<usize>, comments: Comments) -> Self {
         Self {
             input: &full_source[..range.end],
             pos: range.start,
             comments,
-            recover,
+            errors: Vec::new(),
         }
     }
 
@@ -90,7 +84,7 @@ impl<'a, R: Recover> TokenStreamInner<'a, R> {
             return Err(error);
         };
         self.pos = at + 1;
-        self.recover.recover(error)?;
+        self.errors.push(error);
         Ok(TokenWithContext::new(Token::Mantissa, start..at))
     }
 
@@ -199,7 +193,7 @@ impl<'a, R: Recover> TokenStreamInner<'a, R> {
     }
 }
 
-impl<R: Recover> Iterator for TokenStreamInner<'_, R> {
+impl Iterator for TokenStreamInner<'_> {
     type Item = raw::Result<TokenWithContext>;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -256,21 +250,16 @@ impl<R: Recover> Iterator for TokenStreamInner<'_, R> {
 }
 
 #[derive(Debug, Clone)]
-pub struct TokenStream<'a, R> {
-    inner: TokenStreamInner<'a, R>,
+pub struct TokenStream<'a> {
+    inner: TokenStreamInner<'a>,
     cached: Option<TokenWithContext>,
 }
 
-impl<'a, R: Recover> TokenStream<'a, R> {
-    pub fn new(s: &'a str, options: SyntaxOptions, recover: R) -> Self {
-        Self::new_at_range(s, 0..s.len(), options, recover)
-    }
-
+impl<'a> TokenStream<'a> {
     pub(crate) fn new_at_range(
         full_source: &'a str,
         range: Range<usize>,
         options: SyntaxOptions,
-        recover: R,
     ) -> Self {
         let comments = if options.comments {
             Comments::Skip
@@ -278,14 +267,22 @@ impl<'a, R: Recover> TokenStream<'a, R> {
             Comments::Reject
         };
         Self {
-            inner: TokenStreamInner::new_at_range(full_source, range, comments, recover),
+            inner: TokenStreamInner::new_at_range(full_source, range, comments),
             cached: None,
         }
     }
 
+    pub fn new(s: &'a str, options: SyntaxOptions) -> Self {
+        Self::new_at_range(s, 0..s.len(), options)
+    }
+
     #[inline]
-    pub(crate) fn recover(&mut self, error: raw::Error) -> raw::Result<()> {
-        self.inner.recover.recover(error)
+    pub(crate) fn recover(&mut self, error: raw::Error) {
+        self.inner.errors.push(error);
+    }
+
+    pub(crate) fn take_errors(&mut self) -> Vec<raw::Error> {
+        std::mem::take(&mut self.inner.errors)
     }
 
     #[inline]
@@ -316,7 +313,7 @@ impl<'a, R: Recover> TokenStream<'a, R> {
     }
 }
 
-impl<R: Recover> Iterator for TokenStream<'_, R> {
+impl Iterator for TokenStream<'_> {
     type Item = raw::Result<TokenWithContext>;
 
     fn next(&mut self) -> Option<Self::Item> {

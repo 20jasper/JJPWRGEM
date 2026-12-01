@@ -6,7 +6,6 @@ pub mod error;
 pub mod format;
 pub mod jsonlines;
 mod node;
-mod recover;
 pub mod settings;
 #[cfg(feature = "bench")]
 #[doc(hidden)]
