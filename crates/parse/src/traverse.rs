@@ -73,12 +73,16 @@ pub(crate) fn parse_tokens<'a, V: Visitor<'a>>(
     text: &'a str,
     mut visitor: V,
 ) -> Outcome<V::Output> {
-    let result = (|| {
-        parse_tokens_at_depth(tokens, options, text, &mut visitor, 0)?;
-        Ok(visitor.finish())
-    })();
-    let errors = tokens.take_errors();
-    Outcome { errors, result }
+    if let Err(fatal) = parse_tokens_at_depth(tokens, options, text, &mut visitor, 0) {
+        return Outcome {
+            errors: tokens.take_errors(),
+            result: Err(fatal),
+        };
+    }
+    Outcome {
+        errors: tokens.take_errors(),
+        result: Ok(visitor.finish()),
+    }
 }
 
 fn parse_tokens_at_depth<'a>(
