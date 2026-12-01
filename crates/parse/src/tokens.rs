@@ -8,6 +8,7 @@ use core::{fmt::Display, iter::Peekable, range::Range};
 pub use lexical::{JsonByte, JsonChar};
 pub use stream::TokenStream;
 
+#[cfg(feature = "bench")]
 pub use crate::recover::Strict;
 
 #[repr(u8)]
@@ -256,7 +257,7 @@ impl From<bool> for Token {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ErrorKind, SyntaxOptions, error::raw};
+    use crate::{ErrorKind, SyntaxOptions, error::raw, recover::Strict};
 
     fn str_to_tokens(s: &str) -> raw::Result<Vec<TokenWithContext>> {
         stream::TokenStream::new(s, SyntaxOptions::JSON, Strict).collect()
