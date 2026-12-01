@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## 0.3.1 — 2026-12-01
+
+### Added
+
+- [ad4f32d](https://github.com/20jasper/JJPWRGEM/commit/ad4f32de0da87b34f1531fb9158b715a6f3f9f85) top level object schema validation. properties of objects are not yet validated
+- [3e26054](https://github.com/20jasper/JJPWRGEM/commit/3e2605490b3f2afdbc4702cc0ac2d3cc88ad09a3) mark safe quick fixes as preferred.
+
+### Changed
+
+- [d630908](https://github.com/20jasper/JJPWRGEM/commit/d6309089c32a5a5eae0e3d456b7887bb8e3fe3ea) folding ranges, document symbols and selection ranges tolerate an invalid document.
+- [4c71c7e](https://github.com/20jasper/JJPWRGEM/commit/4c71c7e005b97a00772ae3b9348c6251584cd6ca) publish every comma mistake as its own diagnostic.
+
 ## 0.3.0 — 2026-11-25
 
 ### Added
