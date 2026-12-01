@@ -67,19 +67,22 @@ impl<T> Outcome<T> {
     }
 }
 
-pub(crate) fn parse_tokens<'a, V>(
+pub(crate) fn parse_tokens<'a, V: Visitor<'a>>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
     text: &'a str,
     mut visitor: V,
-) -> Outcome<V::Output>
-where
-    V: Visitor<'a>,
-{
-    let result =
-        parse_tokens_at_depth(tokens, options, text, &mut visitor, 0).map(|_| visitor.finish());
-    let errors = tokens.take_errors();
-    Outcome { errors, result }
+) -> Outcome<V::Output> {
+    if let Err(fatal) = parse_tokens_at_depth(tokens, options, text, &mut visitor, 0) {
+        return Outcome {
+            errors: tokens.take_errors(),
+            result: Err(fatal),
+        };
+    }
+    Outcome {
+        errors: tokens.take_errors(),
+        result: Ok(visitor.finish()),
+    }
 }
 
 fn parse_tokens_at_depth<'a>(

@@ -1,5 +1,4 @@
 use core::range::Range;
-use std::borrow::BorrowMut;
 
 use crate::{
     Result, SyntaxOptions,
@@ -31,24 +30,24 @@ pub fn uglify_str_into(buf: &mut String, json: &str) -> Result<()> {
     result
 }
 
-#[derive(Debug, Default)]
-pub(crate) struct UglifyEmitVisitor<B = String> {
-    pub(crate) buf: B,
+#[derive(Debug)]
+pub(crate) struct UglifyEmitVisitor<'b> {
+    pub(crate) buf: &'b mut String,
 }
 
-impl<B: BorrowMut<String>> Emitter for UglifyEmitVisitor<B> {
+impl Emitter for UglifyEmitVisitor<'_> {
     #[inline]
     fn push(&mut self, c: char) {
-        self.buf.borrow_mut().push(c);
+        self.buf.push(c);
     }
 
     #[inline]
     fn push_str(&mut self, s: &str) {
-        self.buf.borrow_mut().push_str(s);
+        self.buf.push_str(s);
     }
 }
 
-impl<'a, B: BorrowMut<String>> Visitor<'a> for UglifyEmitVisitor<B> {
+impl<'a> Visitor<'a> for UglifyEmitVisitor<'_> {
     type Output = ();
 
     #[inline]
@@ -116,9 +115,9 @@ impl<'a, B: BorrowMut<String>> Visitor<'a> for UglifyEmitVisitor<B> {
 }
 
 pub fn uglify_document<S: AsRef<str>>(doc: &Document<S>) -> String {
-    let mut visitor = UglifyEmitVisitor::default();
-    visit_document(doc, &mut visitor);
-    visitor.buf
+    let mut buf = String::new();
+    uglify_document_into(&mut buf, doc);
+    buf
 }
 
 pub fn uglify_document_into<S: AsRef<str>>(buf: &mut String, doc: &Document<S>) {

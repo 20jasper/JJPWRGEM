@@ -19,7 +19,7 @@ pub use error::{Error, Result};
 /// );
 /// ```
 pub fn uglify_serializable(val: impl serde::Serialize) -> Result<String> {
-    let mut serializer = format::uglify::UglifyEmitVisitor::default();
-    val.serialize(&mut serializer)?;
-    Ok(serializer.buf)
+    let mut buf = String::new();
+    val.serialize(&mut format::uglify::UglifyEmitVisitor { buf: &mut buf })?;
+    Ok(buf)
 }

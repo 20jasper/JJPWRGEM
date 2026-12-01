@@ -36,7 +36,7 @@ fn emit_json_string(emitter: &mut impl Emitter, s: &str) {
     emitter.push('"');
 }
 
-impl UglifyEmitVisitor {
+impl UglifyEmitVisitor<'_> {
     fn serialize_integer(&mut self, integer: impl itoa::Integer) -> Result<(), Error> {
         self.push_str(itoa::Buffer::new().format(integer));
         Ok(())
@@ -81,7 +81,7 @@ macro_rules! forward_scalar_methods {
 
 macro_rules! impl_seq_like {
     ($trait_name:ident, $method_name:ident) => {
-        impl $trait_name for SeqSerializer<'_> {
+        impl $trait_name for SeqSerializer<'_, '_> {
             type Ok = ();
             type Error = Error;
 
@@ -109,16 +109,16 @@ macro_rules! impossible_map_key_methods {
     };
 }
 
-impl<'a> ser::Serializer for &'a mut UglifyEmitVisitor {
+impl<'a, 'b> ser::Serializer for &'a mut UglifyEmitVisitor<'b> {
     type Ok = ();
     type Error = Error;
-    type SerializeSeq = SeqSerializer<'a>;
-    type SerializeTuple = SeqSerializer<'a>;
-    type SerializeTupleStruct = SeqSerializer<'a>;
-    type SerializeTupleVariant = TupleVariantSerializer<'a>;
-    type SerializeMap = MapSerializer<'a>;
-    type SerializeStruct = MapSerializer<'a>;
-    type SerializeStructVariant = StructVariantSerializer<'a>;
+    type SerializeSeq = SeqSerializer<'a, 'b>;
+    type SerializeTuple = SeqSerializer<'a, 'b>;
+    type SerializeTupleStruct = SeqSerializer<'a, 'b>;
+    type SerializeTupleVariant = TupleVariantSerializer<'a, 'b>;
+    type SerializeMap = MapSerializer<'a, 'b>;
+    type SerializeStruct = MapSerializer<'a, 'b>;
+    type SerializeStructVariant = StructVariantSerializer<'a, 'b>;
 
     fn serialize_bool(self, v: bool) -> Result<Self::Ok, Self::Error> {
         self.emit_boolean(v);
@@ -309,12 +309,12 @@ impl<'a> ser::Serializer for &'a mut UglifyEmitVisitor {
 }
 
 #[derive(Debug)]
-pub struct SeqSerializer<'a> {
-    serializer: &'a mut UglifyEmitVisitor,
+pub struct SeqSerializer<'a, 'b> {
+    serializer: &'a mut UglifyEmitVisitor<'b>,
     first: bool,
 }
 
-impl SeqSerializer<'_> {
+impl SeqSerializer<'_, '_> {
     fn serialize_item<T>(&mut self, value: &T) -> Result<(), Error>
     where
         T: ?Sized + serde::Serialize,
@@ -334,12 +334,12 @@ impl_seq_like!(SerializeTuple, serialize_element);
 impl_seq_like!(SerializeTupleStruct, serialize_field);
 
 #[derive(Debug)]
-pub struct TupleVariantSerializer<'a> {
-    serializer: &'a mut UglifyEmitVisitor,
+pub struct TupleVariantSerializer<'a, 'b> {
+    serializer: &'a mut UglifyEmitVisitor<'b>,
     first: bool,
 }
 
-impl SerializeTupleVariant for TupleVariantSerializer<'_> {
+impl SerializeTupleVariant for TupleVariantSerializer<'_, '_> {
     type Ok = ();
     type Error = Error;
 
@@ -359,12 +359,12 @@ impl SerializeTupleVariant for TupleVariantSerializer<'_> {
 }
 
 #[derive(Debug)]
-pub struct MapSerializer<'a> {
-    serializer: &'a mut UglifyEmitVisitor,
+pub struct MapSerializer<'a, 'b> {
+    serializer: &'a mut UglifyEmitVisitor<'b>,
     first: bool,
 }
 
-impl MapSerializer<'_> {
+impl MapSerializer<'_, '_> {
     fn serialize_key_str(&mut self, key: &str) {
         emit_item_prefix(&mut self.first, self.serializer);
         emit_json_string(self.serializer, key);
@@ -377,7 +377,7 @@ impl MapSerializer<'_> {
     }
 }
 
-impl SerializeMap for MapSerializer<'_> {
+impl SerializeMap for MapSerializer<'_, '_> {
     type Ok = ();
     type Error = Error;
 
@@ -405,7 +405,7 @@ impl SerializeMap for MapSerializer<'_> {
     }
 }
 
-impl SerializeStruct for MapSerializer<'_> {
+impl SerializeStruct for MapSerializer<'_, '_> {
     type Ok = ();
     type Error = Error;
 
@@ -423,12 +423,12 @@ impl SerializeStruct for MapSerializer<'_> {
 }
 
 #[derive(Debug)]
-pub struct StructVariantSerializer<'a> {
-    serializer: &'a mut UglifyEmitVisitor,
+pub struct StructVariantSerializer<'a, 'b> {
+    serializer: &'a mut UglifyEmitVisitor<'b>,
     first: bool,
 }
 
-impl SerializeStructVariant for StructVariantSerializer<'_> {
+impl SerializeStructVariant for StructVariantSerializer<'_, '_> {
     type Ok = ();
     type Error = Error;
 
@@ -449,13 +449,13 @@ impl SerializeStructVariant for StructVariantSerializer<'_> {
     }
 }
 
-struct MapKeySerializer<'a> {
-    serializer: &'a mut UglifyEmitVisitor,
+struct MapKeySerializer<'a, 'b> {
+    serializer: &'a mut UglifyEmitVisitor<'b>,
 }
 
-impl MapKeySerializer<'_> {
+impl MapKeySerializer<'_, '_> {
     fn serialize_quoted(self, v: impl Display) -> Result<(), Error> {
-        write!(&mut self.serializer.buf, "\"{v}\"").expect("write to string");
+        write!(self.serializer.buf, "\"{v}\"").expect("write to string");
         Ok(())
     }
 
@@ -467,7 +467,7 @@ impl MapKeySerializer<'_> {
     }
 }
 
-impl ser::Serializer for MapKeySerializer<'_> {
+impl ser::Serializer for MapKeySerializer<'_, '_> {
     type Ok = ();
     type Error = Error;
     type SerializeSeq = ser::Impossible<(), Error>;

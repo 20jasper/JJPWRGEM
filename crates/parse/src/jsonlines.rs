@@ -19,7 +19,7 @@ impl<S: AsRef<str>> JsonlinesDocument<S> {
     pub fn parse(source: S) -> Result<Self> {
         let values = visit_lines(source.as_ref(), |_, tokens, text| {
             let Outcome { errors, result } =
-                parse_tokens(tokens, SyntaxOptions::JSON, text, AstVisitor::new());
+                parse_tokens(tokens, SyntaxOptions::JSON, text, AstVisitor::default());
             Outcome {
                 errors,
                 result: result.map(|(root, _)| root),
