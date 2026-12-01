@@ -122,7 +122,7 @@ pub fn check(json: &str, style: Style, syntax: SyntaxOptions) -> Output {
 fn check_jsonlines(json: &str, style: Style) -> Output {
     match jjpwrgem_parse::jsonlines::parse(json) {
         Ok(_) => Output::success(""),
-        Err(e) => Output::failure_diagnostics(&[e], style),
+        Err(errors) => Output::failure_diagnostics(&errors, style),
     }
 }
 

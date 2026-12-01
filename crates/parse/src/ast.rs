@@ -220,19 +220,7 @@ impl<S: AsRef<str>> Document<S> {
     }
 }
 
-pub(crate) fn parse_at(
-    full_source: &str,
-    range: Range<usize>,
-    options: SyntaxOptions,
-) -> raw::Result<Document<&str>> {
-    let (result, errors) = parse_at_with(full_source, range, options);
-    match errors.into_iter().next() {
-        Some(first) => Err(first),
-        None => result,
-    }
-}
-
-fn parse_at_with(
+pub(crate) fn parse_at_with(
     full_source: &str,
     range: Range<usize>,
     options: SyntaxOptions,

@@ -1,6 +1,7 @@
 use crate::{
-    Result, Results, SyntaxOptions,
-    ast::{Value, parse_at},
+    Results, SyntaxOptions,
+    ast::{Value, parse_at_with},
+    error::raw,
     format::{LineEnding, uglify_str_into},
 };
 
@@ -12,12 +13,13 @@ pub struct JsonlinesDocument<S> {
 
 impl<S: AsRef<str>> JsonlinesDocument<S> {
     // jsonlines[impl utf8] — `S: AsRef<str>` is always valid UTF-8 in Rust.
-    pub fn parse(source: S) -> Result<Self> {
+    pub fn parse(source: S) -> Results<Self> {
         let text = source.as_ref();
         // jsonlines[impl end-of-file]
         let text = text.strip_suffix('\n').unwrap_or(text);
 
         let mut values = Vec::new();
+        let mut errors = Vec::new();
         let mut offset = 0usize;
 
         // jsonlines[impl newline-delimiter]
@@ -25,16 +27,21 @@ impl<S: AsRef<str>> JsonlinesDocument<S> {
             let r = offset..offset + line.len();
 
             // jsonlines[impl each-line-is-a-valid-json-value]
-            values.push(
-                parse_at(text, r, SyntaxOptions::JSON)
-                    .map_err(|raw| raw.with_source(text))?
-                    .root,
-            );
+            let (result, line_errors) = parse_at_with(text, r, SyntaxOptions::JSON);
+            errors.extend(line_errors);
+            match result {
+                Ok(document) => values.push(document.root),
+                Err(fatal) => errors.push(fatal),
+            }
 
             offset = r.end + 1;
         }
 
-        Ok(Self { source, values })
+        if errors.is_empty() {
+            Ok(Self { source, values })
+        } else {
+            Err(raw::attach_shared_source(errors, text))
+        }
     }
 
     pub fn source(&self) -> &S {
@@ -50,7 +57,7 @@ impl<S: AsRef<str>> JsonlinesDocument<S> {
     }
 }
 
-pub fn parse(source: &str) -> Result<JsonlinesDocument<&str>> {
+pub fn parse(source: &str) -> Results<JsonlinesDocument<&str>> {
     JsonlinesDocument::parse(source)
 }
 
@@ -100,8 +107,8 @@ mod tests {
     #[case("{\"a\":1}\n\n{\"b\":2}", 2)]
     #[case("{\"a\":1}\n{bad}", 2)]
     fn invalid_lines_fail(#[case] input: &str, #[case] expected_line: usize) {
-        let err = parse(input).unwrap_err();
-        let line = input[..err.range().start]
+        let errors = parse(input).unwrap_err();
+        let line = input[..errors[0].range().start]
             .chars()
             .filter(|&c| c == '\n')
             .count()
