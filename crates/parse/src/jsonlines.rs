@@ -77,14 +77,8 @@ pub fn format(source: &str, line_ending: LineEnding) -> Result<String> {
         if i > 0 {
             buf.push_str(line_ending.as_str());
         }
-        let visitor = UglifyEmitVisitor {
-            buf: std::mem::take(&mut buf),
-        };
-        let Outcome { errors, result } = parse_tokens(tokens, SyntaxOptions::JSON, text, visitor);
-        Outcome {
-            errors,
-            result: result.map(|emitted| buf = emitted),
-        }
+        let visitor = UglifyEmitVisitor { buf: &mut buf };
+        parse_tokens(tokens, SyntaxOptions::JSON, text, visitor)
     })?;
     Ok(buf)
 }

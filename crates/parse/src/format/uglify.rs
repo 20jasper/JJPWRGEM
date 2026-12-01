@@ -1,4 +1,5 @@
 use core::range::Range;
+use std::borrow::BorrowMut;
 
 use crate::{
     Result, SyntaxOptions,
@@ -9,42 +10,49 @@ use crate::{
 };
 
 pub fn uglify_str(json: &str) -> Result<String> {
-    let visitor = UglifyEmitVisitor {
-        buf: String::with_capacity(json.len()),
-    };
-    parse_tokens(
+    let mut buf = String::with_capacity(json.len());
+    uglify_str_into(&mut buf, json)?;
+    Ok(buf)
+}
+
+pub fn uglify_str_into(buf: &mut String, json: &str) -> Result<()> {
+    let original_len = buf.len();
+    let visitor = UglifyEmitVisitor { buf: &mut *buf };
+    let result = parse_tokens(
         &mut TokenStream::new(json, SyntaxOptions::JSON),
         SyntaxOptions::JSON,
         json,
         visitor,
     )
-    .into_result(json)
+    .into_result(json);
+    if result.is_err() {
+        buf.truncate(original_len);
+    }
+    result
 }
 
 #[derive(Debug, Default)]
-pub(crate) struct UglifyEmitVisitor {
-    pub(crate) buf: String,
+pub(crate) struct UglifyEmitVisitor<B = String> {
+    pub(crate) buf: B,
 }
 
-impl Emitter for UglifyEmitVisitor {
+impl<B: BorrowMut<String>> Emitter for UglifyEmitVisitor<B> {
     #[inline]
     fn push(&mut self, c: char) {
-        self.buf.push(c);
+        self.buf.borrow_mut().push(c);
     }
 
     #[inline]
     fn push_str(&mut self, s: &str) {
-        self.buf.push_str(s);
+        self.buf.borrow_mut().push_str(s);
     }
 }
 
-impl<'a> Visitor<'a> for UglifyEmitVisitor {
-    type Output = String;
+impl<'a, B: BorrowMut<String>> Visitor<'a> for UglifyEmitVisitor<B> {
+    type Output = ();
 
     #[inline]
-    fn finish(self) -> String {
-        self.buf
-    }
+    fn finish(self) {}
 
     #[inline]
     fn on_object_open(&mut self, _range: Range<usize>) {
@@ -114,9 +122,25 @@ pub fn uglify_document<S: AsRef<str>>(doc: &Document<S>) -> String {
 }
 
 pub fn uglify_document_into<S: AsRef<str>>(buf: &mut String, doc: &Document<S>) {
-    let mut visitor = UglifyEmitVisitor {
-        buf: std::mem::take(buf),
-    };
+    let mut visitor = UglifyEmitVisitor { buf };
     visit_document(doc, &mut visitor);
-    *buf = visitor.buf;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn uglify_str_into_leaves_buffer_unchanged_on_error() {
+        let mut buf = String::from("prefix");
+        assert!(uglify_str_into(&mut buf, r#"{"a": [1, }"#).is_err());
+        assert_eq!(buf, "prefix");
+    }
+
+    #[test]
+    fn uglify_str_into_appends_on_success() {
+        let mut buf = String::from("prefix");
+        uglify_str_into(&mut buf, r#"{ "a": [1, 2] }"#).unwrap();
+        assert_eq!(buf, r#"prefix{"a":[1,2]}"#);
+    }
 }
