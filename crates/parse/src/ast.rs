@@ -117,26 +117,53 @@ pub struct Document<S> {
     unclosed: Vec<usize>,
 }
 
-/// the outcome of [`Document::parse`]: every error found, and the document when one could be built.
-///
-/// `document` is `Err` with the untouched source only when a fatal error prevented building one.
+/// the outcome of [`Document::parse`].
 #[derive(Debug)]
-pub struct Parsed<S> {
-    pub document: std::result::Result<Document<S>, S>,
-    pub errors: Vec<Error>,
+pub enum Parsed<S> {
+    /// the source parsed with no errors.
+    Valid(Document<S>),
+    /// a document was built after recovering from `errors`, which is never empty.
+    Recovered {
+        document: Document<S>,
+        errors: Vec<Error>,
+    },
+    /// a fatal error stopped parsing, after the recovered `errors` and with the untouched `source`.
+    Failed {
+        source: S,
+        errors: Vec<Error>,
+        fatal: Error,
+    },
 }
 
 impl<S> Parsed<S> {
     /// the document when there are no errors, otherwise the first error.
     pub fn into_result(self) -> Result<Document<S>> {
-        match self.document {
-            Ok(document) if self.errors.is_empty() => Ok(document),
-            _ => Err(self
-                .errors
-                .into_iter()
-                .next()
-                .expect("a document is missing only because of an error")),
+        match self {
+            Self::Valid(document) => Ok(document),
+            Self::Recovered { document, errors } => match errors.into_iter().next() {
+                Some(first) => Err(first),
+                None => Ok(document),
+            },
+            Self::Failed { errors, fatal, .. } => Err(errors.into_iter().next().unwrap_or(fatal)),
         }
+    }
+
+    /// the document, when one could be built.
+    pub fn document(&self) -> Option<&Document<S>> {
+        match self {
+            Self::Valid(document) | Self::Recovered { document, .. } => Some(document),
+            Self::Failed { .. } => None,
+        }
+    }
+
+    /// every error in source order.
+    pub fn errors(&self) -> impl Iterator<Item = &Error> {
+        let (errors, fatal) = match self {
+            Self::Valid(_) => (&[][..], None),
+            Self::Recovered { errors, .. } => (errors.as_slice(), None),
+            Self::Failed { errors, fatal, .. } => (errors.as_slice(), Some(fatal)),
+        };
+        errors.iter().chain(fatal)
     }
 }
 
@@ -144,24 +171,30 @@ impl<S: AsRef<str>> Document<S> {
     /// parses `source`, recovering past errors to report all of them.
     pub fn parse(source: S, options: SyntaxOptions) -> Parsed<S> {
         let text = source.as_ref();
-        let (result, mut errors) = parse_at_with(text, 0..text.len(), options);
-        let parsed = match result {
-            Ok(Document { root, unclosed, .. }) => Some((root, unclosed)),
-            Err(error) => {
-                errors.push(error);
-                None
+        let (result, errors) = parse_at_with(text, 0..text.len(), options);
+        match result {
+            Ok(Document { root, unclosed, .. }) => {
+                let errors = raw::attach_shared_source(errors, text);
+                let document = Self {
+                    source,
+                    root,
+                    unclosed,
+                };
+                if errors.is_empty() {
+                    Parsed::Valid(document)
+                } else {
+                    Parsed::Recovered { document, errors }
+                }
             }
-        };
-        let errors = raw::attach_shared_source(errors, text);
-        let document = match parsed {
-            Some((root, unclosed)) => Ok(Self {
-                source,
-                root,
-                unclosed,
-            }),
-            None => Err(source),
-        };
-        Parsed { document, errors }
+            Err(fatal) => {
+                let (errors, fatal) = raw::attach_shared_source_with_fatal(errors, fatal, text);
+                Parsed::Failed {
+                    source,
+                    errors,
+                    fatal,
+                }
+            }
+        }
     }
 
     pub fn is_closed(&self, node: Node<'_>) -> bool {

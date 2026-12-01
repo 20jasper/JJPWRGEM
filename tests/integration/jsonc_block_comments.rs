@@ -26,7 +26,10 @@ const UNTERMINATED_MESSAGE: &str = "block comment is never closed";
 #[case::slashes_in_string(r#"["/* not a comment */", 2]"#)]
 fn jsonc_accepts_block_comments(#[case] json: &str) {
     assert_eq!(validate_str(json, SyntaxOptions::JSONC), []);
-    assert_eq!(Document::parse(json, SyntaxOptions::JSONC).errors, []);
+    assert_eq!(
+        Document::parse(json, SyntaxOptions::JSONC).errors().count(),
+        0
+    );
 }
 
 // jsonc[verify comments-do-not-affect-data]
