@@ -33,31 +33,51 @@ pub trait Visitor<'a> {
 
 const MAX_DEPTH: usize = 128;
 
-pub fn parse_tokens<'a>(
-    tokens: &mut TokenStream<'a>,
-    options: SyntaxOptions,
-    text: &'a str,
-    fail_on_multiple_value: bool,
-    visitor: &mut impl Visitor<'a>,
-) -> raw::Result<Range<usize>> {
-    parse_tokens_at_depth(tokens, options, text, fail_on_multiple_value, visitor, 0)
+pub(crate) enum Outcome<T = Range<usize>> {
+    Complete {
+        value: T,
+        errors: Vec<raw::Error>,
+    },
+    Stopped {
+        errors: Vec<raw::Error>,
+        fatal: raw::Error,
+    },
 }
 
-pub fn parse_tokens_checked<'a>(
+impl<T> Outcome<T> {
+    pub(crate) fn map<U>(self, f: impl FnOnce(T) -> U) -> Outcome<U> {
+        match self {
+            Self::Complete { value, errors } => Outcome::Complete {
+                value: f(value),
+                errors,
+            },
+            Self::Stopped { errors, fatal } => Outcome::Stopped { errors, fatal },
+        }
+    }
+
+    pub(crate) fn into_result(self, text: &str) -> crate::Result<T> {
+        match self {
+            Self::Complete { value, errors } if errors.is_empty() => Ok(value),
+            Self::Complete { errors, .. } => Err(raw::attach_shared_source(errors, text)),
+            Self::Stopped { mut errors, fatal } => {
+                errors.push(fatal);
+                Err(raw::attach_shared_source(errors, text))
+            }
+        }
+    }
+}
+
+pub(crate) fn parse_tokens<'a>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
     text: &'a str,
     visitor: &mut impl Visitor<'a>,
-) -> crate::Result<Range<usize>> {
-    let result = parse_tokens(tokens, options, text, true, visitor);
-    let mut errors = tokens.take_errors();
+) -> Outcome {
+    let result = parse_tokens_at_depth(tokens, options, text, true, visitor, 0);
+    let errors = tokens.take_errors();
     match result {
-        Ok(range) if errors.is_empty() => Ok(range),
-        Ok(_) => Err(raw::attach_shared_source(errors, text)),
-        Err(fatal) => {
-            errors.push(fatal);
-            Err(raw::attach_shared_source(errors, text))
-        }
+        Ok(value) => Outcome::Complete { value, errors },
+        Err(fatal) => Outcome::Stopped { errors, fatal },
     }
 }
 
@@ -323,12 +343,13 @@ mod tests {
         ];
 
         let mut from_tokens: RecordingVisitor = RecordingVisitor::default();
-        parse_tokens_checked(
+        parse_tokens(
             &mut TokenStream::new(json, SyntaxOptions::JSON),
             SyntaxOptions::JSON,
             json,
             &mut from_tokens,
         )
+        .into_result(json)
         .unwrap();
 
         let doc = Document::parse(json, SyntaxOptions::JSON)

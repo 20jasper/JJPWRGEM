@@ -3,7 +3,10 @@ use core::range::Range;
 use visitor::AstVisitor;
 
 use crate::{
-    Error, Node, Result, SyntaxOptions, error::raw, tokens::TokenStream, traverse::parse_tokens,
+    Error, Node, Result, SyntaxOptions,
+    error::raw,
+    tokens::TokenStream,
+    traverse::{Outcome, parse_tokens},
 };
 
 pub(crate) const QUOTE_LEN: usize = 1;
@@ -177,9 +180,11 @@ impl<S: AsRef<str>> Document<S> {
     /// recovers past errors to report all of them.
     pub fn parse(source: S, options: SyntaxOptions) -> Parsed<S> {
         let text = source.as_ref();
-        let (result, errors) = parse_at_with(text, 0..text.len(), options);
-        match result {
-            Ok(Document { root, unclosed, .. }) => {
+        match parse_at_with(text, 0..text.len(), options) {
+            Outcome::Complete {
+                value: Document { root, unclosed, .. },
+                errors,
+            } => {
                 let errors = raw::attach_shared_source(errors, text);
                 let document = Self {
                     source,
@@ -192,8 +197,7 @@ impl<S: AsRef<str>> Document<S> {
                     Parsed::Recovered { document, errors }
                 }
             }
-            Err(fatal) => {
-                let mut errors = errors;
+            Outcome::Stopped { mut errors, fatal } => {
                 errors.push(fatal);
                 let errors = raw::attach_shared_source(errors, text);
                 Parsed::Failed { source, errors }
@@ -230,10 +234,10 @@ pub(crate) fn parse_at_with(
     full_source: &str,
     range: Range<usize>,
     options: SyntaxOptions,
-) -> (raw::Result<Document<&str>>, Vec<raw::Error>) {
+) -> Outcome<Document<&str>> {
     let mut ast = AstVisitor::new();
     let mut tokens = TokenStream::new_at_range(full_source, range, options);
-    let result = parse_tokens(&mut tokens, options, full_source, true, &mut ast).map(|_| {
+    parse_tokens(&mut tokens, options, full_source, &mut ast).map(|_| {
         let (root, unclosed) = ast
             .finish()
             .expect("visitor should error if empty or unfinished");
@@ -242,8 +246,7 @@ pub(crate) fn parse_at_with(
             root,
             unclosed,
         }
-    });
-    (result, tokens.take_errors())
+    })
 }
 
 mod visitor {

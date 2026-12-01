@@ -3,7 +3,7 @@ use core::range::Range;
 use crate::{
     Result, SyntaxOptions,
     tokens::TokenStream,
-    traverse::{Close, Visitor, parse_tokens_checked},
+    traverse::{Close, Visitor, parse_tokens},
 };
 
 #[derive(Debug)]
@@ -39,5 +39,7 @@ impl<'a> Visitor<'a> for NoopVisitor {
 pub fn validate_str(json: &str, options: SyntaxOptions) -> Result<()> {
     let mut tokens = TokenStream::new(json, options);
     let mut visitor = NoopVisitor;
-    parse_tokens_checked(&mut tokens, options, json, &mut visitor).map(drop)
+    parse_tokens(&mut tokens, options, json, &mut visitor)
+        .into_result(json)
+        .map(drop)
 }

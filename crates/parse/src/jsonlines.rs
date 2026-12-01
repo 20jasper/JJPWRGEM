@@ -3,6 +3,7 @@ use crate::{
     ast::{Value, parse_at_with},
     error::raw,
     format::{LineEnding, uglify_str_into},
+    traverse::Outcome,
 };
 
 #[derive(Debug)]
@@ -27,11 +28,21 @@ impl<S: AsRef<str>> JsonlinesDocument<S> {
             let r = offset..offset + line.len();
 
             // jsonlines[impl each-line-is-a-valid-json-value]
-            let (result, line_errors) = parse_at_with(text, r, SyntaxOptions::JSON);
-            errors.extend(line_errors);
-            match result {
-                Ok(document) => values.push(document.root),
-                Err(fatal) => errors.push(fatal),
+            match parse_at_with(text, r, SyntaxOptions::JSON) {
+                Outcome::Complete {
+                    value,
+                    errors: line_errors,
+                } => {
+                    errors.extend(line_errors);
+                    values.push(value.root);
+                }
+                Outcome::Stopped {
+                    errors: line_errors,
+                    fatal,
+                } => {
+                    errors.extend(line_errors);
+                    errors.push(fatal);
+                }
             }
 
             offset = r.end + 1;
