@@ -25,6 +25,7 @@ jobs:
   publish:
     name: Publish npm package
     runs-on: ubuntu-latest
+    environment: npm
     env:
       DRY_RUN: ${{ inputs.dry_run }}
     steps:

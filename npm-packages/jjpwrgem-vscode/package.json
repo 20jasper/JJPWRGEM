@@ -34,6 +34,7 @@
     "vsce:ls": "vsce ls",
     "vsce:pack": "vsce package --no-dependencies",
     "vsce:publish": "vsce publish --no-dependencies",
+    "vsce:publish:oidc": "vsce publish --no-dependencies --oidc",
     "ovsx:publish": "ovsx publish --no-dependencies"
   },
   "dependencies": { "vscode-languageclient": "^11.0.0" },
