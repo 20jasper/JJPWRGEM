@@ -1,0 +1,53 @@
+---
+source: tests/integration/commands/format.rs
+expression: output.snapshot_display()
+---
+args: ["format"]
+status: 1
+success: false
+stdin ---
+{"a" 1 "b":[1 2]}
+stdout ---
+
+stderr ---
+error: expected colon after key, found `1`
+ --> stdin:1:6
+  |
+1 | {"a" 1 "b":[1 2]}
+  |  --- ^
+  |  |
+  |  expected due to `"a"`
+  |
+help: insert the missing colon
+  |
+1 | {"a":  1 "b":[1 2]}
+  |     +
+
+error: expected comma or closed curly brace, found `"b"`
+ --> stdin:1:8
+  |
+1 | {"a" 1 "b":[1 2]}
+  | -    - ^^^
+  | |    |
+  | |    expected due to the preceding key/value pair
+  | object opened here by `{`
+  |
+help: is "b" a key? consider adding a comma
+  |
+1 | {"a" 1, "b":[1 2]}
+  |       +
+
+error: expected entry or closed delimiter `]`, found `2`
+ --> stdin:1:15
+  |
+1 | {"a" 1 "b":[1 2]}
+  |            -  ^
+  |            |
+  |            expected due to `[`
+  |
+help: insert the missing comma
+  |
+1 | {"a" 1 "b":[1, 2]}
+  |              +
+
+error: found 3 errors

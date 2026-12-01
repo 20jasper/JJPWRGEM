@@ -1,0 +1,68 @@
+---
+source: tests/integration/commands/jsonlines.rs
+expression: output.snapshot_display()
+---
+args: ["check", "--parser", "jsonlines"]
+status: 1
+success: false
+stdin ---
+{"a" 1 "b" 2 "c":3}
+
+stdout ---
+
+stderr ---
+error: expected colon after key, found `1`
+ --> stdin:1:6
+  |
+1 | {"a" 1 "b" 2 "c":3}
+  |  --- ^
+  |  |
+  |  expected due to `"a"`
+  |
+help: insert the missing colon
+  |
+1 | {"a":  1 "b" 2 "c":3}
+  |     +
+
+error: expected comma or closed curly brace, found `"b"`
+ --> stdin:1:8
+  |
+1 | {"a" 1 "b" 2 "c":3}
+  | -    - ^^^
+  | |    |
+  | |    expected due to the preceding key/value pair
+  | object opened here by `{`
+  |
+help: is "b" a key? consider adding a comma
+  |
+1 | {"a" 1, "b" 2 "c":3}
+  |       +
+
+error: expected colon after key, found `2`
+ --> stdin:1:12
+  |
+1 | {"a" 1 "b" 2 "c":3}
+  |        --- ^
+  |        |
+  |        expected due to `"b"`
+  |
+help: insert the missing colon
+  |
+1 | {"a" 1 "b":  2 "c":3}
+  |           +
+
+error: expected comma or closed curly brace, found `"c"`
+ --> stdin:1:14
+  |
+1 | {"a" 1 "b" 2 "c":3}
+  | -          - ^^^
+  | |          |
+  | |          expected due to the preceding key/value pair
+  | object opened here by `{`
+  |
+help: is "c" a key? consider adding a comma
+  |
+1 | {"a" 1 "b" 2, "c":3}
+  |             +
+
+error: found 4 errors
