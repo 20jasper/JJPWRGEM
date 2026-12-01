@@ -3,6 +3,13 @@ name: release
 on:
   push:
     branches: [main]
+  # replay a failed release from an existing tag without re-tagging
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Tag to replay, e.g. jjpwrgem-v0.8.1
+        required: true
+        type: string
   pull_request:
     paths:
       - .github/release-targets.json
@@ -82,7 +89,9 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       tag: ${{ steps.plan.outputs.tag }}
+      releases: ${{ steps.plan.outputs.releases }}
       cli: ${{ steps.plan.outputs.cli }}
+      cli_published: ${{ steps.plan.outputs.cli_published }}
       lsp_tag: ${{ steps.plan.outputs.lsp_tag }}
       lsp: ${{ steps.plan.outputs.lsp }}
       vscode: ${{ steps.plan.outputs.vscode }}
@@ -90,9 +99,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - id: plan
-        run: ./scripts/release/plan.sh
+        run: |
+          # a replay checks out the tag, so compare tags against that commit, not the workflow ref
+          GITHUB_SHA=$(git rev-parse HEAD) ./scripts/release/plan.sh
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -119,6 +131,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       # no cache, so release binaries never build from restored state
       - run: |
@@ -154,6 +167,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       # no cache, so release builds never build from restored state
       - run: rustup toolchain install --no-self-update
@@ -179,8 +193,10 @@ jobs:
   releases:
     needs: [release, plan, build, wasm]
     if: >-
-      always() && github.event_name == 'push' && needs.release.result == 'success'
+      always() && github.event_name != 'pull_request'
+      && contains(fromJSON('["success", "skipped"]'), needs.release.result)
       && needs.plan.result == 'success'
+      && (github.event_name == 'workflow_dispatch' || needs.plan.outputs.releases == 'true')
       && contains(fromJSON('["success", "skipped"]'), needs.build.result)
       && contains(fromJSON('["success", "skipped"]'), needs.wasm.result)
     runs-on: ubuntu-latest
@@ -195,6 +211,7 @@ jobs:
           permission-contents: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
         with:
+          ref: ${{ inputs.ref }}
           fetch-depth: 0
           token: ${{ steps.app-token.outputs.token }}
       - uses: ./.github/actions/setup-rust
@@ -216,10 +233,13 @@ jobs:
           pnpm --filter jjpwrgem-vscode run vsce:pack
           mkdir -p assets/jjpwrgem-vscode
           mv npm-packages/jjpwrgem-vscode/jjpwrgem-vscode-*.vsix assets/jjpwrgem-vscode/
-      - run: |
-          for dir in assets/*/; do
-            if [ -d "$dir" ]; then (cd "$dir" && cat ./*.sha256 >sha256.sum); fi
-          done
+      # the script from the workflow ref, so replaying an old tag still uses the fixed one
+      - name: Prepare and check release assets
+        run: |
+          script=$(mktemp)
+          git show "$GITHUB_SHA:scripts/release/prepare-assets.sh" >"$script"
+          bash "$script" assets
+      # sampo keeps a release with assets as a draft until every asset is uploaded
       - uses: bruits/sampo/crates/sampo-github-action@342d0b51261c5bbc6794174a4887e03e3f3a20ce # v0.23.0
         with:
           command: publish
@@ -237,8 +257,8 @@ jobs:
   host-npm:
     needs: [plan, releases]
     if: >-
-      always() && github.event_name == 'push' && needs.plan.outputs.npm == 'true'
-      && needs.releases.result == 'success'
+      always() && github.event_name != 'pull_request' && needs.plan.outputs.npm == 'true'
+      && (needs.plan.outputs.cli_published == 'true' || needs.releases.result == 'success')
     uses: ./.github/workflows/host-npm.yml
     with:
       tag: ${{ needs.plan.outputs.tag }}
