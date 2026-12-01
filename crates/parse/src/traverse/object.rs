@@ -1,4 +1,4 @@
-use core::range::Range;
+use core::{ops::ControlFlow, range::Range};
 
 use crate::{
     ErrorKind, SyntaxOptions,
@@ -66,6 +66,7 @@ enum ObjectState {
     End,
 }
 
+#[derive(Clone, Copy)]
 struct ObjectOffsets {
     open_start: usize,
     delim: usize,
@@ -185,88 +186,49 @@ fn object_error(
     )
 }
 
-#[cold]
-#[inline(never)]
-fn object_recovery(
+#[derive(Clone, Copy)]
+struct ObjectCursor {
     state: ObjectState,
-    found_token: Option<Token>,
-    found_range: Range<usize>,
-    options: SyntaxOptions,
-    text: &str,
-    offsets: &ObjectOffsets,
-) -> raw::Result<(raw::Error, ObjectRecovery)> {
-    let found = found_token.map(|token| TokenWithContext::new(token, found_range));
-    let error = object_error(state, text, offsets, found);
-    let Some(recovery) = state.recover(found, options, offsets) else {
-        return Err(error);
-    };
-    Ok((error.with_repair(recovery.repair()), recovery))
+    offsets: ObjectOffsets,
 }
 
-pub fn parse_object<'a>(
+#[derive(Clone, Copy)]
+struct ObjectStop {
+    cursor: ObjectCursor,
+    found_token: Option<Token>,
+    found_range: Range<usize>,
+}
+
+#[inline]
+fn entries<'a>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
     text: &'a str,
     depth: usize,
     visitor: &mut impl Visitor<'a>,
-) -> raw::Result<Range<usize>> {
-    let Some(TokenWithContext {
-        token: Token::OpenCurlyBrace,
-        range: open_range,
-    }) = tokens.next_token()?
-    else {
-        unreachable!("callers only parse an object after seeing its `{{`");
-    };
-    visitor.on_object_open(open_range);
-    let open_start = open_range.start;
-
-    let mut offsets = ObjectOffsets {
-        open_start,
-        delim: open_start,
-        key: open_start..open_start,
-        last_pair: open_range,
-    };
-    let mut state = ObjectState::KeyOrEnd;
-    let mut pending = None;
-    let close = loop {
-        let found = match pending.take() {
-            Some(ctx) => Some(ctx),
-            None if matches!(state, ObjectState::Colon | ObjectState::Value) => {
-                tokens.peek_token()?.copied()
-            }
-            None => tokens.next_token()?,
+    cursor: ObjectCursor,
+) -> raw::Result<ControlFlow<Close, ObjectStop>> {
+    let ObjectCursor {
+        mut state,
+        mut offsets,
+    } = cursor;
+    loop {
+        let found = if matches!(state, ObjectState::Colon | ObjectState::Value) {
+            tokens.peek_token()?.copied()
+        } else {
+            tokens.next_token()?
         };
         let Some((next, ctx)) = state.process(found, options) else {
             let (found_token, found_range) =
                 found.map_or((None, 0..0), |f| (Some(f.token), f.range));
-            let (error, recovery) =
-                object_recovery(state, found_token, found_range, options, text, &offsets)?;
-            tokens.recover(error);
-            match recovery {
-                ObjectRecovery::MissingComma { found, .. } => {
-                    offsets.delim = found.range.start;
-                    state = ObjectState::Key;
-                    pending = Some(found);
-                }
-                ObjectRecovery::ExtraComma { .. } => {}
-                ObjectRecovery::TrailingComma { found, .. } => {
-                    state = ObjectState::CommaOrEnd;
-                    pending = Some(found);
-                }
-                ObjectRecovery::MissingColon { found, .. } => {
-                    visitor.on_object_key_val_delim();
-                    offsets.last_pair = found.range;
-                    state = ObjectState::Value;
-                }
-                ObjectRecovery::MissingClose { .. }
-                | ObjectRecovery::ClosedByTrailingComma { .. } => {
-                    break Close::Missing { at: tokens.pos() };
-                }
-            }
-            continue;
+            return Ok(ControlFlow::Continue(ObjectStop {
+                cursor: ObjectCursor { state, offsets },
+                found_token,
+                found_range,
+            }));
         };
         match next {
-            ObjectState::End => break Close::Bracket(ctx.range),
+            ObjectState::End => return Ok(ControlFlow::Break(Close::Bracket(ctx.range))),
             ObjectState::Key | ObjectState::KeyOrEnd => {
                 offsets.delim = ctx.range.start;
             }
@@ -289,6 +251,87 @@ pub fn parse_object<'a>(
             }
         }
         state = next;
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn recover_object<'a>(
+    tokens: &mut TokenStream<'a>,
+    options: SyntaxOptions,
+    text: &'a str,
+    visitor: &mut impl Visitor<'a>,
+    stopped: ObjectStop,
+) -> raw::Result<ControlFlow<Close, ObjectCursor>> {
+    let ObjectStop {
+        cursor: ObjectCursor { state, mut offsets },
+        found_token,
+        found_range,
+    } = stopped;
+    let found = found_token.map(|token| TokenWithContext::new(token, found_range));
+    let error = object_error(state, text, &offsets, found);
+    let Some(recovery) = state.recover(found, options, &offsets) else {
+        return Err(error);
+    };
+    tokens.recover(error.with_repair(recovery.repair()));
+    let state = match recovery {
+        ObjectRecovery::MissingComma { found, .. } => {
+            offsets.delim = found.range.start;
+            tokens.unread(found);
+            ObjectState::Key
+        }
+        ObjectRecovery::ExtraComma { .. } => state,
+        ObjectRecovery::TrailingComma { found, .. } => {
+            tokens.unread(found);
+            ObjectState::CommaOrEnd
+        }
+        ObjectRecovery::MissingColon { found, .. } => {
+            visitor.on_object_key_val_delim();
+            offsets.last_pair = found.range;
+            ObjectState::Value
+        }
+        ObjectRecovery::MissingClose { .. } | ObjectRecovery::ClosedByTrailingComma { .. } => {
+            return Ok(ControlFlow::Break(Close::Missing { at: tokens.pos() }));
+        }
+    };
+    Ok(ControlFlow::Continue(ObjectCursor { state, offsets }))
+}
+
+pub fn parse_object<'a>(
+    tokens: &mut TokenStream<'a>,
+    options: SyntaxOptions,
+    text: &'a str,
+    depth: usize,
+    visitor: &mut impl Visitor<'a>,
+) -> raw::Result<Range<usize>> {
+    let Some(TokenWithContext {
+        token: Token::OpenCurlyBrace,
+        range: open_range,
+    }) = tokens.next_token()?
+    else {
+        unreachable!("callers only parse an object after seeing its `{{`");
+    };
+    visitor.on_object_open(open_range);
+    let open_start = open_range.start;
+
+    let mut cursor = ObjectCursor {
+        state: ObjectState::KeyOrEnd,
+        offsets: ObjectOffsets {
+            open_start,
+            delim: open_start,
+            key: open_start..open_start,
+            last_pair: open_range,
+        },
+    };
+    let close = loop {
+        let stopped = match entries(tokens, options, text, depth, visitor, cursor)? {
+            ControlFlow::Break(close) => break close,
+            ControlFlow::Continue(stopped) => stopped,
+        };
+        cursor = match recover_object(tokens, options, text, visitor, stopped)? {
+            ControlFlow::Break(close) => break close,
+            ControlFlow::Continue(next) => next,
+        };
     };
     visitor.on_object_close(close);
 
