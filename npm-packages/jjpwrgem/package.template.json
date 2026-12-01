@@ -7,7 +7,7 @@
   "homepage": "https://github.com/20jasper/jjpwrgem",
   "license": "MIT",
   "author": "",
-  "repository": "https://github.com/20jasper/JJPWRGEM",
+  "repository": "https://github.com/20jasper/jjpwrgem",
   "bin": {
     "jjp": "run-jjp.js"
   },
