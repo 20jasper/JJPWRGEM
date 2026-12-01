@@ -1,7 +1,11 @@
 use std::collections::HashMap;
 
 use gen_lsp_types::Uri;
-use jjpwrgem_parse::{SyntaxOptions, ast::Document, format::FormatSettings};
+use jjpwrgem_parse::{
+    SyntaxOptions,
+    ast::{Document, Parsed},
+    format::FormatSettings,
+};
 
 use crate::{
     lsp_server::req_queue::Outgoing,
@@ -31,9 +35,7 @@ enum Lifecycle {
 }
 
 struct OpenDocument {
-    /// the tree, or the source text when the parse stopped
-    parsed: Result<Document<String>, String>,
-    errors: Vec<jjpwrgem_parse::Error>,
+    parsed: Parsed<String>,
     syntax: SyntaxOptions,
     warned_formatting: bool,
 }
@@ -72,7 +74,7 @@ impl<S: Sink> Backend<S> {
         uri: &Uri,
         f: impl FnOnce(&Document<String>, &Positions<'_>) -> T,
     ) -> Option<T> {
-        let document = self.documents.get(uri)?.parsed.as_ref().ok()?;
+        let document = self.documents.get(uri)?.parsed.document()?;
         let positions = Positions::new(document.source(), self.position_encoding);
         Some(f(document, &positions))
     }
@@ -82,9 +84,10 @@ impl<S: Sink> Backend<S> {
         uri: &Uri,
         f: impl FnOnce(&Document<String>, &Positions<'_>) -> T,
     ) -> Option<T> {
-        if !self.documents.get(uri)?.errors.is_empty() {
+        let Parsed::Valid(document) = &self.documents.get(uri)?.parsed else {
             return None;
-        }
-        self.with_document(uri, f)
+        };
+        let positions = Positions::new(document.source(), self.position_encoding);
+        Some(f(document, &positions))
     }
 }

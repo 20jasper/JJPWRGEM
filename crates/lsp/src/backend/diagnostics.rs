@@ -35,23 +35,24 @@ fn diagnostics_from_error(uri: &Uri, positions: &Positions<'_>, error: &Error) -
 }
 
 /// positions for the document the errors were reported against
-fn error_positions(errors: &[Error], encoding: PositionEncoding) -> Option<Positions<'_>> {
+fn error_positions<'a>(errors: &[&'a Error], encoding: PositionEncoding) -> Option<Positions<'a>> {
     let text = errors.first()?.source_text();
     Some(Positions::new(text, encoding))
 }
 
-fn build_code_actions(
+fn build_code_actions<'a>(
     uri: &Uri,
-    errors: &[Error],
+    errors: impl IntoIterator<Item = &'a Error>,
     requested: Range,
     encoding: PositionEncoding,
 ) -> Vec<CodeActionResponse> {
-    let Some(positions) = error_positions(errors, encoding) else {
+    let errors: Vec<&Error> = errors.into_iter().collect();
+    let Some(positions) = error_positions(&errors, encoding) else {
         return Vec::new();
     };
     let requested_span = positions.span(requested);
     errors
-        .iter()
+        .into_iter()
         .filter(|error| overlaps(*error.range(), requested_span))
         .flat_map(|error| error_code_actions(uri, &positions, error))
         .collect()
@@ -89,16 +90,17 @@ fn error_code_actions(
         .collect()
 }
 
-pub(super) fn diagnostics_for(
+pub(super) fn diagnostics_for<'a>(
     uri: &Uri,
-    errors: &[Error],
+    errors: impl IntoIterator<Item = &'a Error>,
     encoding: PositionEncoding,
 ) -> Vec<Diagnostic> {
-    let Some(positions) = error_positions(errors, encoding) else {
+    let errors: Vec<&Error> = errors.into_iter().collect();
+    let Some(positions) = error_positions(&errors, encoding) else {
         return Vec::new();
     };
     errors
-        .iter()
+        .into_iter()
         .flat_map(|error| diagnostics_from_error(uri, &positions, error))
         .collect()
 }
@@ -110,7 +112,7 @@ impl<S: Sink> Backend<S> {
     ) -> DocumentDiagnosticReport {
         let uri = &params.text_document.uri;
         let items = self.documents.get(uri).map_or_else(Vec::new, |open| {
-            diagnostics_for(uri, &open.errors, self.position_encoding)
+            diagnostics_for(uri, open.parsed.errors(), self.position_encoding)
         });
         DocumentDiagnosticReport::RelatedFullDocumentDiagnosticReport(
             RelatedFullDocumentDiagnosticReport {
@@ -131,7 +133,7 @@ impl<S: Sink> Backend<S> {
         let open = self.documents.get(uri)?;
         Some(build_code_actions(
             uri,
-            &open.errors,
+            open.parsed.errors(),
             params.range,
             self.position_encoding,
         ))
