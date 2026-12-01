@@ -8,7 +8,7 @@ use core::{fmt::Display, iter::Peekable, range::Range};
 pub use lexical::{JsonByte, JsonChar};
 pub use stream::TokenStream;
 
-pub use crate::traverse::Strict;
+pub use crate::recover::Strict;
 
 #[repr(u8)]
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]

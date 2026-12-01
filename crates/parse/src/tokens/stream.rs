@@ -3,6 +3,7 @@ use core::{iter::Peekable, range::Range};
 use crate::{
     ErrorKind, SyntaxOptions,
     error::raw::{self, Repair},
+    recover::Recover,
     tokens::{
         ByteWithContext, BytesWithContext, FALSE, NULL, TRUE, Token, TokenWithContext,
         current_byte_pos,
@@ -10,7 +11,6 @@ use crate::{
         number::{parse_exponent, parse_mantissa},
         string::parse_string,
     },
-    traverse::Recover,
 };
 
 fn skip_whitespace(bytes: &[u8]) -> usize {

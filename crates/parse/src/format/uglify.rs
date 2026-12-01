@@ -4,8 +4,9 @@ use crate::{
     Result, SyntaxOptions,
     ast::Document,
     format::Emitter,
+    recover::Strict,
     tokens::TokenStream,
-    traverse::{Close, Strict, Visitor, parse_tokens, visit_document},
+    traverse::{Close, Visitor, parse_tokens, visit_document},
 };
 
 pub fn uglify_str(json: &str) -> Result<String> {

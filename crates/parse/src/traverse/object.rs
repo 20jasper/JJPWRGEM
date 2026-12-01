@@ -3,8 +3,9 @@ use core::range::Range;
 use crate::{
     ErrorKind, SyntaxOptions,
     error::raw::{self, CommaKind, Repair},
+    recover::Recover,
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
-    traverse::{Close, Recover, Visitor, parse_tokens_at_depth, punctuation_at},
+    traverse::{Close, Visitor, parse_tokens_at_depth, punctuation_at},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -6,6 +6,7 @@ use core::range::Range;
 use crate::{
     ErrorKind, SyntaxOptions,
     error::raw::{self, Repair},
+    recover::Recover,
     tokens::{ErrorToken, Token, TokenStream, TokenWithContext, byte_range, lexical::JsonByte},
     traverse::{array::parse_array, object::parse_object},
 };
@@ -32,35 +33,6 @@ pub trait Visitor<'a> {
 }
 
 const MAX_DEPTH: usize = 128;
-
-pub trait Recover {
-    fn recover(&mut self, error: raw::Error) -> raw::Result<()>;
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct Strict;
-
-impl Recover for Strict {
-    #[inline]
-    fn recover(&mut self, error: raw::Error) -> raw::Result<()> {
-        Err(error)
-    }
-}
-
-impl<R: Recover> Recover for &mut R {
-    #[inline]
-    fn recover(&mut self, error: raw::Error) -> raw::Result<()> {
-        (**self).recover(error)
-    }
-}
-
-impl Recover for Vec<raw::Error> {
-    #[inline]
-    fn recover(&mut self, error: raw::Error) -> raw::Result<()> {
-        self.push(error);
-        Ok(())
-    }
-}
 
 pub fn parse_tokens<'a>(
     tokens: &mut TokenStream<'a, impl Recover>,
@@ -236,7 +208,7 @@ pub(crate) fn visit_value<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{SyntaxOptions, ast::Document};
+    use crate::{SyntaxOptions, ast::Document, recover::Strict};
 
     #[derive(Debug, PartialEq, Eq)]
     enum Event {

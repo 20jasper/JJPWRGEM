@@ -5,8 +5,9 @@ use visitor::AstVisitor;
 use crate::{
     Error, Node, Result, SyntaxOptions,
     error::raw,
+    recover::{Recover, Strict},
     tokens::TokenStream,
-    traverse::{Recover, Strict, parse_tokens},
+    traverse::parse_tokens,
 };
 
 pub(crate) const QUOTE_LEN: usize = 1;

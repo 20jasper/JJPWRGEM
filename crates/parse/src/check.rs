@@ -3,8 +3,9 @@ use core::range::Range;
 use crate::{
     Error, Result, SyntaxOptions,
     error::raw,
+    recover::Strict,
     tokens::TokenStream,
-    traverse::{Close, Strict, Visitor, parse_tokens},
+    traverse::{Close, Visitor, parse_tokens},
 };
 
 #[derive(Debug)]
