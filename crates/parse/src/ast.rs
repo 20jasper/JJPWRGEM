@@ -121,7 +121,7 @@ pub struct Document<S> {
 }
 
 /// the outcome of [`Document::parse`].
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Parsed<S> {
     Valid(Document<S>),
     /// a document built after recovering from `errors`.
