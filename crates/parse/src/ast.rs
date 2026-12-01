@@ -134,6 +134,13 @@ pub enum Parsed<S> {
 }
 
 impl<S: AsRef<str>> Parsed<S> {
+    pub fn source(&self) -> &str {
+        match self {
+            Self::Valid(document) | Self::Recovered { document, .. } => document.source(),
+            Self::Failed { source, .. } => source.as_ref(),
+        }
+    }
+
     pub fn into_source(self) -> S {
         match self {
             Self::Valid(document) | Self::Recovered { document, .. } => document.into_source(),

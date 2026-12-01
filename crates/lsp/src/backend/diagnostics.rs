@@ -34,22 +34,14 @@ fn diagnostics_from_error(uri: &Uri, positions: &Positions<'_>, error: &Error) -
     }]
 }
 
-/// positions for the document the errors were reported against
-fn error_positions<'a>(errors: &[&'a Error], encoding: PositionEncoding) -> Option<Positions<'a>> {
-    let text = errors.first()?.source_text();
-    Some(Positions::new(text, encoding))
-}
-
 fn build_code_actions<'a>(
     uri: &Uri,
+    text: &str,
     errors: impl IntoIterator<Item = &'a Error>,
     requested: Range,
     encoding: PositionEncoding,
 ) -> Vec<CodeActionResponse> {
-    let errors: Vec<&Error> = errors.into_iter().collect();
-    let Some(positions) = error_positions(&errors, encoding) else {
-        return Vec::new();
-    };
+    let positions = Positions::new(text, encoding);
     let requested_span = positions.span(requested);
     errors
         .into_iter()
@@ -92,13 +84,11 @@ fn error_code_actions(
 
 pub(super) fn diagnostics_for<'a>(
     uri: &Uri,
+    text: &str,
     errors: impl IntoIterator<Item = &'a Error>,
     encoding: PositionEncoding,
 ) -> Vec<Diagnostic> {
-    let errors: Vec<&Error> = errors.into_iter().collect();
-    let Some(positions) = error_positions(&errors, encoding) else {
-        return Vec::new();
-    };
+    let positions = Positions::new(text, encoding);
     errors
         .into_iter()
         .flat_map(|error| diagnostics_from_error(uri, &positions, error))
@@ -112,7 +102,12 @@ impl<S: Sink> Backend<S> {
     ) -> DocumentDiagnosticReport {
         let uri = &params.text_document.uri;
         let items = self.documents.get(uri).map_or_else(Vec::new, |open| {
-            diagnostics_for(uri, open.parsed.errors(), self.position_encoding)
+            diagnostics_for(
+                uri,
+                open.parsed.source(),
+                open.parsed.errors(),
+                self.position_encoding,
+            )
         });
         DocumentDiagnosticReport::RelatedFullDocumentDiagnosticReport(
             RelatedFullDocumentDiagnosticReport {
@@ -133,6 +128,7 @@ impl<S: Sink> Backend<S> {
         let open = self.documents.get(uri)?;
         Some(build_code_actions(
             uri,
+            open.parsed.source(),
             open.parsed.errors(),
             params.range,
             self.position_encoding,
@@ -162,18 +158,17 @@ mod tests {
 
     #[test]
     fn valid_json_produces_no_diagnostics() {
-        let diagnostics = diagnostics_for(
-            &dummy_uri(),
-            &errors(r#"{"a": 1}"#),
-            PositionEncoding::Utf16,
-        );
+        let text = r#"{"a": 1}"#;
+        let diagnostics =
+            diagnostics_for(&dummy_uri(), text, &errors(text), PositionEncoding::Utf16);
         assert_eq!(diagnostics, Vec::new());
     }
 
     #[test]
     fn invalid_json_produces_error_diagnostic() {
+        let text = r#"{"a": }"#;
         let diagnostics =
-            diagnostics_for(&dummy_uri(), &errors(r#"{"a": }"#), PositionEncoding::Utf16);
+            diagnostics_for(&dummy_uri(), text, &errors(text), PositionEncoding::Utf16);
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].severity, Some(DiagnosticSeverity::Error));
         assert_eq!(diagnostics[0].source.as_deref(), Some(SOURCE));
@@ -181,19 +176,19 @@ mod tests {
 
     #[test]
     fn every_comma_mistake_is_a_diagnostic() {
-        let diagnostics = diagnostics_for(
-            &dummy_uri(),
-            &errors(r#"{"a": 1 "b": 2,, "c": 3,}"#),
-            PositionEncoding::Utf16,
-        );
+        let text = r#"{"a": 1 "b": 2,, "c": 3,}"#;
+        let diagnostics =
+            diagnostics_for(&dummy_uri(), text, &errors(text), PositionEncoding::Utf16);
         assert_eq!(diagnostics.len(), 3);
     }
 
     #[test]
     fn trailing_comma_produces_code_action() {
+        let text = r#"{"a": 1,}"#;
         let actions = build_code_actions(
             &dummy_uri(),
-            &errors(r#"{"a": 1,}"#),
+            text,
+            &errors(text),
             everything(),
             PositionEncoding::Utf16,
         );
@@ -205,21 +200,29 @@ mod tests {
         let text = r#"{"a": 1,, "b": 2,}"#;
         let all = build_code_actions(
             &dummy_uri(),
+            text,
             &errors(text),
             everything(),
             PositionEncoding::Utf16,
         );
         let second = Range::new(Position::new(0, 17), Position::new(0, 17));
-        let only_second =
-            build_code_actions(&dummy_uri(), &errors(text), second, PositionEncoding::Utf16);
+        let only_second = build_code_actions(
+            &dummy_uri(),
+            text,
+            &errors(text),
+            second,
+            PositionEncoding::Utf16,
+        );
         assert_eq!((all.len(), only_second.len()), (2, 1));
     }
 
     #[test]
     fn valid_json_produces_no_code_actions() {
+        let text = r#"{"a": 1}"#;
         let actions = build_code_actions(
             &dummy_uri(),
-            &errors(r#"{"a": 1}"#),
+            text,
+            &errors(text),
             everything(),
             PositionEncoding::Utf16,
         );
@@ -229,6 +232,7 @@ mod tests {
     fn preferred(text: &str) -> Vec<Option<bool>> {
         build_code_actions(
             &dummy_uri(),
+            text,
             &errors(text),
             everything(),
             PositionEncoding::Utf16,
