@@ -15,7 +15,10 @@ const COMMENT_MESSAGE: &str = "comments are not allowed in json";
 #[case::slashes_in_string(r#"["// not a comment", 2]"#)]
 fn jsonc_accepts_line_comments(#[case] json: &str) {
     assert_eq!(validate_str(json, SyntaxOptions::JSONC), []);
-    assert_eq!(Document::parse(json, SyntaxOptions::JSONC).errors, []);
+    assert_eq!(
+        Document::parse(json, SyntaxOptions::JSONC).errors().count(),
+        0
+    );
 }
 
 #[rstest]

@@ -113,10 +113,18 @@ impl<S: Sink> Backend<S> {
         text: String,
         syntax: SyntaxOptions,
     ) -> (Result<Document<String>, String>, Vec<jjpwrgem_parse::Error>) {
-        let Parsed {
-            document: parsed,
-            errors,
-        } = Document::parse(text, syntax);
+        let (parsed, errors) = match Document::parse(text, syntax) {
+            Parsed::Valid(document) => (Ok(document), Vec::new()),
+            Parsed::Recovered { document, errors } => (Ok(document), errors),
+            Parsed::Failed {
+                source,
+                mut errors,
+                fatal,
+            } => {
+                errors.push(fatal);
+                (Err(source), errors)
+            }
+        };
         if !self.client_pulls_diagnostics {
             let diagnostics = diagnostics_for(uri, &errors, self.position_encoding);
             self.publish_diagnostics(uri.clone(), diagnostics);

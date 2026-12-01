@@ -119,6 +119,20 @@ impl Error {
     }
 }
 
+pub(crate) fn attach_shared_source_with_fatal(
+    errors: Vec<Error>,
+    fatal: Error,
+    text: &str,
+) -> (Vec<super::Error>, super::Error) {
+    let text: Arc<str> = Arc::from(text);
+    let name: Arc<str> = Arc::from(STDIN);
+    let errors = errors
+        .into_iter()
+        .map(|raw| raw.with_shared_source(Arc::clone(&text), Arc::clone(&name)))
+        .collect();
+    (errors, fatal.with_shared_source(text, name))
+}
+
 pub(crate) fn attach_shared_source(errors: Vec<Error>, text: &str) -> Vec<super::Error> {
     if errors.is_empty() {
         return Vec::new();
