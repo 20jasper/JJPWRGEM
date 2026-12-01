@@ -66,6 +66,19 @@ fn a_dot_without_digits_is_one_error() {
 }
 
 #[rstest]
+#[case::letter("[1.x]", false)]
+#[case::string(r#"[1."a"]"#, true)]
+fn a_dot_before_another_token_is_recovered_then_that_token_is_reported(
+    #[case] source: &str,
+    #[case] recovered: bool,
+) {
+    let (doc, errors) = Document::parse_tolerant(source, SyntaxOptions::JSON);
+    assert_eq!(errors.len(), 2);
+    assert!(errors[0].to_string().contains("digit"));
+    assert_eq!(doc.is_ok(), recovered);
+}
+
+#[rstest]
 #[case(r#"{"a":[1,2],"b":{"c":null}}"#)]
 #[case("[1,2,3]")]
 #[case(r#""text""#)]

@@ -290,7 +290,7 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
             ErrorKind::UnexpectedLeadingZero { extra, .. } => {
                 vec![Patch::new("remove the leading zeros", *extra, source, "").safe()]
             }
-            ErrorKind::ExpectedDigitAfterDot { dot_range, .. } if error.repair.is_some() => {
+            ErrorKind::ExpectedDigitAfterDot { dot_range, .. } => {
                 vec![
                     Patch::new(
                         INSERT_FRACTION_PLACEHOLDER_DIGIT_HELP,
@@ -353,7 +353,6 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                 }
             },
 
-            ErrorKind::ExpectedDigitAfterDot { .. } => Vec::new(),
             ErrorKind::UnexpectedCharacter(_) => Vec::new(),
             ErrorKind::ExpectedHexDigit { .. } => Vec::new(),
             ErrorKind::InvalidEncoding(_) => Vec::new(),

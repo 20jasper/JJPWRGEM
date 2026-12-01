@@ -8,6 +8,8 @@ use core::{fmt::Display, iter::Peekable, range::Range};
 pub use lexical::{JsonByte, JsonChar};
 pub use stream::TokenStream;
 
+pub use crate::traverse::Strict;
+
 #[repr(u8)]
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum Token {
@@ -257,7 +259,7 @@ mod tests {
     use crate::{ErrorKind, SyntaxOptions, error::raw};
 
     fn str_to_tokens(s: &str) -> raw::Result<Vec<TokenWithContext>> {
-        stream::TokenStream::new(s, SyntaxOptions::JSON).collect()
+        stream::TokenStream::new(s, SyntaxOptions::JSON, Strict).collect()
     }
 
     fn ctx(token: Token, range: Range<usize>) -> TokenWithContext {

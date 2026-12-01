@@ -335,7 +335,7 @@ mod tests {
 
         let mut from_tokens: RecordingVisitor = RecordingVisitor::default();
         parse_tokens(
-            &mut TokenStream::new(json, SyntaxOptions::JSON),
+            &mut TokenStream::new(json, SyntaxOptions::JSON, Strict),
             SyntaxOptions::JSON,
             json,
             true,

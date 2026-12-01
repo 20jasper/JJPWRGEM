@@ -10,7 +10,7 @@ use crate::{
         number::{parse_exponent, parse_mantissa},
         string::parse_string,
     },
-    traverse::{Recover, Strict},
+    traverse::Recover,
 };
 
 fn skip_whitespace(bytes: &[u8]) -> usize {
@@ -235,19 +235,17 @@ impl Iterator for TokenStreamInner<'_> {
 }
 
 #[derive(Debug, Clone)]
-pub struct TokenStream<'a, Sink = Strict> {
+pub struct TokenStream<'a, Sink> {
     inner: TokenStreamInner<'a>,
     cached: Option<TokenWithContext>,
     sink: Sink,
 }
 
-impl<'a> TokenStream<'a> {
-    pub fn new(s: &'a str, options: SyntaxOptions) -> Self {
-        Self::new_at_range(s, 0..s.len(), options, Strict)
-    }
-}
-
 impl<'a, Sink: Recover> TokenStream<'a, Sink> {
+    pub fn new(s: &'a str, options: SyntaxOptions, sink: Sink) -> Self {
+        Self::new_at_range(s, 0..s.len(), options, sink)
+    }
+
     pub(crate) fn new_at_range(
         full_source: &'a str,
         range: Range<usize>,

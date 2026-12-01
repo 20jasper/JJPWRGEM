@@ -4,7 +4,7 @@ use crate::{
     Error, Result, SyntaxOptions,
     error::raw,
     tokens::TokenStream,
-    traverse::{Close, Visitor, parse_tokens},
+    traverse::{Close, Strict, Visitor, parse_tokens},
 };
 
 #[derive(Debug)]
@@ -40,7 +40,7 @@ impl<'a> Visitor<'a> for NoopVisitor {
 pub fn validate_str(json: &str, options: SyntaxOptions) -> Result<()> {
     let mut visitor = NoopVisitor;
     parse_tokens(
-        &mut TokenStream::new(json, options),
+        &mut TokenStream::new(json, options, Strict),
         options,
         json,
         true,
@@ -54,7 +54,7 @@ pub fn validate_str_tolerant(json: &str, options: SyntaxOptions) -> Vec<Error> {
     let mut errors: Vec<raw::Error> = Vec::new();
     let mut visitor = NoopVisitor;
     let result = parse_tokens(
-        &mut TokenStream::new_at_range(json, 0..json.len(), options, &mut errors),
+        &mut TokenStream::new(json, options, &mut errors),
         options,
         json,
         true,

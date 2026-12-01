@@ -8,7 +8,7 @@ use jjpwrgem_parse::{
     SyntaxOptions,
     ast::Document,
     format::{LineEnding, prettify_document_into, uglify_str},
-    tokens::TokenStream,
+    tokens::{Strict, TokenStream},
 };
 
 const CITM: &str = include_str!("../data/citm_catalog.json");
@@ -84,7 +84,7 @@ fn bench_prettify_ast(doc: Document<&'static str>) -> String {
 #[bench::canada(CANADA)]
 #[bench::twitter(TWITTER)]
 fn bench_tokens_plain(json: &'static str) {
-    TokenStream::new(black_box(json), SyntaxOptions::JSON).for_each(|token| {
+    TokenStream::new(black_box(json), SyntaxOptions::JSON, Strict).for_each(|token| {
         black_box(token.unwrap());
     })
 }
