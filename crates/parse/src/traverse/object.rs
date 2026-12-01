@@ -228,7 +228,7 @@ pub fn parse_object<'a>(
     };
     let mut state = ObjectState::KeyOrEnd;
     let mut pending = None;
-    while state != ObjectState::End {
+    let close = loop {
         let found = match pending.take() {
             Some(ctx) => Some(ctx),
             None if matches!(state, ObjectState::Colon | ObjectState::Value) => {
@@ -260,15 +260,13 @@ pub fn parse_object<'a>(
                 }
                 ObjectRecovery::MissingClose { .. }
                 | ObjectRecovery::ClosedByTrailingComma { .. } => {
-                    let at = tokens.pos();
-                    visitor.on_object_close(Close::Missing { at });
-                    return Ok(open_start..at);
+                    break Close::Missing { at: tokens.pos() };
                 }
             }
             continue;
         };
         match next {
-            ObjectState::End => visitor.on_object_close(Close::Bracket(ctx.range)),
+            ObjectState::End => break Close::Bracket(ctx.range),
             ObjectState::Key | ObjectState::KeyOrEnd => {
                 offsets.delim = ctx.range.start;
             }
@@ -292,7 +290,8 @@ pub fn parse_object<'a>(
             }
         }
         state = next;
-    }
+    };
+    visitor.on_object_close(close);
 
     Ok(open_start..tokens.pos())
 }

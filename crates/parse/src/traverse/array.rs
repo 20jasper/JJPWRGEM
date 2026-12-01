@@ -202,7 +202,7 @@ pub fn parse_array<'a>(
     let mut delim = open_start;
     let mut prev_item_end = None;
     let mut state = ArrayState::ValueOrEnd;
-    while state != ArrayState::End {
+    let close = loop {
         let peeked = tokens.peek_token()?.copied();
         let Some((next, ctx)) = state.process(peeked, options) else {
             let (error, recovery) = array_recovery(
@@ -226,9 +226,7 @@ pub fn parse_array<'a>(
                 ArrayRecovery::TrailingComma { .. } => state = ArrayState::CommaOrEnd,
                 ArrayRecovery::MissingClose { .. }
                 | ArrayRecovery::ClosedByTrailingComma { .. } => {
-                    let at = tokens.pos();
-                    visitor.on_array_close(Close::Missing { at });
-                    return Ok(open_start..at);
+                    break Close::Missing { at: tokens.pos() };
                 }
             }
             continue;
@@ -236,7 +234,7 @@ pub fn parse_array<'a>(
         match next {
             ArrayState::End => {
                 tokens.next_token()?;
-                visitor.on_array_close(Close::Bracket(ctx.range));
+                break Close::Bracket(ctx.range);
             }
             ArrayState::Value | ArrayState::ValueOrEnd => {
                 tokens.next_token()?;
@@ -251,7 +249,8 @@ pub fn parse_array<'a>(
             }
         }
         state = next;
-    }
+    };
+    visitor.on_array_close(close);
 
     Ok(open_start..tokens.pos())
 }
