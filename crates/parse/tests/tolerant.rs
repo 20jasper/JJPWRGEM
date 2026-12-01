@@ -102,6 +102,40 @@ fn reports_every_error_in_one_pass(
     assert_eq!(parsed.document().is_some(), recovered);
 }
 
+fn assert_in_source_order(errors: &[jjpwrgem_parse::Error]) {
+    let starts: Vec<usize> = errors.iter().map(|e| e.range().start).collect();
+    assert!(starts.is_sorted(), "{starts:?}");
+}
+
+#[rstest]
+#[case::recovered_commas("[1 2 3]")]
+#[case::recovered_then_fatal(r#"{"a":1 "b":2,, "c":}"#)]
+#[case::nested_recovered(r#"{"a":[1 2,{"b":1 "c":2}],"d":{"e":1 "f":2}}"#)]
+#[case::unclosed_with_comma_mistakes(r#"{"a" 1 "b":[1,,2"#)]
+fn errors_are_in_source_order(#[case] source: &str) {
+    let parsed = Document::parse(source, SyntaxOptions::JSON);
+    let errors: Vec<_> = parsed.errors().cloned().collect();
+    assert!(errors.len() > 1);
+    assert_in_source_order(&errors);
+    assert_in_source_order(&jjpwrgem_parse::validate_str(source, SyntaxOptions::JSON).unwrap_err());
+}
+
+#[test]
+fn failed_parse_ends_with_the_fatal_error() {
+    let source = r#"{"a":1 "b":2,, "c":}"#;
+    let parsed = Document::parse(source, SyntaxOptions::JSON);
+    let Parsed::Failed { errors, .. } = parsed else {
+        panic!("expected a failed parse");
+    };
+    let (fatal, recovered) = errors.split_last().unwrap();
+    assert_eq!(recovered.len(), 2);
+    assert!(
+        recovered
+            .iter()
+            .all(|error| error.range().start <= fatal.range().start)
+    );
+}
+
 fn span_of(node: Node<'_>) -> std::ops::Range<usize> {
     let span = node.span();
     span.start..span.end

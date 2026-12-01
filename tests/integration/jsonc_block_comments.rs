@@ -1,7 +1,7 @@
 use jjpwrgem_parse::{SyntaxOptions, ast::Document, format::uglify_document, validate_str};
 use rstest::rstest;
 
-use crate::common::apply_first_patch;
+use crate::common::{IntoOnlyError, apply_first_patch};
 
 const COMMENT_MESSAGE: &str = "comments are not allowed in json";
 const UNTERMINATED_MESSAGE: &str = "block comment is never closed";
@@ -58,7 +58,7 @@ fn json_rejects_block_comments(#[case] json: &str) {
     let error = Document::parse(json, SyntaxOptions::JSON)
         .into_result()
         .unwrap_err()
-        .remove(0);
+        .into_only_error();
     assert_eq!(error.message(), COMMENT_MESSAGE, "input: {json:?}");
 }
 
@@ -75,7 +75,7 @@ fn nested_comment_ends_at_first_close() {
     let error = Document::parse("[/* /* */ */ 1]", SyntaxOptions::JSONC)
         .into_result()
         .unwrap_err()
-        .remove(0);
+        .into_only_error();
     assert_eq!(
         error.message(),
         "unexpected character `*`. expected start of a json value"
@@ -92,7 +92,7 @@ fn jsonc_rejects_unterminated_comment(#[case] json: &str) {
     let error = Document::parse(json, SyntaxOptions::JSONC)
         .into_result()
         .unwrap_err()
-        .remove(0);
+        .into_only_error();
     assert_eq!(error.message(), UNTERMINATED_MESSAGE, "input: {json:?}");
     assert_eq!(
         *error.range(),
@@ -107,7 +107,7 @@ fn json_rejects_unterminated_comment(#[case] json: &str) {
     let error = Document::parse(json, SyntaxOptions::JSON)
         .into_result()
         .unwrap_err()
-        .remove(0);
+        .into_only_error();
     assert_eq!(error.message(), UNTERMINATED_MESSAGE, "input: {json:?}");
     assert_eq!(
         *error.range(),
@@ -127,7 +127,7 @@ fn jsonc_rejects_hash_comments(#[case] json: &str) {
     let error = Document::parse(json, SyntaxOptions::JSONC)
         .into_result()
         .unwrap_err()
-        .remove(0);
+        .into_only_error();
     assert_eq!(
         error.message(),
         "unexpected character `#`. expected start of a json value",

@@ -1,7 +1,7 @@
 use jjpwrgem_parse::{SyntaxOptions, ast::Document, validate_str};
 use rstest::rstest;
 
-use crate::common::apply_first_patch;
+use crate::common::{IntoOnlyError, apply_first_patch};
 
 const COMMENT_MESSAGE: &str = "comments are not allowed in json";
 
@@ -31,7 +31,7 @@ fn json_rejects_line_comments(#[case] json: &str) {
     let error = Document::parse(json, SyntaxOptions::JSON)
         .into_result()
         .unwrap_err()
-        .remove(0);
+        .into_only_error();
     assert_eq!(error.message(), COMMENT_MESSAGE, "input: {json:?}");
 }
 
@@ -53,7 +53,7 @@ fn rejected_line_comment_range_excludes_line_ending(
     let error = Document::parse(json, SyntaxOptions::JSON)
         .into_result()
         .unwrap_err()
-        .remove(0);
+        .into_only_error();
     assert_eq!(error.message(), COMMENT_MESSAGE, "input: {json:?}");
     assert_eq!(*error.range(), range.into(), "input: {json:?}");
 }

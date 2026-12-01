@@ -7,6 +7,20 @@ use std::{
 
 use jjpwrgem_parse::{SyntaxOptions, ast::Document, diagnostics::Patch};
 
+pub trait IntoOnlyError {
+    fn into_only_error(self) -> jjpwrgem_parse::Error;
+}
+
+impl IntoOnlyError for Vec<jjpwrgem_parse::Error> {
+    #[track_caller]
+    fn into_only_error(self) -> jjpwrgem_parse::Error {
+        let Ok([error]) = <[_; 1]>::try_from(self) else {
+            panic!("expected exactly one error");
+        };
+        error
+    }
+}
+
 macro_rules! fixture_tuple {
     ($const:ident) => {
         (stringify!($const), $const)
