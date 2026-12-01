@@ -19,6 +19,18 @@ jobs:
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
+      - name: Check the cli release is published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          state=$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null || echo missing)
+          if [ "$state" != false ]; then
+            echo "release $TAG is $state, so its binaries are not downloadable yet" >&2
+            exit 1
+          fi
+
       # script from the triggering ref so replays of old tags use the current one
       - name: Checkout packing script
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
