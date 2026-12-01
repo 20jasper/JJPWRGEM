@@ -3,7 +3,7 @@ use core::range::Range;
 use visitor::AstVisitor;
 
 use crate::{
-    Error, Node, Results, SyntaxOptions, error::raw, tokens::TokenStream, traverse::parse_tokens,
+    Error, Node, Result, SyntaxOptions, error::raw, tokens::TokenStream, traverse::parse_tokens,
 };
 
 pub(crate) const QUOTE_LEN: usize = 1;
@@ -120,19 +120,20 @@ pub struct Document<S> {
 /// the outcome of [`Document::parse`].
 #[derive(Debug)]
 pub enum Parsed<S> {
-    /// the source parsed with no errors.
     Valid(Document<S>),
-    /// a document was built after recovering from `errors`, which is always non-empty.
+    /// a document built after recovering from `errors`.
     Recovered {
         document: Document<S>,
         errors: Vec<Error>,
     },
-    /// a fatal error, the last of `errors` which is always non-empty, stopped parsing.
-    Failed { source: S, errors: Vec<Error> },
+    /// stopped at a fatal error, the last of `errors`.
+    Failed {
+        source: S,
+        errors: Vec<Error>,
+    },
 }
 
 impl<S: AsRef<str>> Parsed<S> {
-    /// the source text, however the parse ended.
     pub fn into_source(self) -> S {
         match self {
             Self::Valid(document) | Self::Recovered { document, .. } => document.into_source(),
@@ -142,15 +143,13 @@ impl<S: AsRef<str>> Parsed<S> {
 }
 
 impl<S> Parsed<S> {
-    /// the document when there are no errors, otherwise every error.
-    pub fn into_result(self) -> Results<Document<S>> {
+    pub fn into_result(self) -> Result<Document<S>> {
         match self {
             Self::Valid(document) => Ok(document),
             Self::Recovered { errors, .. } | Self::Failed { errors, .. } => Err(errors),
         }
     }
 
-    /// the document, when one could be built.
     pub fn document(&self) -> Option<&Document<S>> {
         match self {
             Self::Valid(document) | Self::Recovered { document, .. } => Some(document),
@@ -158,7 +157,7 @@ impl<S> Parsed<S> {
         }
     }
 
-    /// every error in source order.
+    /// in source order.
     pub fn errors(&self) -> impl Iterator<Item = &Error> {
         match self {
             Self::Valid(_) => [].iter(),
@@ -168,7 +167,7 @@ impl<S> Parsed<S> {
 }
 
 impl<S: AsRef<str>> Document<S> {
-    /// parses `source`, recovering past errors to report all of them.
+    /// recovers past errors to report all of them.
     pub fn parse(source: S, options: SyntaxOptions) -> Parsed<S> {
         let text = source.as_ref();
         let (result, errors) = parse_at_with(text, 0..text.len(), options);

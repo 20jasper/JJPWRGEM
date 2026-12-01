@@ -1,5 +1,5 @@
 use crate::{
-    Results, SyntaxOptions,
+    Result, SyntaxOptions,
     ast::{Value, parse_at_with},
     error::raw,
     format::{LineEnding, uglify_str_into},
@@ -13,7 +13,7 @@ pub struct JsonlinesDocument<S> {
 
 impl<S: AsRef<str>> JsonlinesDocument<S> {
     // jsonlines[impl utf8] — `S: AsRef<str>` is always valid UTF-8 in Rust.
-    pub fn parse(source: S) -> Results<Self> {
+    pub fn parse(source: S) -> Result<Self> {
         let text = source.as_ref();
         // jsonlines[impl end-of-file]
         let text = text.strip_suffix('\n').unwrap_or(text);
@@ -57,11 +57,11 @@ impl<S: AsRef<str>> JsonlinesDocument<S> {
     }
 }
 
-pub fn parse(source: &str) -> Results<JsonlinesDocument<&str>> {
+pub fn parse(source: &str) -> Result<JsonlinesDocument<&str>> {
     JsonlinesDocument::parse(source)
 }
 
-pub fn format(source: &str, line_ending: LineEnding) -> Results<String> {
+pub fn format(source: &str, line_ending: LineEnding) -> Result<String> {
     let text = source.strip_suffix('\n').unwrap_or(source);
     let mut lines = text.split('\n');
 

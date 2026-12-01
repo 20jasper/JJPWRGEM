@@ -48,7 +48,7 @@ pub fn parse_tokens_checked<'a>(
     options: SyntaxOptions,
     text: &'a str,
     visitor: &mut impl Visitor<'a>,
-) -> crate::Results<Range<usize>> {
+) -> crate::Result<Range<usize>> {
     let result = parse_tokens(tokens, options, text, true, visitor);
     let mut errors = tokens.take_errors();
     match result {

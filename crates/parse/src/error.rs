@@ -7,10 +7,8 @@ use crate::tokens::{
     ErrorToken, JsonCharOption, Token, TokenOption, TokenWithContext, lexical::JsonChar,
 };
 
-pub type Result<T> = std::result::Result<T, Error>;
-
-/// a result that carries every error, never an empty list.
-pub type Results<T> = std::result::Result<T, Vec<Error>>;
+/// carries every error, never an empty list.
+pub type Result<T> = std::result::Result<T, Vec<Error>>;
 
 #[derive(Debug, PartialEq, Eq, Display, Clone)]
 pub enum ErrorKind {
