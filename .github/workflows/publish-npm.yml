@@ -8,14 +8,6 @@ on:
         required: false
         type: string
         default: ""
-      dry_run:
-        description: Pass --dry-run to npm publish
-        required: false
-        type: boolean
-        default: false
-    secrets:
-      NPM_TOKEN:
-        required: true
 
 permissions:
   contents: none
@@ -25,8 +17,6 @@ jobs:
   publish:
     name: Publish npm package
     runs-on: ubuntu-latest
-    env:
-      DRY_RUN: ${{ inputs.dry_run }}
     steps:
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -62,9 +52,4 @@ jobs:
             prerelease=${version#*-}
             args+=(--tag "${prerelease%%.*}")
           fi
-          if [ "$DRY_RUN" = "true" ]; then
-            args+=(--dry-run)
-          fi
           npm publish "${args[@]}" "${tarball}"
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -146,7 +146,7 @@ jobs:
         env:
           GLIBC: ${{ matrix.glibc }}
       - run: ./scripts/release/package.sh "$TARGET"
-      - if: github.event_name == 'push'
+      - if: contains(fromJSON('["push", "workflow_dispatch"]'), github.event_name)
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: out/jjpwrgem-*
@@ -178,11 +178,11 @@ jobs:
             LICENSE crates/lsp/readme.md crates/lsp/CHANGELOG.md target/wasm/jjpwrgem_lsp*
         env:
           LSP_TAG: ${{ needs.plan.outputs.lsp_tag }}
-      - if: github.event_name == 'push'
+      - if: contains(fromJSON('["push", "workflow_dispatch"]'), github.event_name)
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: out/jjpwrgem-*
-      - if: github.event_name == 'push'
+      - if: contains(fromJSON('["push", "workflow_dispatch"]'), github.event_name)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-jjpwrgem-lsp
@@ -193,7 +193,7 @@ jobs:
   releases:
     needs: [release, plan, build, wasm]
     if: >-
-      always() && github.event_name != 'pull_request'
+      always() && contains(fromJSON('["push", "workflow_dispatch"]'), github.event_name)
       && contains(fromJSON('["success", "skipped"]'), needs.release.result)
       && needs.plan.result == 'success'
       && (github.event_name == 'workflow_dispatch' || needs.plan.outputs.releases == 'true')
@@ -202,6 +202,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      attestations: read
     steps:
       - id: app-token
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
@@ -246,6 +247,13 @@ jobs:
           github-token: ${{ steps.app-token.outputs.token }}
           create-github-release: true
           release-assets: assets/{{crate}}/*
+      # GitHub attests every immutable release; check it before marking it latest
+      - if: needs.plan.outputs.cli == 'true'
+        name: Verify the release attestation
+        run: gh release verify "$TAG" --repo "$GITHUB_REPOSITORY"
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
       # sampo leaves the latest release to GitHub, which picks whichever was published last
       - if: needs.plan.outputs.cli == 'true'
         run: gh release edit "$TAG" --latest
@@ -257,7 +265,8 @@ jobs:
   host-npm:
     needs: [plan, releases]
     if: >-
-      always() && github.event_name != 'pull_request' && needs.plan.outputs.npm == 'true'
+      always() && contains(fromJSON('["push", "workflow_dispatch"]'), github.event_name)
+      && needs.plan.outputs.npm == 'true'
       && (needs.plan.outputs.cli_published == 'true' || needs.releases.result == 'success')
     uses: ./.github/workflows/host-npm.yml
     with:
@@ -270,7 +279,5 @@ jobs:
     uses: ./.github/workflows/publish-npm.yml
     with:
       tag: ${{ needs.plan.outputs.tag }}
-    secrets:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     permissions:
       id-token: write

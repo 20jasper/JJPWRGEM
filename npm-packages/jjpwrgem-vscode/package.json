@@ -33,8 +33,8 @@
     "test": "vscode-test",
     "vsce:ls": "vsce ls",
     "vsce:pack": "vsce package --no-dependencies",
-    "vsce:publish": "vsce publish --no-dependencies",
-    "ovsx:publish": "ovsx publish --no-dependencies"
+    "vsce:publish": "vsce publish --no-dependencies --oidc",
+    "ovsx:publish": "ovsx publish --no-dependencies --trusted-publishing"
   },
   "dependencies": { "vscode-languageclient": "^11.0.0" },
   "devDependencies": {

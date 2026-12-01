@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Prepare the release assets in $1: checksum anything built without a sidecar,
-# write a sha256.sum per package, and fail before any release is created if an
-# expected asset is missing.
+# Prepare the release assets in $1: checksum anything built without a sidecar
+# and fail before any release is created if an expected asset is missing.
+# GitHub reports a digest for every asset, and mise reads the sidecars.
 set -euo pipefail
 shopt -s nullglob
 
@@ -25,6 +25,9 @@ done
 
 failed=false
 for dir in "$assets"/*/; do
+  # sha256.sum is no longer published; don't let a stale one get uploaded
+  rm -f "$dir/sha256.sum"
+
   files=("$dir"*)
   if [ ${#files[@]} -eq 0 ]; then
     echo "$dir has no assets" >&2
@@ -32,18 +35,10 @@ for dir in "$assets"/*/; do
     continue
   fi
 
-  sums=("$dir"*.sha256)
-  if [ ${#sums[@]} -eq 0 ]; then
-    echo "$dir has no checksums" >&2
-    failed=true
-  else
-    cat "${sums[@]}" >"$dir/sha256.sum"
-  fi
-
   for file in "${files[@]}"; do
     base=$(basename "$file")
     case $base in
-      *.sha256 | sha256.sum) continue ;;
+      *.sha256) continue ;;
     esac
     if [ ! -e "$file.sha256" ]; then
       echo "missing checksum for $file" >&2
