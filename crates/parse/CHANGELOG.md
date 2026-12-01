@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## 0.16.0 — 2026-12-01
+
+### Added
+
+- [0893627](https://github.com/20jasper/JJPWRGEM/commit/08936274d0a683059f99a5877776d4f127083451) add a `Node` view that carries its document, so invalid indexing is impossible. provides accessors like `as_str` and `kind` for exhaustive matching
+- [3e26054](https://github.com/20jasper/JJPWRGEM/commit/3e2605490b3f2afdbc4702cc0ac2d3cc88ad09a3) add patch applicability so safe fixes can be told apart.
+- [99dd8fd](https://github.com/20jasper/JJPWRGEM/commit/99dd8fde68f1e0f339fcfcc10a6402f42c89fd39) recover from missing colons, unclosed objects and arrays, and extra closing brackets.
+- [e531a6b](https://github.com/20jasper/JJPWRGEM/commit/e531a6b40624bb8c9c768cc82d267fd0e070074d) parsing keeps going past missing, doubled and trailing commas and collects every error.
+- [d630908](https://github.com/20jasper/JJPWRGEM/commit/d6309089c32a5a5eae0e3d456b7887bb8e3fe3ea) add `Document::is_closed` to tell whether recovery had to close a container.
+- [4c71c7e](https://github.com/20jasper/JJPWRGEM/commit/4c71c7e005b97a00772ae3b9348c6251584cd6ca) suggest inserting a missing comma between array items and removing a leading comma.
+- [e063070](https://github.com/20jasper/JJPWRGEM/commit/e0630703268c9fce34e02d4bbfbf583970b51b19) add settings and choice enum macros to define agnostic settings structs with rust like syntax.
+
+### Changed
+
+- [0893627](https://github.com/20jasper/JJPWRGEM/commit/08936274d0a683059f99a5877776d4f127083451) `Document::root` returns a `Node` instead of a `Value`.
+- [9cac948](https://github.com/20jasper/JJPWRGEM/commit/9cac9485d98f3e79ea00206c0cde3170e4cb7a33) share one copy of the source text between the errors of a parse.
+- [e063070](https://github.com/20jasper/JJPWRGEM/commit/e0630703268c9fce34e02d4bbfbf583970b51b19) move `CheckParser` and `CheckInputSettings` to the cli, take an optional short flag in `Spec::shorthand`, and add a string setting kind.
+- [6cf7ee7](https://github.com/20jasper/JJPWRGEM/commit/6cf7ee70a1081429898d985ea7c23f40dbc77e13) report every error in a jsonlines document instead of stopping at the first.
+- [6cf7ee7](https://github.com/20jasper/JJPWRGEM/commit/6cf7ee70a1081429898d985ea7c23f40dbc77e13) `Result::Err` now holds a `Vec<Error>`. `Document::parse` returns `Parsed`, which is valid, recovered with errors, or failed.
+
+### Performance
+
+- [6cf7ee7](https://github.com/20jasper/JJPWRGEM/commit/6cf7ee70a1081429898d985ea7c23f40dbc77e13) check jsonlines input without building a document for every line.
+- [e969816](https://github.com/20jasper/JJPWRGEM/commit/e969816bc6c57d122f15f4fd929f461649d5a5b8) preallocate the output buffer for uglification. — Thanks @codspeed[bot]!
+- [54750b7](https://github.com/20jasper/JJPWRGEM/commit/54750b7ddeaa8861f3316ccda80e0afa981e34c2) mark error paths as cold and don't inline them, so parsing valid json is faster. — Thanks @codspeed[bot]!
+- [95ccb04](https://github.com/20jasper/JJPWRGEM/commit/95ccb0469f2f68bf4649ac3800b0e0b0ce79c250) pull recovery into a fallback path.
+
+### Removed
+
+- [0893627](https://github.com/20jasper/JJPWRGEM/commit/08936274d0a683059f99a5877776d4f127083451) remove `Value`, `Key`, `ObjectEntries` and `quoted` from the public API, use `Node` instead.
+
 ## 0.15.0 — 2026-11-25
 
 ### Changed

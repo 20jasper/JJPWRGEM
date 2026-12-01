@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## 0.8.1 — 2026-12-01
+
+### Performance
+
+- [6cf7ee7](https://github.com/20jasper/JJPWRGEM/commit/6cf7ee70a1081429898d985ea7c23f40dbc77e13) check jsonlines input without building a document for every line.
+- [e969816](https://github.com/20jasper/JJPWRGEM/commit/e969816bc6c57d122f15f4fd929f461649d5a5b8) preallocate the output buffer for uglification. — Thanks @codspeed[bot]!
+- [54750b7](https://github.com/20jasper/JJPWRGEM/commit/54750b7ddeaa8861f3316ccda80e0afa981e34c2) mark error paths as cold and don't inline them, so parsing valid json is faster. — Thanks @codspeed[bot]!
+- [95ccb04](https://github.com/20jasper/JJPWRGEM/commit/95ccb0469f2f68bf4649ac3800b0e0b0ce79c250) pull recovery into a fallback path.
+
+### Added
+
+- [99dd8fd](https://github.com/20jasper/JJPWRGEM/commit/99dd8fde68f1e0f339fcfcc10a6402f42c89fd39) recover from missing colons, unclosed objects and arrays, and extra closing brackets.
+- [e531a6b](https://github.com/20jasper/JJPWRGEM/commit/e531a6b40624bb8c9c768cc82d267fd0e070074d) parsing keeps going past missing, doubled and trailing commas and collects every error.
+
+### Changed
+
+- [4c71c7e](https://github.com/20jasper/JJPWRGEM/commit/4c71c7e005b97a00772ae3b9348c6251584cd6ca) report every comma mistake in a document instead of stopping at the first.
+- [6cf7ee7](https://github.com/20jasper/JJPWRGEM/commit/6cf7ee70a1081429898d985ea7c23f40dbc77e13) report every error in a jsonlines document instead of stopping at the first.
+
 ## 0.8.0 — 2026-11-25
 
 ### Added
