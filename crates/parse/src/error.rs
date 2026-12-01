@@ -7,7 +7,6 @@ use crate::tokens::{
     ErrorToken, JsonCharOption, Token, TokenOption, TokenWithContext, lexical::JsonChar,
 };
 
-/// carries every error, never an empty list.
 pub type Result<T> = std::result::Result<T, Vec<Error>>;
 
 #[derive(Debug, PartialEq, Eq, Display, Clone)]
