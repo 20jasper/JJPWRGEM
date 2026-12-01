@@ -129,7 +129,9 @@ mod tests {
     use crate::range::PositionEncoding;
 
     fn parse(text: &str) -> Document<String> {
-        Document::parse(text.to_owned(), SyntaxOptions::JSON).expect("valid json")
+        Document::parse(text.to_owned(), SyntaxOptions::JSON)
+            .into_result()
+            .expect("valid json")
     }
 
     #[rstest]

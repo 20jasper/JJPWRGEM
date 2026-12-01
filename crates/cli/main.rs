@@ -20,8 +20,7 @@ use std::{
 
 pub use error::{Error, Result};
 use jjpwrgem_parse::{
-    SyntaxOptions, diagnostics::Diagnostic, format::FormatRequest, format_str,
-    validate_str_tolerant,
+    SyntaxOptions, diagnostics::Diagnostic, format::FormatRequest, format_str, validate_str,
 };
 use jjpwrgem_ui::{Color, Style};
 
@@ -110,17 +109,16 @@ fn format_input(json: &str, style: Style, request: &FormatRequest) -> Output {
     match format_str(json, request) {
         Ok(result) => Output::success(result),
         Err(error) => match request {
-            FormatRequest::Json(_) => Output::failure_diagnostics(
-                &validate_str_tolerant(json, SyntaxOptions::JSON),
-                style,
-            ),
+            FormatRequest::Json(_) => {
+                Output::failure_diagnostics(&validate_str(json, SyntaxOptions::JSON), style)
+            }
             FormatRequest::Jsonlines(_) => Output::failure_diagnostics(&[error], style),
         },
     }
 }
 
 pub fn check(json: &str, style: Style, syntax: SyntaxOptions) -> Output {
-    match validate_str_tolerant(json, syntax).as_slice() {
+    match validate_str(json, syntax).as_slice() {
         [] => Output::success(""),
         errors => Output::failure_diagnostics(errors, style),
     }

@@ -86,6 +86,7 @@ fn parse_result(item: Node<'_>) -> Result<BenchmarkResult> {
 
 fn parse_benchmark_results(raw: &str) -> Result<Vec<BenchmarkResult>> {
     let doc = Document::parse(raw, SyntaxOptions::JSON)
+        .into_result()
         .map_err(|err| anyhow!("failed to parse JSON with jjpwrgem parser: {err}"))?;
     let root = as_object(doc.root(), "benchmark data")?;
 

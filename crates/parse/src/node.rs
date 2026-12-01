@@ -336,7 +336,9 @@ mod tests {
     use crate::SyntaxOptions;
 
     fn parse(json: &str) -> Document<&str> {
-        Document::parse(json, SyntaxOptions::JSON).unwrap()
+        Document::parse(json, SyntaxOptions::JSON)
+            .into_result()
+            .unwrap()
     }
 
     fn name(kind: &Kind<'_>) -> &'static str {

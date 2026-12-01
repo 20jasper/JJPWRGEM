@@ -326,7 +326,9 @@ mod tests {
         )
         .unwrap();
 
-        let doc = Document::parse(json, SyntaxOptions::JSON).unwrap();
+        let doc = Document::parse(json, SyntaxOptions::JSON)
+            .into_result()
+            .unwrap();
         let mut from_ast = RecordingVisitor::default();
         visit_document(&doc, &mut from_ast);
 

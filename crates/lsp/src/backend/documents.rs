@@ -1,5 +1,9 @@
 use gen_lsp_types::*;
-use jjpwrgem_parse::{SyntaxOptions, ast::Document, format::FormatSettings};
+use jjpwrgem_parse::{
+    SyntaxOptions,
+    ast::{Document, Parsed},
+    format::FormatSettings,
+};
 use serde_json::Value;
 
 use crate::{
@@ -109,7 +113,10 @@ impl<S: Sink> Backend<S> {
         text: String,
         syntax: SyntaxOptions,
     ) -> (Result<Document<String>, String>, Vec<jjpwrgem_parse::Error>) {
-        let (parsed, errors) = Document::parse_tolerant(text, syntax);
+        let Parsed {
+            document: parsed,
+            errors,
+        } = Document::parse(text, syntax);
         if !self.client_pulls_diagnostics {
             let diagnostics = diagnostics_for(uri, &errors, self.position_encoding);
             self.publish_diagnostics(uri.clone(), diagnostics);

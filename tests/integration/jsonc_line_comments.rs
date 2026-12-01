@@ -14,8 +14,8 @@ const COMMENT_MESSAGE: &str = "comments are not allowed in json";
 #[case::crlf_line_ending("[1,\r\n// c\r\n2]")]
 #[case::slashes_in_string(r#"["// not a comment", 2]"#)]
 fn jsonc_accepts_line_comments(#[case] json: &str) {
-    assert_eq!(validate_str(json, SyntaxOptions::JSONC), Ok(()));
-    assert!(Document::parse(json, SyntaxOptions::JSONC).is_ok());
+    assert_eq!(validate_str(json, SyntaxOptions::JSONC), []);
+    assert_eq!(Document::parse(json, SyntaxOptions::JSONC).errors, []);
 }
 
 #[rstest]
@@ -25,14 +25,16 @@ fn jsonc_accepts_line_comments(#[case] json: &str) {
 #[case::cr_line_ending("[1,\r// c\r2]")]
 #[case::crlf_line_ending("[1,\r\n// c\r\n2]")]
 fn json_rejects_line_comments(#[case] json: &str) {
-    let error = Document::parse(json, SyntaxOptions::JSON).unwrap_err();
+    let error = Document::parse(json, SyntaxOptions::JSON)
+        .into_result()
+        .unwrap_err();
     assert_eq!(error.message(), COMMENT_MESSAGE, "input: {json:?}");
 }
 
 #[test]
 fn json_accepts_slashes_in_string() {
     let json = r#"["// not a comment", 2]"#;
-    assert!(Document::parse(json, SyntaxOptions::JSON).is_ok());
+    assert_eq!(validate_str(json, SyntaxOptions::JSON), []);
 }
 
 // jsonc[verify line-ending]
@@ -44,7 +46,9 @@ fn rejected_line_comment_range_excludes_line_ending(
     #[case] json: &str,
     #[case] range: std::ops::Range<usize>,
 ) {
-    let error = Document::parse(json, SyntaxOptions::JSON).unwrap_err();
+    let error = Document::parse(json, SyntaxOptions::JSON)
+        .into_result()
+        .unwrap_err();
     assert_eq!(error.message(), COMMENT_MESSAGE, "input: {json:?}");
     assert_eq!(*error.range(), range.into(), "input: {json:?}");
 }

@@ -29,7 +29,9 @@ fn branch_sim_config() -> LibraryBenchmarkConfig {
 #[bench::canada(CANADA)]
 #[bench::twitter(TWITTER)]
 fn bench_deser(json: &'static str) -> Document<&'static str> {
-    Document::parse(black_box(json), SyntaxOptions::JSON).unwrap()
+    Document::parse(black_box(json), SyntaxOptions::JSON)
+        .into_result()
+        .unwrap()
 }
 
 fn setup_citm_line_comments() -> &'static str {
@@ -46,7 +48,9 @@ fn setup_citm_block_comments() -> &'static str {
 #[bench::citm_line(setup = setup_citm_line_comments)]
 #[bench::citm_block(setup = setup_citm_block_comments)]
 fn bench_deser_jsonc(json: &'static str) -> Document<&'static str> {
-    Document::parse(black_box(json), SyntaxOptions::JSONC).unwrap()
+    Document::parse(black_box(json), SyntaxOptions::JSONC)
+        .into_result()
+        .unwrap()
 }
 
 #[library_benchmark]
@@ -58,15 +62,21 @@ fn bench_uglify_tokens(json: &'static str) -> String {
 }
 
 fn setup_citm_ast() -> Document<&'static str> {
-    Document::parse(CITM, SyntaxOptions::JSON).unwrap()
+    Document::parse(CITM, SyntaxOptions::JSON)
+        .into_result()
+        .unwrap()
 }
 
 fn setup_canada_ast() -> Document<&'static str> {
-    Document::parse(CANADA, SyntaxOptions::JSON).unwrap()
+    Document::parse(CANADA, SyntaxOptions::JSON)
+        .into_result()
+        .unwrap()
 }
 
 fn setup_twitter_ast() -> Document<&'static str> {
-    Document::parse(TWITTER, SyntaxOptions::JSON).unwrap()
+    Document::parse(TWITTER, SyntaxOptions::JSON)
+        .into_result()
+        .unwrap()
 }
 
 #[library_benchmark]

@@ -117,26 +117,32 @@ pub struct Document<S> {
     unclosed: Vec<usize>,
 }
 
-impl<S: AsRef<str>> Document<S> {
-    pub fn parse(source: S, options: SyntaxOptions) -> Result<Self> {
-        let root = {
-            let text = source.as_ref();
-            parse_at(text, 0..text.len(), options)
-                .map_err(|raw| raw.with_source(text))?
-                .root
-        };
-        Ok(Self {
-            source,
-            root,
-            unclosed: Vec::new(),
-        })
-    }
+/// the outcome of [`Document::parse`]: every error found, and the document when one could be built.
+///
+/// `document` is `Err` with the untouched source only when a fatal error prevented building one.
+#[derive(Debug)]
+pub struct Parsed<S> {
+    pub document: std::result::Result<Document<S>, S>,
+    pub errors: Vec<Error>,
+}
 
-    /// returns `Document` on success and `S` on failure to avoid consuming it
-    pub fn parse_tolerant(
-        source: S,
-        options: SyntaxOptions,
-    ) -> (std::result::Result<Self, S>, Vec<Error>) {
+impl<S> Parsed<S> {
+    /// the document when there are no errors, otherwise the first error.
+    pub fn into_result(self) -> Result<Document<S>> {
+        match self.document {
+            Ok(document) if self.errors.is_empty() => Ok(document),
+            _ => Err(self
+                .errors
+                .into_iter()
+                .next()
+                .expect("a document is missing only because of an error")),
+        }
+    }
+}
+
+impl<S: AsRef<str>> Document<S> {
+    /// parses `source`, recovering past errors to report all of them.
+    pub fn parse(source: S, options: SyntaxOptions) -> Parsed<S> {
         let text = source.as_ref();
         let (result, mut errors) = parse_at_with(text, 0..text.len(), options);
         let parsed = match result {
@@ -147,17 +153,15 @@ impl<S: AsRef<str>> Document<S> {
             }
         };
         let errors = raw::attach_shared_source(errors, text);
-        match parsed {
-            Some((root, unclosed)) => (
-                Ok(Self {
-                    source,
-                    root,
-                    unclosed,
-                }),
-                errors,
-            ),
-            None => (Err(source), errors),
-        }
+        let document = match parsed {
+            Some((root, unclosed)) => Ok(Self {
+                source,
+                root,
+                unclosed,
+            }),
+            None => Err(source),
+        };
+        Parsed { document, errors }
     }
 
     pub fn is_closed(&self, node: Node<'_>) -> bool {
@@ -412,6 +416,7 @@ mod visitor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::validate_str;
 
     // jsonc[verify trailing-commas]
     #[rstest::rstest]
@@ -429,8 +434,8 @@ mod tests {
             trailing_commas: true,
             ..SyntaxOptions::JSON
         };
-        assert_eq!(Document::parse(json, options).is_ok(), allowed);
-        assert!(Document::parse(json, SyntaxOptions::JSON).is_err());
+        assert_eq!(validate_str(json, options).is_empty(), allowed);
+        assert_ne!(validate_str(json, SyntaxOptions::JSON), []);
     }
 
     fn range_of(source: &str, needle: &str) -> Range<usize> {
@@ -448,7 +453,9 @@ mod tests {
 
     #[test]
     fn empty_object() {
-        let doc = Document::parse("{}", SyntaxOptions::JSON).unwrap();
+        let doc = Document::parse("{}", SyntaxOptions::JSON)
+            .into_result()
+            .unwrap();
         assert_eq!(
             doc.root_value(),
             &Value::Object(0..2, ObjectEntries::default())
@@ -458,7 +465,9 @@ mod tests {
     #[test]
     fn one_key_value_pair() {
         let json = r#"{"hi":"bye"}"#;
-        let doc = Document::parse(json, SyntaxOptions::JSON).unwrap();
+        let doc = Document::parse(json, SyntaxOptions::JSON)
+            .into_result()
+            .unwrap();
         assert_eq!(
             doc.root_value(),
             &make_obj(vec![("hi", Value::String(range_of(json, "bye")))], json)
@@ -467,7 +476,9 @@ mod tests {
 
     #[test]
     fn traverse_is_preorder() {
-        let doc = Document::parse(r#"{"a": [1, {"b": 2}], "c": 3}"#, SyntaxOptions::JSON).unwrap();
+        let doc = Document::parse(r#"{"a": [1, {"b": 2}], "c": 3}"#, SyntaxOptions::JSON)
+            .into_result()
+            .unwrap();
         let slices = doc
             .root()
             .traverse()
@@ -489,7 +500,9 @@ mod tests {
     #[test]
     fn path_at_follows_the_offset_down_to_the_innermost_value() {
         let source = r#"{"a": [10, {"bb": 2}]}"#;
-        let doc = Document::parse(source, SyntaxOptions::JSON).unwrap();
+        let doc = Document::parse(source, SyntaxOptions::JSON)
+            .into_result()
+            .unwrap();
         let path = |needle: &str, shift: usize| {
             doc.root_value()
                 .path_at(source.find(needle).unwrap() + shift)
@@ -520,14 +533,18 @@ mod tests {
                 "rust": {primitive}
             }}"#
         );
-        let doc = Document::parse(&json, SyntaxOptions::JSON).unwrap();
+        let doc = Document::parse(&json, SyntaxOptions::JSON)
+            .into_result()
+            .unwrap();
         let want = make_obj(vec![("rust", expected(&json))], &json);
         assert_eq!(doc.root_value(), &want);
     }
 
     #[rstest_reuse::apply(primitive_template)]
     fn primitives(#[case] json: &str, #[case] expected: fn(&str) -> Value) {
-        let doc = Document::parse(json, SyntaxOptions::JSON).unwrap();
+        let doc = Document::parse(json, SyntaxOptions::JSON)
+            .into_result()
+            .unwrap();
         assert_eq!(doc.root_value(), &expected(json));
     }
 }

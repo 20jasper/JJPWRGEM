@@ -56,8 +56,10 @@ fn suite_dir() -> PathBuf {
 
 fn accepts(schema: &Value, data: &Value) -> Result<bool, String> {
     let schema_doc = Document::parse(schema.to_string(), SyntaxOptions::JSON)
+        .into_result()
         .map_err(|e| format!("schema text failed to parse: {e:?}"))?;
     let data_doc = Document::parse(data.to_string(), SyntaxOptions::JSON)
+        .into_result()
         .map_err(|e| format!("data text failed to parse: {e:?}"))?;
     let schema = Schema::parse(&schema_doc).map_err(|e| format!("schema rejected: {e:?}"))?;
     Ok(validate(&data_doc, &schema).is_ok())

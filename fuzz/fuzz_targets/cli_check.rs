@@ -21,11 +21,8 @@ fuzz_target!(|data: &[u8]| {
         Ok(s) => s,
     };
 
-    match validate_str(s, SyntaxOptions::JSON) {
-        Ok(()) => {}
-        Err(err) => {
-            let _ = style.render_diagnostic(Diagnostic::from(&err));
-        }
+    for err in validate_str(s, SyntaxOptions::JSON) {
+        let _ = style.render_diagnostic(Diagnostic::from(&err));
     }
 
     match prettify_str(s, 80, LineEnding::Lf) {

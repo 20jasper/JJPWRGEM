@@ -74,7 +74,9 @@ mod tests {
     use super::*;
 
     fn doc(json: &str) -> Document<&str> {
-        Document::parse(json, SyntaxOptions::JSON).unwrap()
+        Document::parse(json, SyntaxOptions::JSON)
+            .into_result()
+            .unwrap()
     }
 
     // r[verify json-schema-v7.type.primitive]

@@ -14,7 +14,7 @@ pub mod tokens;
 mod tokens;
 mod traverse;
 
-pub use check::{validate_str, validate_str_tolerant};
+pub use check::validate_str;
 pub use node::{Array, Items, Kind, Member, Members, Node, Number, Object, Str};
 
 pub use crate::error::{Error, ErrorKind, Result};

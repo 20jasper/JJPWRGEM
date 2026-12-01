@@ -140,7 +140,7 @@ impl<S: Sink> Backend<S> {
 
 #[cfg(test)]
 mod tests {
-    use jjpwrgem_parse::{SyntaxOptions, validate_str_tolerant};
+    use jjpwrgem_parse::{SyntaxOptions, validate_str};
 
     use super::*;
 
@@ -149,7 +149,7 @@ mod tests {
     }
 
     fn errors(text: &str) -> Vec<Error> {
-        validate_str_tolerant(text, SyntaxOptions::JSON)
+        validate_str(text, SyntaxOptions::JSON)
     }
 
     fn everything() -> Range {

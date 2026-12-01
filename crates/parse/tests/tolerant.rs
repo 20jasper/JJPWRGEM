@@ -1,6 +1,6 @@
 use jjpwrgem_parse::{
     Kind, Node, SyntaxOptions,
-    ast::Document,
+    ast::{Document, Parsed},
     diagnostics::{Applicability, Patch},
 };
 use rstest::rstest;
@@ -46,7 +46,10 @@ fn shape(node: Node<'_>) -> String {
 #[case(r#"{"a" 1 "b":[1 2"#, r"{a:1,b:[1,2]}")]
 #[case(r#"{"a" 1,, "b":[1,,2]}]"#, r"{a:1,b:[1,2]}")]
 fn recovered_input_leaves_the_intended_tree(#[case] source: &str, #[case] expected: &str) {
-    let (doc, errors) = Document::parse_tolerant(source, SyntaxOptions::JSON);
+    let Parsed {
+        document: doc,
+        errors,
+    } = Document::parse(source, SyntaxOptions::JSON);
     assert_ne!(errors, []);
     assert_eq!(
         shape(doc.expect("every error should be recovered").root()),
@@ -59,8 +62,11 @@ fn recovered_input_leaves_the_intended_tree(#[case] source: &str, #[case] expect
 #[case("[1,2,3]")]
 #[case(r#""text""#)]
 fn valid_input_parses_the_same_with_no_errors(#[case] source: &str) {
-    let (doc, errors) = Document::parse_tolerant(source, SyntaxOptions::JSON);
-    assert_eq!(doc.ok(), Document::parse(source, SyntaxOptions::JSON).ok());
+    let Parsed {
+        document: doc,
+        errors,
+    } = Document::parse(source, SyntaxOptions::JSON);
+    assert!(doc.is_ok());
     assert_eq!(errors, []);
 }
 
@@ -98,7 +104,10 @@ fn reports_every_error_in_one_pass(
     #[case] error_count: usize,
     #[case] recovered: bool,
 ) {
-    let (doc, errors) = Document::parse_tolerant(source, options);
+    let Parsed {
+        document: doc,
+        errors,
+    } = Document::parse(source, options);
     assert_eq!(errors.len(), error_count);
     assert_eq!(doc.is_ok(), recovered);
 }
@@ -123,13 +132,13 @@ fn recovered_container_ends_at_end_of_input(
     #[case] options: SyntaxOptions,
     #[case] span: std::ops::Range<usize>,
 ) {
-    let (doc, _) = Document::parse_tolerant(source, options);
+    let doc = Document::parse(source, options).document;
     assert_eq!(span_of(doc.expect("recovered").root()), span);
 }
 
 #[test]
 fn nested_unclosed_containers_end_together() {
-    let (doc, _) = Document::parse_tolerant(r#"{"a":[1"#, SyntaxOptions::JSON);
+    let doc = Document::parse(r#"{"a":[1"#, SyntaxOptions::JSON).document;
     let doc = doc.expect("recovered");
     assert_eq!(span_of(doc.root()), 0..7);
     let inner = doc.root().as_object().and_then(|object| object.get("a"));
@@ -141,7 +150,7 @@ fn nested_unclosed_containers_end_together() {
 #[case::missing_closes(r#"{"a" 1 "b":[1 2,{"c" null"#)]
 #[case::leading_comma(r#"{,"a":[,1,2]}"#)]
 fn applying_every_first_safe_patch_yields_valid_json(#[case] source: &str) {
-    let errors = jjpwrgem_parse::validate_str_tolerant(source, SyntaxOptions::JSON);
+    let errors = jjpwrgem_parse::validate_str(source, SyntaxOptions::JSON);
     assert_ne!(errors, []);
     let mut patches: Vec<_> = errors
         .iter()
@@ -157,14 +166,9 @@ fn applying_every_first_safe_patch_yields_valid_json(#[case] source: &str) {
     for patch in &patches {
         fixed.replace_range(patch.span.start..patch.span.end, &patch.replacement);
     }
-    assert_eq!(
-        jjpwrgem_parse::validate_str_tolerant(&fixed, SyntaxOptions::JSON),
-        []
-    );
-    assert!(
-        Document::parse(&fixed, SyntaxOptions::JSON).is_ok(),
-        "{fixed}"
-    );
+    let reparsed = Document::parse(&fixed, SyntaxOptions::JSON);
+    assert_eq!(reparsed.errors, []);
+    assert!(reparsed.document.is_ok(), "{fixed}");
 }
 
 #[rstest]
@@ -175,7 +179,7 @@ fn applying_every_first_safe_patch_yields_valid_json(#[case] source: &str) {
 #[case("[[1]]", &[true, true, true])]
 #[case(r#"{"a":[1]}"#, &[true, true, true])]
 fn is_closed(#[case] source: &str, #[case] expected: &[bool]) {
-    let (document, _) = Document::parse_tolerant(source, SyntaxOptions::JSON);
+    let document = Document::parse(source, SyntaxOptions::JSON).document;
     let document = document.unwrap();
     let closed: Vec<bool> = document
         .root()
