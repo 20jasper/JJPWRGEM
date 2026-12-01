@@ -2,7 +2,7 @@ use core::{iter::Peekable, range::Range};
 
 use crate::{
     ErrorKind, SyntaxOptions,
-    error::raw,
+    error::raw::{self, Repair},
     tokens::{
         ByteWithContext, BytesWithContext, FALSE, NULL, TRUE, Token, TokenWithContext,
         current_byte_pos,
@@ -61,19 +61,37 @@ fn block_comment_len(rest: &[u8]) -> Option<usize> {
 }
 
 #[derive(Debug, Clone)]
-struct TokenStreamInner<'a> {
+struct TokenStreamInner<'a, Sink> {
     input: &'a str,
     pos: usize,
     comments: Comments,
+    sink: Sink,
 }
 
-impl<'a> TokenStreamInner<'a> {
-    fn new_at_range(full_source: &'a str, range: Range<usize>, comments: Comments) -> Self {
+impl<'a, Sink: Recover> TokenStreamInner<'a, Sink> {
+    fn new_at_range(
+        full_source: &'a str,
+        range: Range<usize>,
+        comments: Comments,
+        sink: Sink,
+    ) -> Self {
         Self {
             input: &full_source[..range.end],
             pos: range.start,
             comments,
+            sink,
         }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn recover_dot(&mut self, error: raw::Error, start: usize) -> raw::Result<TokenWithContext> {
+        let Some(Repair::RemoveDot { at }) = error.repair() else {
+            return Err(error);
+        };
+        self.pos = at + 1;
+        self.sink.recover(error)?;
+        Ok(TokenWithContext::new(Token::Mantissa, start..at))
     }
 
     #[inline]
@@ -181,7 +199,7 @@ impl<'a> TokenStreamInner<'a> {
     }
 }
 
-impl Iterator for TokenStreamInner<'_> {
+impl<Sink: Recover> Iterator for TokenStreamInner<'_, Sink> {
     type Item = raw::Result<TokenWithContext>;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -196,7 +214,10 @@ impl Iterator for TokenStreamInner<'_> {
 
             let token = match ctx.as_byte() {
                 b'"' => self.lex_with(parse_string),
-                b'0'..=b'9' | b'-' => self.lex_with(parse_mantissa),
+                b'0'..=b'9' | b'-' => match self.lex_with(parse_mantissa) {
+                    Ok(token) => Ok(token),
+                    Err(err) => self.recover_dot(err, ctx.0),
+                },
                 b'e' | b'E' => {
                     match self.parse_with_bytes(|input, bytes| {
                         bytes.next();
@@ -236,9 +257,8 @@ impl Iterator for TokenStreamInner<'_> {
 
 #[derive(Debug, Clone)]
 pub struct TokenStream<'a, Sink> {
-    inner: TokenStreamInner<'a>,
+    inner: TokenStreamInner<'a, Sink>,
     cached: Option<TokenWithContext>,
-    sink: Sink,
 }
 
 impl<'a, Sink: Recover> TokenStream<'a, Sink> {
@@ -258,26 +278,14 @@ impl<'a, Sink: Recover> TokenStream<'a, Sink> {
             Comments::Reject
         };
         Self {
-            inner: TokenStreamInner::new_at_range(full_source, range, comments),
+            inner: TokenStreamInner::new_at_range(full_source, range, comments, sink),
             cached: None,
-            sink,
         }
     }
 
     #[inline]
     pub(crate) fn recover(&mut self, error: raw::Error) -> raw::Result<()> {
-        self.sink.recover(error)
-    }
-
-    #[cold]
-    #[inline(never)]
-    fn lexical_error(&mut self, error: raw::Error) -> raw::Result<TokenWithContext> {
-        let Some(resume) = error.resume() else {
-            return Err(error);
-        };
-        self.inner.pos = resume.pos;
-        self.sink.recover(error)?;
-        Ok(resume.token)
+        self.inner.sink.recover(error)
     }
 
     #[inline]
@@ -290,7 +298,7 @@ impl<'a, Sink: Recover> TokenStream<'a, Sink> {
         if self.cached.is_none() {
             match self.inner.next() {
                 Some(Ok(token)) => self.cached = Some(token),
-                Some(Err(err)) => self.cached = Some(self.lexical_error(err)?),
+                Some(Err(err)) => return Err(err),
                 None => return Ok(None),
             }
         }
@@ -312,9 +320,6 @@ impl<Sink: Recover> Iterator for TokenStream<'_, Sink> {
     type Item = raw::Result<TokenWithContext>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        match self.inner.next() {
-            Some(Err(error)) => Some(self.lexical_error(error)),
-            other => other,
-        }
+        self.inner.next()
     }
 }

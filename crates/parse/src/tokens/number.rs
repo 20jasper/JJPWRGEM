@@ -2,7 +2,7 @@ use core::{iter::Peekable, range::Range};
 
 use crate::{
     ErrorKind,
-    error::raw::{self, Repair, Resume},
+    error::raw::{self, Repair},
     tokens::{
         ByteWithContext, CharWithContext, Token, TokenWithContext, byte_range, current_byte_pos,
         lexical::JsonByte,
@@ -113,10 +113,6 @@ fn dot_without_digits_error(input: &str, start: usize, at: usize) -> raw::Error 
         input,
     )
     .with_repair(Repair::RemoveDot { at: dot })
-    .with_resume(Resume {
-        pos: at,
-        token: TokenWithContext::new(Token::Mantissa, start..dot),
-    })
 }
 
 /// `at` is the digit that follows the leading zero at `at - 1`.
