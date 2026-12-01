@@ -14,7 +14,7 @@ impl Recover for Strict {
     }
 }
 
-impl<Sink: Recover> Recover for &mut Sink {
+impl<R: Recover> Recover for &mut R {
     #[inline]
     fn recover(&mut self, error: raw::Error) -> raw::Result<()> {
         (**self).recover(error)

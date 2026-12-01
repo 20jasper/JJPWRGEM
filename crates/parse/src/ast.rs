@@ -202,11 +202,11 @@ fn parse_at_with<'a>(
     full_source: &'a str,
     range: Range<usize>,
     options: SyntaxOptions,
-    sink: &mut impl Recover,
+    recover: &mut impl Recover,
 ) -> raw::Result<Document<&'a str>> {
     let mut ast = AstVisitor::new();
     parse_tokens(
-        &mut TokenStream::new_at_range(full_source, range, options, sink),
+        &mut TokenStream::new_at_range(full_source, range, options, recover),
         options,
         full_source,
         true,

@@ -61,25 +61,25 @@ fn block_comment_len(rest: &[u8]) -> Option<usize> {
 }
 
 #[derive(Debug, Clone)]
-struct TokenStreamInner<'a, Sink> {
+struct TokenStreamInner<'a, R> {
     input: &'a str,
     pos: usize,
     comments: Comments,
-    sink: Sink,
+    recover: R,
 }
 
-impl<'a, Sink: Recover> TokenStreamInner<'a, Sink> {
+impl<'a, R: Recover> TokenStreamInner<'a, R> {
     fn new_at_range(
         full_source: &'a str,
         range: Range<usize>,
         comments: Comments,
-        sink: Sink,
+        recover: R,
     ) -> Self {
         Self {
             input: &full_source[..range.end],
             pos: range.start,
             comments,
-            sink,
+            recover,
         }
     }
 
@@ -90,7 +90,7 @@ impl<'a, Sink: Recover> TokenStreamInner<'a, Sink> {
             return Err(error);
         };
         self.pos = at + 1;
-        self.sink.recover(error)?;
+        self.recover.recover(error)?;
         Ok(TokenWithContext::new(Token::Mantissa, start..at))
     }
 
@@ -199,7 +199,7 @@ impl<'a, Sink: Recover> TokenStreamInner<'a, Sink> {
     }
 }
 
-impl<Sink: Recover> Iterator for TokenStreamInner<'_, Sink> {
+impl<R: Recover> Iterator for TokenStreamInner<'_, R> {
     type Item = raw::Result<TokenWithContext>;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -256,21 +256,21 @@ impl<Sink: Recover> Iterator for TokenStreamInner<'_, Sink> {
 }
 
 #[derive(Debug, Clone)]
-pub struct TokenStream<'a, Sink> {
-    inner: TokenStreamInner<'a, Sink>,
+pub struct TokenStream<'a, R> {
+    inner: TokenStreamInner<'a, R>,
     cached: Option<TokenWithContext>,
 }
 
-impl<'a, Sink: Recover> TokenStream<'a, Sink> {
-    pub fn new(s: &'a str, options: SyntaxOptions, sink: Sink) -> Self {
-        Self::new_at_range(s, 0..s.len(), options, sink)
+impl<'a, R: Recover> TokenStream<'a, R> {
+    pub fn new(s: &'a str, options: SyntaxOptions, recover: R) -> Self {
+        Self::new_at_range(s, 0..s.len(), options, recover)
     }
 
     pub(crate) fn new_at_range(
         full_source: &'a str,
         range: Range<usize>,
         options: SyntaxOptions,
-        sink: Sink,
+        recover: R,
     ) -> Self {
         let comments = if options.comments {
             Comments::Skip
@@ -278,14 +278,14 @@ impl<'a, Sink: Recover> TokenStream<'a, Sink> {
             Comments::Reject
         };
         Self {
-            inner: TokenStreamInner::new_at_range(full_source, range, comments, sink),
+            inner: TokenStreamInner::new_at_range(full_source, range, comments, recover),
             cached: None,
         }
     }
 
     #[inline]
     pub(crate) fn recover(&mut self, error: raw::Error) -> raw::Result<()> {
-        self.inner.sink.recover(error)
+        self.inner.recover.recover(error)
     }
 
     #[inline]
@@ -316,7 +316,7 @@ impl<'a, Sink: Recover> TokenStream<'a, Sink> {
     }
 }
 
-impl<Sink: Recover> Iterator for TokenStream<'_, Sink> {
+impl<R: Recover> Iterator for TokenStream<'_, R> {
     type Item = raw::Result<TokenWithContext>;
 
     fn next(&mut self) -> Option<Self::Item> {
