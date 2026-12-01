@@ -1,7 +1,11 @@
 use crate::{
     Result, SyntaxOptions,
-    ast::{Value, parse_at},
-    format::{LineEnding, uglify_str_into},
+    ast::{Value, visitor::AstVisitor},
+    check::NoopVisitor,
+    error::raw,
+    format::{LineEnding, uglify::UglifyEmitVisitor},
+    tokens::TokenStream,
+    traverse::{Outcome, parse_tokens},
 };
 
 #[derive(Debug)]
@@ -13,27 +17,14 @@ pub struct JsonlinesDocument<S> {
 impl<S: AsRef<str>> JsonlinesDocument<S> {
     // jsonlines[impl utf8] — `S: AsRef<str>` is always valid UTF-8 in Rust.
     pub fn parse(source: S) -> Result<Self> {
-        let text = source.as_ref();
-        // jsonlines[impl end-of-file]
-        let text = text.strip_suffix('\n').unwrap_or(text);
-
-        let mut values = Vec::new();
-        let mut offset = 0usize;
-
-        // jsonlines[impl newline-delimiter]
-        for line in text.split('\n') {
-            let r = offset..offset + line.len();
-
-            // jsonlines[impl each-line-is-a-valid-json-value]
-            values.push(
-                parse_at(text, r, SyntaxOptions::JSON)
-                    .map_err(|raw| raw.with_source(text))?
-                    .root,
-            );
-
-            offset = r.end + 1;
-        }
-
+        let values = visit_lines(source.as_ref(), |_, tokens, text| {
+            let Outcome { errors, result } =
+                parse_tokens(tokens, SyntaxOptions::JSON, text, AstVisitor::default());
+            Outcome {
+                errors,
+                result: result.map(|(root, _)| root),
+            }
+        })?;
         Ok(Self { source, values })
     }
 
@@ -54,22 +45,49 @@ pub fn parse(source: &str) -> Result<JsonlinesDocument<&str>> {
     JsonlinesDocument::parse(source)
 }
 
-pub fn format(source: &str, line_ending: LineEnding) -> Result<String> {
+fn visit_lines<'a, T>(
+    source: &'a str,
+    mut visit_line: impl FnMut(usize, &mut TokenStream<'a>, &'a str) -> Outcome<T>,
+) -> Result<Vec<T>> {
+    // jsonlines[impl end-of-file]
     let text = source.strip_suffix('\n').unwrap_or(source);
-    let mut lines = text.split('\n');
+    let mut values = Vec::new();
+    let mut errors = Vec::new();
+    let mut offset = 0usize;
 
-    let Some(line) = lines.next() else {
-        return Ok(String::new());
-    };
-
-    let mut result = String::new();
-    uglify_str_into(&mut result, line)?;
-
-    for line in lines {
-        result.push_str(line_ending.as_str());
-        uglify_str_into(&mut result, line)?;
+    // jsonlines[impl newline-delimiter]
+    for (i, line) in text.split('\n').enumerate() {
+        let range = offset..offset + line.len();
+        let mut tokens = TokenStream::new_at_range(text, range, SyntaxOptions::JSON);
+        // jsonlines[impl each-line-is-a-valid-json-value]
+        values.extend(visit_line(i, &mut tokens, text).append_errors(&mut errors));
+        offset = range.end + 1;
     }
-    Ok(result)
+
+    if errors.is_empty() {
+        Ok(values)
+    } else {
+        Err(raw::attach_shared_source(errors, text))
+    }
+}
+
+pub fn format(source: &str, line_ending: LineEnding) -> Result<String> {
+    let mut buf = String::with_capacity(source.len());
+    visit_lines(source, |i, tokens, text| {
+        if i > 0 {
+            buf.push_str(line_ending.as_str());
+        }
+        let visitor = UglifyEmitVisitor { buf: &mut buf };
+        parse_tokens(tokens, SyntaxOptions::JSON, text, visitor)
+    })?;
+    Ok(buf)
+}
+
+pub fn validate(source: &str) -> Result<()> {
+    visit_lines(source, |_, tokens, text| {
+        parse_tokens(tokens, SyntaxOptions::JSON, text, NoopVisitor)
+    })?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -100,12 +118,33 @@ mod tests {
     #[case("{\"a\":1}\n\n{\"b\":2}", 2)]
     #[case("{\"a\":1}\n{bad}", 2)]
     fn invalid_lines_fail(#[case] input: &str, #[case] expected_line: usize) {
-        let err = parse(input).unwrap_err();
-        let line = input[..err.range().start]
-            .chars()
-            .filter(|&c| c == '\n')
-            .count()
-            + 1;
-        assert_eq!(line, expected_line);
+        let errors = parse(input).unwrap_err();
+        let lines = error_lines(input, &errors);
+        assert_eq!(lines.first(), Some(&expected_line));
+        assert!(lines.is_sorted());
+    }
+
+    fn error_lines(input: &str, errors: &[crate::Error]) -> Vec<usize> {
+        errors
+            .iter()
+            .map(|e| input[..e.range().start].matches('\n').count() + 1)
+            .collect()
+    }
+
+    #[test]
+    fn errors_across_lines_are_in_source_order() {
+        let input = "[1 2]\n{bad}";
+        let errors = parse(input).unwrap_err();
+        let starts: Vec<usize> = errors.iter().map(|e| e.range().start).collect();
+        assert!(starts.is_sorted());
+        let lines = error_lines(input, &errors);
+        assert_eq!((lines.first(), lines.last()), (Some(&1), Some(&2)));
+    }
+
+    #[test]
+    fn format_reports_every_error_with_line_numbers() {
+        let input = "{\"a\" 1}\n{\"b\":2}\n[1 2]\n";
+        let errors = format(input, LineEnding::Lf).unwrap_err();
+        assert_eq!(error_lines(input, &errors), [1, 3]);
     }
 }

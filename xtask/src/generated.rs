@@ -58,7 +58,10 @@ pub fn write_or_check(path: &str, generated: &str, command: &str, check: bool) -
 pub fn pretty_json(value: &impl serde::Serialize) -> Result<String> {
     let compact = jjpwrgem_parse::format::serde::uglify_serializable(value)
         .map_err(|error| anyhow!("{error}"))?;
-    let pretty = prettify_str(&compact, DEFAULT_PREFERRED_WIDTH, LineEnding::Lf)
-        .map_err(|error| anyhow!("{error}"))?;
+    let pretty =
+        prettify_str(&compact, DEFAULT_PREFERRED_WIDTH, LineEnding::Lf).map_err(|errors| {
+            let messages: Vec<_> = errors.iter().map(ToString::to_string).collect();
+            anyhow!("{}", messages.join("\n"))
+        })?;
     Ok(pretty + "\n")
 }

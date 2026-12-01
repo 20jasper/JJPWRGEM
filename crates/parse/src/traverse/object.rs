@@ -4,7 +4,7 @@ use crate::{
     ErrorKind, SyntaxOptions,
     error::raw::{self, CommaKind, Repair},
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
-    traverse::{Close, Recover, Visitor, parse_tokens_at_depth, punctuation_at},
+    traverse::{Close, Visitor, parse_tokens_at_depth, punctuation_at},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -209,7 +209,6 @@ pub fn parse_object<'a>(
     text: &'a str,
     depth: usize,
     visitor: &mut impl Visitor<'a>,
-    sink: &mut impl Recover,
 ) -> raw::Result<Range<usize>> {
     let Some(TokenWithContext {
         token: Token::OpenCurlyBrace,
@@ -229,7 +228,7 @@ pub fn parse_object<'a>(
     };
     let mut state = ObjectState::KeyOrEnd;
     let mut pending = None;
-    while state != ObjectState::End {
+    let close = loop {
         let found = match pending.take() {
             Some(ctx) => Some(ctx),
             None if matches!(state, ObjectState::Colon | ObjectState::Value) => {
@@ -242,7 +241,7 @@ pub fn parse_object<'a>(
                 found.map_or((None, 0..0), |f| (Some(f.token), f.range));
             let (error, recovery) =
                 object_recovery(state, found_token, found_range, options, text, &offsets)?;
-            sink.recover(error)?;
+            tokens.recover(error);
             match recovery {
                 ObjectRecovery::MissingComma { found, .. } => {
                     offsets.delim = found.range.start;
@@ -261,15 +260,13 @@ pub fn parse_object<'a>(
                 }
                 ObjectRecovery::MissingClose { .. }
                 | ObjectRecovery::ClosedByTrailingComma { .. } => {
-                    let at = tokens.pos();
-                    visitor.on_object_close(Close::Missing { at });
-                    return Ok(open_start..at);
+                    break Close::Missing { at: tokens.pos() };
                 }
             }
             continue;
         };
         match next {
-            ObjectState::End => visitor.on_object_close(Close::Bracket(ctx.range)),
+            ObjectState::End => break Close::Bracket(ctx.range),
             ObjectState::Key | ObjectState::KeyOrEnd => {
                 offsets.delim = ctx.range.start;
             }
@@ -287,13 +284,13 @@ pub fn parse_object<'a>(
                 offsets.last_pair = ctx.range;
             }
             ObjectState::CommaOrEnd => {
-                let value_range =
-                    parse_tokens_at_depth(tokens, options, text, false, visitor, sink, depth + 1)?;
+                let value_range = parse_tokens_at_depth(tokens, options, text, visitor, depth + 1)?;
                 offsets.last_pair = offsets.last_pair.start..value_range.end;
             }
         }
         state = next;
-    }
+    };
+    visitor.on_object_close(close);
 
     Ok(open_start..tokens.pos())
 }

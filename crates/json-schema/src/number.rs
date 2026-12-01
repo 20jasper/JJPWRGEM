@@ -125,7 +125,9 @@ mod tests {
     use super::*;
 
     fn parsed(text: &str) -> Document<&str> {
-        Document::parse(text, SyntaxOptions::JSON).unwrap()
+        Document::parse(text, SyntaxOptions::JSON)
+            .into_result()
+            .unwrap()
     }
 
     fn dec<'a>(doc: &'a Document<&str>) -> Decimal<'a> {

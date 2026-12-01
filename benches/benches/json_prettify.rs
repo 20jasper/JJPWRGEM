@@ -20,7 +20,9 @@ fn bench_prettify_ast(c: &mut Criterion) {
         // Normalize throughput by source size so all formatters are comparable.
         group.throughput(Throughput::Bytes(json.len() as u64));
 
-        let ast = Document::parse(json.as_str(), SyntaxOptions::JSON).unwrap();
+        let ast = Document::parse(json.as_str(), SyntaxOptions::JSON)
+            .into_result()
+            .unwrap();
         if include_impl("jjpwrgem") {
             let mut probe = String::new();
             prettify_document_into(&mut probe, &ast, 80, LineEnding::Lf);

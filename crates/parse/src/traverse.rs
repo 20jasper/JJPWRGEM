@@ -17,6 +17,9 @@ pub enum Close {
 }
 
 pub trait Visitor<'a> {
+    type Output;
+
+    fn finish(self) -> Self::Output;
     fn on_object_open(&mut self, range: Range<usize>);
     fn on_object_key(&mut self, range: Range<usize>, key: &'a str);
     fn on_object_key_val_delim(&mut self);
@@ -33,54 +36,60 @@ pub trait Visitor<'a> {
 
 const MAX_DEPTH: usize = 128;
 
-pub trait Recover {
-    fn recover(&mut self, error: raw::Error) -> raw::Result<()>;
+pub(crate) struct Outcome<T> {
+    pub(crate) errors: Vec<raw::Error>,
+    pub(crate) result: raw::Result<T>,
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct Strict;
+impl<T> Outcome<T> {
+    /// appends the recovered errors, then the fatal one, and returns the value if there was no fatal error.
+    pub(crate) fn append_errors(self, errors: &mut Vec<raw::Error>) -> Option<T> {
+        let Self {
+            errors: mut recovered,
+            result,
+        } = self;
+        errors.append(&mut recovered);
+        match result {
+            Ok(value) => Some(value),
+            Err(fatal) => {
+                errors.push(fatal);
+                None
+            }
+        }
+    }
 
-impl Recover for Strict {
-    #[inline]
-    fn recover(&mut self, error: raw::Error) -> raw::Result<()> {
-        Err(error)
+    pub(crate) fn into_result(self, text: &str) -> crate::Result<T> {
+        let mut errors = Vec::new();
+        match self.append_errors(&mut errors) {
+            Some(value) if errors.is_empty() => Ok(value),
+            _ => Err(raw::attach_shared_source(errors, text)),
+        }
     }
 }
 
-impl Recover for Vec<raw::Error> {
-    #[inline]
-    fn recover(&mut self, error: raw::Error) -> raw::Result<()> {
-        self.push(error);
-        Ok(())
-    }
-}
-
-pub fn parse_tokens<'a>(
+pub(crate) fn parse_tokens<'a, V: Visitor<'a>>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
     text: &'a str,
-    fail_on_multiple_value: bool,
-    visitor: &mut impl Visitor<'a>,
-    sink: &mut impl Recover,
-) -> raw::Result<Range<usize>> {
-    parse_tokens_at_depth(
-        tokens,
-        options,
-        text,
-        fail_on_multiple_value,
-        visitor,
-        sink,
-        0,
-    )
+    mut visitor: V,
+) -> Outcome<V::Output> {
+    if let Err(fatal) = parse_tokens_at_depth(tokens, options, text, &mut visitor, 0) {
+        return Outcome {
+            errors: tokens.take_errors(),
+            result: Err(fatal),
+        };
+    }
+    Outcome {
+        errors: tokens.take_errors(),
+        result: Ok(visitor.finish()),
+    }
 }
 
 fn parse_tokens_at_depth<'a>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
     text: &'a str,
-    fail_on_multiple_value: bool,
     visitor: &mut impl Visitor<'a>,
-    sink: &mut impl Recover,
     depth: usize,
 ) -> raw::Result<Range<usize>> {
     if depth >= MAX_DEPTH {
@@ -98,8 +107,8 @@ fn parse_tokens_at_depth<'a>(
         ));
     };
     let range = match peeked.token {
-        Token::OpenCurlyBrace => parse_object(tokens, options, text, depth, visitor, sink)?,
-        Token::OpenSquareBracket => parse_array(tokens, options, text, depth, visitor, sink)?,
+        Token::OpenCurlyBrace => parse_object(tokens, options, text, depth, visitor)?,
+        Token::OpenSquareBracket => parse_array(tokens, options, text, depth, visitor)?,
         t if t.is_scalar() => {
             let token_ctx = tokens
                 .next_token()?
@@ -142,7 +151,7 @@ fn parse_tokens_at_depth<'a>(
         }
     };
 
-    if fail_on_multiple_value {
+    if depth == 0 {
         while let Some(twc) = tokens.peek_token()?.copied() {
             let closer = matches!(
                 twc.token,
@@ -155,7 +164,7 @@ fn parse_tokens_at_depth<'a>(
             if !closer {
                 return Err(error);
             }
-            sink.recover(error.with_repair(Repair::RemoveStrayCloser { span: twc.range }))?;
+            tokens.recover(error.with_repair(Repair::RemoveStrayCloser { span: twc.range }));
             tokens.next_token()?;
         }
     }
@@ -263,6 +272,12 @@ mod tests {
     }
 
     impl<'a> Visitor<'a> for RecordingVisitor {
+        type Output = Vec<Event>;
+
+        fn finish(self) -> Vec<Event> {
+            self.events
+        }
+
         fn on_object_open(&mut self, range: Range<usize>) {
             self.events.push(Event::ObjectOpen(range));
         }
@@ -336,23 +351,23 @@ mod tests {
             Event::ObjectClose(Close::Bracket(29..30)),
         ];
 
-        let mut from_tokens: RecordingVisitor = RecordingVisitor::default();
-        parse_tokens(
+        let from_tokens = parse_tokens(
             &mut TokenStream::new(json, SyntaxOptions::JSON),
             SyntaxOptions::JSON,
             json,
-            true,
-            &mut from_tokens,
-            &mut Strict,
+            RecordingVisitor::default(),
         )
+        .into_result(json)
         .unwrap();
 
-        let doc = Document::parse(json, SyntaxOptions::JSON).unwrap();
+        let doc = Document::parse(json, SyntaxOptions::JSON)
+            .into_result()
+            .unwrap();
         let mut from_ast = RecordingVisitor::default();
         visit_document(&doc, &mut from_ast);
 
-        assert_eq!(from_tokens.events, expected);
+        assert_eq!(from_tokens, expected);
         assert_eq!(from_ast.events, expected);
-        assert_eq!(from_tokens.events, from_ast.events);
+        assert_eq!(from_tokens, from_ast.events);
     }
 }

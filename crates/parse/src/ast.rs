@@ -3,10 +3,7 @@ use core::range::Range;
 use visitor::AstVisitor;
 
 use crate::{
-    Error, Node, Result, SyntaxOptions,
-    error::raw,
-    tokens::TokenStream,
-    traverse::{Recover, Strict, parse_tokens},
+    Error, Node, Result, SyntaxOptions, error::raw, tokens::TokenStream, traverse::parse_tokens,
 };
 
 pub(crate) const QUOTE_LEN: usize = 1;
@@ -120,47 +117,85 @@ pub struct Document<S> {
     unclosed: Vec<usize>,
 }
 
-impl<S: AsRef<str>> Document<S> {
-    pub fn parse(source: S, options: SyntaxOptions) -> Result<Self> {
-        let root = {
-            let text = source.as_ref();
-            parse_at(text, 0..text.len(), options)
-                .map_err(|raw| raw.with_source(text))?
-                .root
-        };
-        Ok(Self {
-            source,
-            root,
-            unclosed: Vec::new(),
-        })
+/// the outcome of [`Document::parse`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Parsed<S> {
+    Valid(Document<S>),
+    /// a document built after recovering from `errors`.
+    Recovered {
+        document: Document<S>,
+        errors: Vec<Error>,
+    },
+    /// stopped at a fatal error, the last of `errors`.
+    Failed {
+        source: S,
+        errors: Vec<Error>,
+    },
+}
+
+impl<S: AsRef<str>> Parsed<S> {
+    pub fn source(&self) -> &str {
+        match self {
+            Self::Valid(document) | Self::Recovered { document, .. } => document.source(),
+            Self::Failed { source, .. } => source.as_ref(),
+        }
     }
 
-    /// returns `Document` on success and `S` on failure to avoid consuming it
-    pub fn parse_tolerant(
-        source: S,
-        options: SyntaxOptions,
-    ) -> (std::result::Result<Self, S>, Vec<Error>) {
-        let mut errors = Vec::new();
+    pub fn into_source(self) -> S {
+        match self {
+            Self::Valid(document) | Self::Recovered { document, .. } => document.into_source(),
+            Self::Failed { source, .. } => source,
+        }
+    }
+}
+
+impl<S> Parsed<S> {
+    pub fn into_result(self) -> Result<Document<S>> {
+        match self {
+            Self::Valid(document) => Ok(document),
+            Self::Recovered { errors, .. } | Self::Failed { errors, .. } => Err(errors),
+        }
+    }
+
+    pub fn document(&self) -> Option<&Document<S>> {
+        match self {
+            Self::Valid(document) | Self::Recovered { document, .. } => Some(document),
+            Self::Failed { .. } => None,
+        }
+    }
+
+    /// in source order.
+    pub fn errors(&self) -> impl Iterator<Item = &Error> {
+        match self {
+            Self::Valid(_) => [].iter(),
+            Self::Recovered { errors, .. } | Self::Failed { errors, .. } => errors.iter(),
+        }
+    }
+}
+
+impl<S: AsRef<str>> Document<S> {
+    /// recovers past errors to report all of them.
+    pub fn parse(source: S, options: SyntaxOptions) -> Parsed<S> {
         let text = source.as_ref();
-        let result = parse_at_with(text, 0..text.len(), options, &mut errors);
-        let parsed = match result {
-            Ok(Document { root, unclosed, .. }) => Some((root, unclosed)),
-            Err(error) => {
-                errors.push(error);
-                None
-            }
-        };
+        let mut tokens = TokenStream::new(text, options);
+        let mut errors = Vec::new();
+        let parsed = parse_tokens(&mut tokens, options, text, AstVisitor::default())
+            .append_errors(&mut errors);
         let errors = raw::attach_shared_source(errors, text);
         match parsed {
-            Some((root, unclosed)) => (
-                Ok(Self {
+            Some((root, unclosed)) => {
+                let document = Self {
                     source,
                     root,
                     unclosed,
-                }),
-                errors,
-            ),
-            None => (Err(source), errors),
+                };
+                if errors.is_empty() {
+                    Parsed::Valid(document)
+                } else {
+                    Parsed::Recovered { document, errors }
+                }
+            }
+            None => Parsed::Failed { source, errors },
         }
     }
 
@@ -189,40 +224,7 @@ impl<S: AsRef<str>> Document<S> {
     }
 }
 
-pub(crate) fn parse_at(
-    full_source: &str,
-    range: Range<usize>,
-    options: SyntaxOptions,
-) -> raw::Result<Document<&str>> {
-    parse_at_with(full_source, range, options, &mut Strict)
-}
-
-fn parse_at_with<'a>(
-    full_source: &'a str,
-    range: Range<usize>,
-    options: SyntaxOptions,
-    sink: &mut impl Recover,
-) -> raw::Result<Document<&'a str>> {
-    let mut ast = AstVisitor::new();
-    parse_tokens(
-        &mut TokenStream::new_at_range(full_source, range, options),
-        options,
-        full_source,
-        true,
-        &mut ast,
-        sink,
-    )?;
-    let (root, unclosed) = ast
-        .finish()
-        .expect("visitor should error if empty or unfinished");
-    Ok(Document {
-        source: full_source,
-        root,
-        unclosed,
-    })
-}
-
-mod visitor {
+pub(crate) mod visitor {
     use core::range::Range;
 
     use crate::{
@@ -231,7 +233,7 @@ mod visitor {
     };
 
     #[derive(Debug, Default)]
-    pub struct AstVisitor {
+    pub(crate) struct AstVisitor {
         stack: Vec<AstFrame>,
         items: Vec<Value>,
         entries: Vec<(Range<usize>, Value)>,
@@ -264,17 +266,11 @@ mod visitor {
     }
 
     impl AstVisitor {
-        pub fn new() -> Self {
-            Self::default()
-        }
-
-        fn last_emitted_mut(&mut self) -> &mut Value {
+        fn last_emitted_mut(&mut self) -> Option<&mut Value> {
             match self.stack.last() {
-                None => self.result.as_mut().expect("must have emitted a value"),
-                Some(AstFrame::Array { .. }) => self.items.last_mut().expect("must have item"),
-                Some(AstFrame::Object { .. }) => {
-                    &mut self.entries.last_mut().expect("must have entry").1
-                }
+                None => self.result.as_mut(),
+                Some(AstFrame::Array { .. }) => self.items.last_mut(),
+                Some(AstFrame::Object { .. }) => self.entries.last_mut().map(|(_, value)| value),
             }
         }
 
@@ -303,14 +299,19 @@ mod visitor {
                 }
             }
         }
-
-        pub fn finish(mut self) -> Option<(Value, Vec<usize>)> {
-            self.unclosed.sort_unstable();
-            Some((self.result?, self.unclosed))
-        }
     }
 
     impl<'a> Visitor<'a> for AstVisitor {
+        type Output = (Value, Vec<usize>);
+
+        fn finish(mut self) -> Self::Output {
+            self.unclosed.sort_unstable();
+            let root = self
+                .result
+                .expect("a successful parse emits exactly one root value");
+            (root, self.unclosed)
+        }
+
         #[inline]
         fn on_object_open(&mut self, range: Range<usize>) {
             self.stack.push(AstFrame::Object {
@@ -396,7 +397,7 @@ mod visitor {
 
         #[inline]
         fn on_exponent(&mut self, range: Range<usize>, _exponent: &'a str) {
-            let Value::Number { exponent, .. } = self.last_emitted_mut() else {
+            let Some(Value::Number { exponent, .. }) = self.last_emitted_mut() else {
                 unreachable!("exponent must follow mantissa")
             };
             *exponent = Some(range);
@@ -417,6 +418,7 @@ mod visitor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::validate_str;
 
     // jsonc[verify trailing-commas]
     #[rstest::rstest]
@@ -434,8 +436,8 @@ mod tests {
             trailing_commas: true,
             ..SyntaxOptions::JSON
         };
-        assert_eq!(Document::parse(json, options).is_ok(), allowed);
-        assert!(Document::parse(json, SyntaxOptions::JSON).is_err());
+        assert_eq!(validate_str(json, options).is_ok(), allowed);
+        assert!(validate_str(json, SyntaxOptions::JSON).is_err());
     }
 
     fn range_of(source: &str, needle: &str) -> Range<usize> {
@@ -453,7 +455,9 @@ mod tests {
 
     #[test]
     fn empty_object() {
-        let doc = Document::parse("{}", SyntaxOptions::JSON).unwrap();
+        let doc = Document::parse("{}", SyntaxOptions::JSON)
+            .into_result()
+            .unwrap();
         assert_eq!(
             doc.root_value(),
             &Value::Object(0..2, ObjectEntries::default())
@@ -463,7 +467,9 @@ mod tests {
     #[test]
     fn one_key_value_pair() {
         let json = r#"{"hi":"bye"}"#;
-        let doc = Document::parse(json, SyntaxOptions::JSON).unwrap();
+        let doc = Document::parse(json, SyntaxOptions::JSON)
+            .into_result()
+            .unwrap();
         assert_eq!(
             doc.root_value(),
             &make_obj(vec![("hi", Value::String(range_of(json, "bye")))], json)
@@ -472,7 +478,9 @@ mod tests {
 
     #[test]
     fn traverse_is_preorder() {
-        let doc = Document::parse(r#"{"a": [1, {"b": 2}], "c": 3}"#, SyntaxOptions::JSON).unwrap();
+        let doc = Document::parse(r#"{"a": [1, {"b": 2}], "c": 3}"#, SyntaxOptions::JSON)
+            .into_result()
+            .unwrap();
         let slices = doc
             .root()
             .traverse()
@@ -494,7 +502,9 @@ mod tests {
     #[test]
     fn path_at_follows_the_offset_down_to_the_innermost_value() {
         let source = r#"{"a": [10, {"bb": 2}]}"#;
-        let doc = Document::parse(source, SyntaxOptions::JSON).unwrap();
+        let doc = Document::parse(source, SyntaxOptions::JSON)
+            .into_result()
+            .unwrap();
         let path = |needle: &str, shift: usize| {
             doc.root_value()
                 .path_at(source.find(needle).unwrap() + shift)
@@ -525,14 +535,18 @@ mod tests {
                 "rust": {primitive}
             }}"#
         );
-        let doc = Document::parse(&json, SyntaxOptions::JSON).unwrap();
+        let doc = Document::parse(&json, SyntaxOptions::JSON)
+            .into_result()
+            .unwrap();
         let want = make_obj(vec![("rust", expected(&json))], &json);
         assert_eq!(doc.root_value(), &want);
     }
 
     #[rstest_reuse::apply(primitive_template)]
     fn primitives(#[case] json: &str, #[case] expected: fn(&str) -> Value) {
-        let doc = Document::parse(json, SyntaxOptions::JSON).unwrap();
+        let doc = Document::parse(json, SyntaxOptions::JSON)
+            .into_result()
+            .unwrap();
         assert_eq!(doc.root_value(), &expected(json));
     }
 }

@@ -220,11 +220,17 @@ mod tests {
     use crate::primitive::PrimitiveType;
 
     fn doc(json: &str) -> Document<&str> {
-        Document::parse(json, SyntaxOptions::JSON).unwrap()
+        Document::parse(json, SyntaxOptions::JSON)
+            .into_result()
+            .unwrap()
     }
 
     fn parse_schema(json: &str) -> Result<Schema> {
-        Schema::parse(&Document::parse(json.to_string(), SyntaxOptions::JSON).unwrap())
+        Schema::parse(
+            &Document::parse(json.to_string(), SyntaxOptions::JSON)
+                .into_result()
+                .unwrap(),
+        )
     }
 
     fn type_schema(ty: Type) -> Schema {

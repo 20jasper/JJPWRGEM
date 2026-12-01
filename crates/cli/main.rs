@@ -20,8 +20,7 @@ use std::{
 
 pub use error::{Error, Result};
 use jjpwrgem_parse::{
-    SyntaxOptions, diagnostics::Diagnostic, format::FormatRequest, format_str,
-    validate_str_tolerant,
+    SyntaxOptions, diagnostics::Diagnostic, format::FormatRequest, format_str, validate_str,
 };
 use jjpwrgem_ui::{Color, Style};
 
@@ -109,27 +108,21 @@ fn decode_utf8(bytes: &[u8], style: Style) -> Option<&str> {
 fn format_input(json: &str, style: Style, request: &FormatRequest) -> Output {
     match format_str(json, request) {
         Ok(result) => Output::success(result),
-        Err(error) => match request {
-            FormatRequest::Json(_) => Output::failure_diagnostics(
-                &validate_str_tolerant(json, SyntaxOptions::JSON),
-                style,
-            ),
-            FormatRequest::Jsonlines(_) => Output::failure_diagnostics(&[error], style),
-        },
+        Err(errors) => Output::failure_diagnostics(&errors, style),
     }
 }
 
 pub fn check(json: &str, style: Style, syntax: SyntaxOptions) -> Output {
-    match validate_str_tolerant(json, syntax).as_slice() {
-        [] => Output::success(""),
-        errors => Output::failure_diagnostics(errors, style),
+    match validate_str(json, syntax) {
+        Ok(()) => Output::success(""),
+        Err(errors) => Output::failure_diagnostics(&errors, style),
     }
 }
 
 fn check_jsonlines(json: &str, style: Style) -> Output {
-    match jjpwrgem_parse::jsonlines::parse(json) {
-        Ok(_) => Output::success(""),
-        Err(e) => Output::failure_diagnostics(&[e], style),
+    match jjpwrgem_parse::jsonlines::validate(json) {
+        Ok(()) => Output::success(""),
+        Err(errors) => Output::failure_diagnostics(&errors, style),
     }
 }
 

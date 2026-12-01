@@ -132,7 +132,7 @@ pub(crate) fn format_str(
     preferred_width: usize,
 ) -> Result<String> {
     let mut buf = FormatBuf::new(String::with_capacity(json.len()), options, preferred_width);
-    let doc = Document::parse(json, SyntaxOptions::JSON)?;
+    let doc = Document::parse(json, SyntaxOptions::JSON).into_result()?;
     format_document_value_into(&mut buf, &doc, doc.root_value(), 0);
     Ok(buf.into_inner())
 }

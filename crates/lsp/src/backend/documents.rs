@@ -1,5 +1,9 @@
 use gen_lsp_types::*;
-use jjpwrgem_parse::{SyntaxOptions, ast::Document, format::FormatSettings};
+use jjpwrgem_parse::{
+    SyntaxOptions,
+    ast::{Document, Parsed},
+    format::FormatSettings,
+};
 use serde_json::Value;
 
 use crate::{
@@ -48,12 +52,11 @@ impl<S: Sink> Backend<S> {
             ..
         } = params.text_document;
         let syntax = syntax_for(&language_id);
-        let (parsed, errors) = self.parse_document(&uri, text, syntax);
+        let parsed = self.parse_document(&uri, text, syntax);
         self.documents.insert(
             uri,
             OpenDocument {
                 parsed,
-                errors,
                 syntax,
                 warned_formatting: false,
             },
@@ -67,17 +70,14 @@ impl<S: Sink> Backend<S> {
             return;
         };
 
-        let mut text = match open.parsed {
-            Ok(document) => document.into_source(),
-            Err(source) => source,
-        };
+        let mut text = open.parsed.into_source();
         for change in params.content_changes {
             if !apply_change(&mut text, change, self.position_encoding) {
                 self.warn("ignored invalid content change");
             }
         }
 
-        (open.parsed, open.errors) = self.parse_document(&uri, text, open.syntax);
+        open.parsed = self.parse_document(&uri, text, open.syntax);
         self.documents.insert(uri, open);
     }
 
@@ -103,18 +103,13 @@ impl<S: Sink> Backend<S> {
         };
     }
 
-    fn parse_document(
-        &mut self,
-        uri: &Uri,
-        text: String,
-        syntax: SyntaxOptions,
-    ) -> (Result<Document<String>, String>, Vec<jjpwrgem_parse::Error>) {
-        let (parsed, errors) = Document::parse_tolerant(text, syntax);
+    fn parse_document(&mut self, uri: &Uri, text: String, syntax: SyntaxOptions) -> Parsed<String> {
+        let parsed = Document::parse(text, syntax);
         if !self.client_pulls_diagnostics {
-            let diagnostics = diagnostics_for(uri, &errors, self.position_encoding);
+            let diagnostics = diagnostics_for(uri, &parsed, self.position_encoding);
             self.publish_diagnostics(uri.clone(), diagnostics);
         }
-        (parsed, errors)
+        parsed
     }
 
     fn publish_diagnostics(&mut self, uri: Uri, diagnostics: Vec<Diagnostic>) {

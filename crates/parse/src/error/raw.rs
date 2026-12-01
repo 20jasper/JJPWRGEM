@@ -96,12 +96,6 @@ impl Error {
 
     #[cold]
     #[inline(never)]
-    pub(crate) fn with_source(self, text: &str) -> super::Error {
-        self.with_shared_source(Arc::from(text), Arc::from(STDIN))
-    }
-
-    #[cold]
-    #[inline(never)]
     fn with_shared_source(self, text: Arc<str>, name: Arc<str>) -> super::Error {
         let Inner {
             kind,

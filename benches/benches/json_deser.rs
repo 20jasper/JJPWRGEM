@@ -56,7 +56,11 @@ fn bench_deser(c: &mut Criterion) {
                 BenchmarkId::new("jjpwrgem", name),
                 json.as_str(),
                 |b, json| {
-                    b.iter(|| Document::parse(black_box(json), SyntaxOptions::JSON).unwrap());
+                    b.iter(|| {
+                        Document::parse(black_box(json), SyntaxOptions::JSON)
+                            .into_result()
+                            .unwrap()
+                    });
                 },
             );
         }
@@ -105,7 +109,11 @@ fn bench_deser(c: &mut Criterion) {
                 BenchmarkId::new("jjpwrgem_jsonc", name),
                 jsonc.as_str(),
                 |b, jsonc| {
-                    b.iter(|| Document::parse(black_box(jsonc), SyntaxOptions::JSONC).unwrap());
+                    b.iter(|| {
+                        Document::parse(black_box(jsonc), SyntaxOptions::JSONC)
+                            .into_result()
+                            .unwrap()
+                    });
                 },
             );
         }
