@@ -1,9 +1,11 @@
 use crate::{
     Result, SyntaxOptions,
     ast::{Value, parse_at_with},
+    check::NoopVisitor,
     error::raw,
-    format::{LineEnding, uglify_str_into},
-    traverse::Outcome,
+    format::{LineEnding, uglify::UglifyEmitVisitor},
+    tokens::TokenStream,
+    traverse::{Outcome, Visitor, parse_tokens},
 };
 
 #[derive(Debug)]
@@ -72,18 +74,56 @@ pub fn parse(source: &str) -> Result<JsonlinesDocument<&str>> {
     JsonlinesDocument::parse(source)
 }
 
-pub fn format(source: &str, line_ending: LineEnding) -> Result<String> {
-    parse(source)?;
+fn visit_lines<'a, V: Visitor<'a>>(
+    source: &'a str,
+    visitor: &mut V,
+    mut between_lines: impl FnMut(&mut V),
+) -> Result<()> {
     let text = source.strip_suffix('\n').unwrap_or(source);
+    let mut errors = Vec::new();
+    let mut offset = 0usize;
 
-    let mut result = String::with_capacity(text.len());
     for (i, line) in text.split('\n').enumerate() {
         if i > 0 {
-            result.push_str(line_ending.as_str());
+            between_lines(visitor);
         }
-        uglify_str_into(&mut result, line)?;
+        let range = offset..offset + line.len();
+        let mut tokens = TokenStream::new_at_range(text, range, SyntaxOptions::JSON);
+        match parse_tokens(&mut tokens, SyntaxOptions::JSON, text, visitor) {
+            Outcome::Complete {
+                errors: line_errors,
+                ..
+            } => errors.extend(line_errors),
+            Outcome::Stopped {
+                errors: line_errors,
+                fatal,
+            } => {
+                errors.extend(line_errors);
+                errors.push(fatal);
+            }
+        }
+        offset = range.end + 1;
     }
-    Ok(result)
+
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(raw::attach_shared_source(errors, text))
+    }
+}
+
+pub fn format(source: &str, line_ending: LineEnding) -> Result<String> {
+    let mut visitor = UglifyEmitVisitor {
+        buf: String::with_capacity(source.len()),
+    };
+    visit_lines(source, &mut visitor, |visitor| {
+        visitor.buf.push_str(line_ending.as_str());
+    })?;
+    Ok(visitor.buf)
+}
+
+pub fn validate(source: &str) -> Result<()> {
+    visit_lines(source, &mut NoopVisitor, |_| {})
 }
 
 #[cfg(test)]
