@@ -3,10 +3,7 @@ use core::range::Range;
 use visitor::AstVisitor;
 
 use crate::{
-    Error, Node, Result, SyntaxOptions,
-    error::raw,
-    tokens::TokenStream,
-    traverse::{Outcome, parse_tokens},
+    Error, Node, Result, SyntaxOptions, error::raw, tokens::TokenStream, traverse::parse_tokens,
 };
 
 pub(crate) const QUOTE_LEN: usize = 1;
@@ -182,11 +179,12 @@ impl<S: AsRef<str>> Document<S> {
         let text = source.as_ref();
         let mut ast = AstVisitor::new();
         let mut tokens = TokenStream::new(text, options);
-        let Outcome { mut errors, result } = parse_tokens(&mut tokens, options, text, &mut ast);
-        match result {
-            Ok(_) => {
+        let mut errors = Vec::new();
+        let parsed = parse_tokens(&mut tokens, options, text, &mut ast).append_errors(&mut errors);
+        let errors = raw::attach_shared_source(errors, text);
+        match parsed {
+            Some(_) => {
                 let (root, unclosed) = ast.finish();
-                let errors = raw::attach_shared_source(errors, text);
                 let document = Self {
                     source,
                     root,
@@ -198,11 +196,7 @@ impl<S: AsRef<str>> Document<S> {
                     Parsed::Recovered { document, errors }
                 }
             }
-            Err(fatal) => {
-                errors.push(fatal);
-                let errors = raw::attach_shared_source(errors, text);
-                Parsed::Failed { source, errors }
-            }
+            None => Parsed::Failed { source, errors },
         }
     }
 

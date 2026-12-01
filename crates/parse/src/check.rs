@@ -39,7 +39,5 @@ impl<'a> Visitor<'a> for NoopVisitor {
 pub fn validate_str(json: &str, options: SyntaxOptions) -> Result<()> {
     let mut tokens = TokenStream::new(json, options);
     let mut visitor = NoopVisitor;
-    parse_tokens(&mut tokens, options, json, &mut visitor)
-        .into_result(json)
-        .map(drop)
+    parse_tokens(&mut tokens, options, json, &mut visitor).into_check(json)
 }

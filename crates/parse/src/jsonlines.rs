@@ -17,11 +17,9 @@ pub struct JsonlinesDocument<S> {
 impl<S: AsRef<str>> JsonlinesDocument<S> {
     // jsonlines[impl utf8] — `S: AsRef<str>` is always valid UTF-8 in Rust.
     pub fn parse(source: S) -> Result<Self> {
-        let mut values = Vec::new();
-        visit_lines(source.as_ref(), |_, tokens, text| {
+        let values = visit_lines(source.as_ref(), |_, tokens, text| {
             let mut ast = AstVisitor::new();
-            parse_tokens(tokens, SyntaxOptions::JSON, text, &mut ast)
-                .map(|_| values.push(ast.finish().0))
+            parse_tokens(tokens, SyntaxOptions::JSON, text, &mut ast).map(|_| ast.finish().0)
         })?;
         Ok(Self { source, values })
     }
@@ -43,12 +41,13 @@ pub fn parse(source: &str) -> Result<JsonlinesDocument<&str>> {
     JsonlinesDocument::parse(source)
 }
 
-fn visit_lines<'a>(
+fn visit_lines<'a, T>(
     source: &'a str,
-    mut visit_line: impl FnMut(usize, &mut TokenStream<'a>, &'a str) -> Outcome<()>,
-) -> Result<()> {
+    mut visit_line: impl FnMut(usize, &mut TokenStream<'a>, &'a str) -> Outcome<T>,
+) -> Result<Vec<T>> {
     // jsonlines[impl end-of-file]
     let text = source.strip_suffix('\n').unwrap_or(source);
+    let mut values = Vec::new();
     let mut errors = Vec::new();
     let mut offset = 0usize;
 
@@ -57,16 +56,12 @@ fn visit_lines<'a>(
         let range = offset..offset + line.len();
         let mut tokens = TokenStream::new_at_range(text, range, SyntaxOptions::JSON);
         // jsonlines[impl each-line-is-a-valid-json-value]
-        let outcome = visit_line(i, &mut tokens, text);
-        errors.extend(outcome.errors);
-        if let Err(fatal) = outcome.result {
-            errors.push(fatal);
-        }
+        values.extend(visit_line(i, &mut tokens, text).append_errors(&mut errors));
         offset = range.end + 1;
     }
 
     if errors.is_empty() {
-        Ok(())
+        Ok(values)
     } else {
         Err(raw::attach_shared_source(errors, text))
     }
@@ -80,15 +75,16 @@ pub fn format(source: &str, line_ending: LineEnding) -> Result<String> {
         if i > 0 {
             visitor.buf.push_str(line_ending.as_str());
         }
-        parse_tokens(tokens, SyntaxOptions::JSON, text, &mut visitor).map(|_| ())
+        parse_tokens(tokens, SyntaxOptions::JSON, text, &mut visitor)
     })?;
     Ok(visitor.buf)
 }
 
 pub fn validate(source: &str) -> Result<()> {
     visit_lines(source, |_, tokens, text| {
-        parse_tokens(tokens, SyntaxOptions::JSON, text, &mut NoopVisitor).map(|_| ())
-    })
+        parse_tokens(tokens, SyntaxOptions::JSON, text, &mut NoopVisitor)
+    })?;
+    Ok(())
 }
 
 #[cfg(test)]

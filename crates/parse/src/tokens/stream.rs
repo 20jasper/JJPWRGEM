@@ -114,7 +114,7 @@ impl<'a> TokenStreamInner<'a> {
         Ok(token)
     }
 
-    fn unexpected_character(&self) -> raw::Result<TokenWithContext> {
+    fn unexpected_character<T>(&self) -> raw::Result<T> {
         let unexpected = self.input[self.pos..]
             .chars()
             .next()
@@ -164,7 +164,7 @@ impl<'a> TokenStreamInner<'a> {
                     )),
                 }
             }
-            _ => self.unexpected_character().map(|_| ()),
+            _ => self.unexpected_character(),
         }
     }
 

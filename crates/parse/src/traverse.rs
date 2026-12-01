@@ -46,15 +46,37 @@ impl<T> Outcome<T> {
         }
     }
 
-    pub(crate) fn into_result(self, text: &str) -> crate::Result<T> {
-        let Self { mut errors, result } = self;
+    /// appends the recovered errors, then the fatal one, and returns the value if there was no fatal error.
+    pub(crate) fn append_errors(self, errors: &mut Vec<raw::Error>) -> Option<T> {
+        let Self {
+            errors: mut recovered,
+            result,
+        } = self;
+        errors.append(&mut recovered);
         match result {
-            Ok(value) if errors.is_empty() => Ok(value),
-            Ok(_) => Err(raw::attach_shared_source(errors, text)),
+            Ok(value) => Some(value),
             Err(fatal) => {
                 errors.push(fatal);
-                Err(raw::attach_shared_source(errors, text))
+                None
             }
+        }
+    }
+
+    pub(crate) fn into_result(self, text: &str) -> crate::Result<T> {
+        let mut errors = Vec::new();
+        match self.append_errors(&mut errors) {
+            Some(value) if errors.is_empty() => Ok(value),
+            _ => Err(raw::attach_shared_source(errors, text)),
+        }
+    }
+
+    pub(crate) fn into_check(self, text: &str) -> crate::Result<()> {
+        let mut errors = Vec::new();
+        self.append_errors(&mut errors);
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(raw::attach_shared_source(errors, text))
         }
     }
 }
