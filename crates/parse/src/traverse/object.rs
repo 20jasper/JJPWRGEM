@@ -192,6 +192,68 @@ struct ObjectCursor {
     offsets: ObjectOffsets,
 }
 
+#[derive(Clone, Copy)]
+struct ObjectStop {
+    cursor: ObjectCursor,
+    found_token: Option<Token>,
+    found_range: Range<usize>,
+}
+
+#[inline]
+fn entries<'a>(
+    tokens: &mut TokenStream<'a>,
+    options: SyntaxOptions,
+    text: &'a str,
+    depth: usize,
+    visitor: &mut impl Visitor<'a>,
+    cursor: ObjectCursor,
+) -> raw::Result<ControlFlow<Close, ObjectStop>> {
+    let ObjectCursor {
+        mut state,
+        mut offsets,
+    } = cursor;
+    loop {
+        let found = if matches!(state, ObjectState::Colon | ObjectState::Value) {
+            tokens.peek_token()?.copied()
+        } else {
+            tokens.next_token()?
+        };
+        let Some((next, ctx)) = state.process(found, options) else {
+            let (found_token, found_range) =
+                found.map_or((None, 0..0), |f| (Some(f.token), f.range));
+            return Ok(ControlFlow::Continue(ObjectStop {
+                cursor: ObjectCursor { state, offsets },
+                found_token,
+                found_range,
+            }));
+        };
+        match next {
+            ObjectState::End => return Ok(ControlFlow::Break(Close::Bracket(ctx.range))),
+            ObjectState::Key | ObjectState::KeyOrEnd => {
+                offsets.delim = ctx.range.start;
+            }
+            ObjectState::Colon => {
+                if offsets.delim != offsets.open_start {
+                    visitor.on_item_delim();
+                }
+                let body = ctx.content_range();
+                visitor.on_object_key(body, &text[body]);
+                offsets.key = ctx.range;
+            }
+            ObjectState::Value => {
+                tokens.next_token()?;
+                visitor.on_object_key_val_delim();
+                offsets.last_pair = ctx.range;
+            }
+            ObjectState::CommaOrEnd => {
+                let value_range = parse_tokens_at_depth(tokens, options, text, visitor, depth + 1)?;
+                offsets.last_pair = offsets.last_pair.start..value_range.end;
+            }
+        }
+        state = next;
+    }
+}
+
 #[cold]
 #[inline(never)]
 fn recover_object<'a>(
@@ -199,11 +261,13 @@ fn recover_object<'a>(
     options: SyntaxOptions,
     text: &'a str,
     visitor: &mut impl Visitor<'a>,
-    cursor: ObjectCursor,
-    found_token: Option<Token>,
-    found_range: Range<usize>,
+    stopped: ObjectStop,
 ) -> raw::Result<ControlFlow<Close, ObjectCursor>> {
-    let ObjectCursor { state, mut offsets } = cursor;
+    let ObjectStop {
+        cursor: ObjectCursor { state, mut offsets },
+        found_token,
+        found_range,
+    } = stopped;
     let found = found_token.map(|token| TokenWithContext::new(token, found_range));
     let error = object_error(state, text, &offsets, found);
     let Some(recovery) = state.recover(found, options, &offsets) else {
@@ -259,58 +323,15 @@ pub fn parse_object<'a>(
             last_pair: open_range,
         },
     };
-    let close = 'entries: loop {
-        let ObjectCursor {
-            mut state,
-            mut offsets,
-        } = cursor;
-        let (found_token, found_range) = loop {
-            let found = if matches!(state, ObjectState::Colon | ObjectState::Value) {
-                tokens.peek_token()?.copied()
-            } else {
-                tokens.next_token()?
-            };
-            let Some((next, ctx)) = state.process(found, options) else {
-                break found.map_or((None, 0..0), |f| (Some(f.token), f.range));
-            };
-            match next {
-                ObjectState::End => break 'entries Close::Bracket(ctx.range),
-                ObjectState::Key | ObjectState::KeyOrEnd => {
-                    offsets.delim = ctx.range.start;
-                }
-                ObjectState::Colon => {
-                    if offsets.delim != offsets.open_start {
-                        visitor.on_item_delim();
-                    }
-                    let body = ctx.content_range();
-                    visitor.on_object_key(body, &text[body]);
-                    offsets.key = ctx.range;
-                }
-                ObjectState::Value => {
-                    tokens.next_token()?;
-                    visitor.on_object_key_val_delim();
-                    offsets.last_pair = ctx.range;
-                }
-                ObjectState::CommaOrEnd => {
-                    let value_range =
-                        parse_tokens_at_depth(tokens, options, text, visitor, depth + 1)?;
-                    offsets.last_pair = offsets.last_pair.start..value_range.end;
-                }
-            }
-            state = next;
-        };
-        match recover_object(
-            tokens,
-            options,
-            text,
-            visitor,
-            ObjectCursor { state, offsets },
-            found_token,
-            found_range,
-        )? {
+    let close = loop {
+        let stopped = match entries(tokens, options, text, depth, visitor, cursor)? {
             ControlFlow::Break(close) => break close,
-            ControlFlow::Continue(next) => cursor = next,
-        }
+            ControlFlow::Continue(stopped) => stopped,
+        };
+        cursor = match recover_object(tokens, options, text, visitor, stopped)? {
+            ControlFlow::Break(close) => break close,
+            ControlFlow::Continue(next) => next,
+        };
     };
     visitor.on_object_close(close);
 

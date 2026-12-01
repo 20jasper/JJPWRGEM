@@ -228,6 +228,51 @@ fn recover_array(
     }))
 }
 
+#[inline]
+fn items<'a>(
+    tokens: &mut TokenStream<'a>,
+    options: SyntaxOptions,
+    text: &'a str,
+    depth: usize,
+    visitor: &mut impl Visitor<'a>,
+    open_start: usize,
+    cursor: ArrayCursor,
+) -> raw::Result<ControlFlow<Close, ArrayCursor>> {
+    let ArrayCursor {
+        mut state,
+        mut delim,
+        mut prev_item_end,
+    } = cursor;
+    loop {
+        let peeked = tokens.peek_token()?.copied();
+        let Some((next, ctx)) = state.process(peeked, options) else {
+            return Ok(ControlFlow::Continue(ArrayCursor {
+                state,
+                delim,
+                prev_item_end,
+            }));
+        };
+        match next {
+            ArrayState::End => {
+                tokens.next_token()?;
+                return Ok(ControlFlow::Break(Close::Bracket(ctx.range)));
+            }
+            ArrayState::Value | ArrayState::ValueOrEnd => {
+                tokens.next_token()?;
+                delim = ctx.range.start;
+            }
+            ArrayState::CommaOrEnd => {
+                if delim != open_start {
+                    visitor.on_item_delim();
+                }
+                let item = parse_tokens_at_depth(tokens, options, text, visitor, depth + 1)?;
+                prev_item_end = Some(item.end);
+            }
+        }
+        state = next;
+    }
+}
+
 pub fn parse_array<'a>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
@@ -260,44 +305,15 @@ pub fn parse_array<'a>(
         delim: open_start,
         prev_item_end: None,
     };
-    let close = 'items: loop {
-        let ArrayCursor {
-            mut state,
-            mut delim,
-            mut prev_item_end,
-        } = cursor;
-        let stopped = loop {
-            let peeked = tokens.peek_token()?.copied();
-            let Some((next, ctx)) = state.process(peeked, options) else {
-                break ArrayCursor {
-                    state,
-                    delim,
-                    prev_item_end,
-                };
-            };
-            match next {
-                ArrayState::End => {
-                    tokens.next_token()?;
-                    break 'items Close::Bracket(ctx.range);
-                }
-                ArrayState::Value | ArrayState::ValueOrEnd => {
-                    tokens.next_token()?;
-                    delim = ctx.range.start;
-                }
-                ArrayState::CommaOrEnd => {
-                    if delim != open_start {
-                        visitor.on_item_delim();
-                    }
-                    let item = parse_tokens_at_depth(tokens, options, text, visitor, depth + 1)?;
-                    prev_item_end = Some(item.end);
-                }
-            }
-            state = next;
-        };
-        match recover_array(tokens, options, text, open_start, stopped)? {
+    let close = loop {
+        let stopped = match items(tokens, options, text, depth, visitor, open_start, cursor)? {
             ControlFlow::Break(close) => break close,
-            ControlFlow::Continue(next) => cursor = next,
-        }
+            ControlFlow::Continue(stopped) => stopped,
+        };
+        cursor = match recover_array(tokens, options, text, open_start, stopped)? {
+            ControlFlow::Break(close) => break close,
+            ControlFlow::Continue(next) => next,
+        };
     };
     visitor.on_array_close(close);
 
