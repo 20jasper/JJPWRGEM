@@ -264,6 +264,12 @@ impl<'a> TokenStream<'a> {
     }
 
     #[inline]
+    pub(crate) fn unread(&mut self, token: TokenWithContext) {
+        debug_assert!(self.cached.is_none(), "only the last token can be put back");
+        self.cached = Some(token);
+    }
+
+    #[inline]
     pub(crate) fn take_errors(&mut self) -> Vec<raw::Error> {
         std::mem::take(&mut self.errors)
     }

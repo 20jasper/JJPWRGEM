@@ -1,4 +1,4 @@
-use core::range::Range;
+use core::{ops::ControlFlow, range::Range};
 
 use crate::{
     ErrorKind, SyntaxOptions,
@@ -66,6 +66,7 @@ enum ObjectState {
     End,
 }
 
+#[derive(Clone, Copy)]
 struct ObjectOffsets {
     open_start: usize,
     delim: usize,
@@ -185,22 +186,51 @@ fn object_error(
     )
 }
 
+#[derive(Clone, Copy)]
+struct ObjectCursor {
+    state: ObjectState,
+    offsets: ObjectOffsets,
+}
+
 #[cold]
 #[inline(never)]
-fn object_recovery(
-    state: ObjectState,
+fn recover_object<'a>(
+    tokens: &mut TokenStream<'a>,
+    options: SyntaxOptions,
+    text: &'a str,
+    visitor: &mut impl Visitor<'a>,
+    cursor: ObjectCursor,
     found_token: Option<Token>,
     found_range: Range<usize>,
-    options: SyntaxOptions,
-    text: &str,
-    offsets: &ObjectOffsets,
-) -> raw::Result<(raw::Error, ObjectRecovery)> {
+) -> raw::Result<ControlFlow<Close, ObjectCursor>> {
+    let ObjectCursor { state, mut offsets } = cursor;
     let found = found_token.map(|token| TokenWithContext::new(token, found_range));
-    let error = object_error(state, text, offsets, found);
-    let Some(recovery) = state.recover(found, options, offsets) else {
+    let error = object_error(state, text, &offsets, found);
+    let Some(recovery) = state.recover(found, options, &offsets) else {
         return Err(error);
     };
-    Ok((error.with_repair(recovery.repair()), recovery))
+    tokens.recover(error.with_repair(recovery.repair()));
+    let state = match recovery {
+        ObjectRecovery::MissingComma { found, .. } => {
+            offsets.delim = found.range.start;
+            tokens.unread(found);
+            ObjectState::Key
+        }
+        ObjectRecovery::ExtraComma { .. } => state,
+        ObjectRecovery::TrailingComma { found, .. } => {
+            tokens.unread(found);
+            ObjectState::CommaOrEnd
+        }
+        ObjectRecovery::MissingColon { found, .. } => {
+            visitor.on_object_key_val_delim();
+            offsets.last_pair = found.range;
+            ObjectState::Value
+        }
+        ObjectRecovery::MissingClose { .. } | ObjectRecovery::ClosedByTrailingComma { .. } => {
+            return Ok(ControlFlow::Break(Close::Missing { at: tokens.pos() }));
+        }
+    };
+    Ok(ControlFlow::Continue(ObjectCursor { state, offsets }))
 }
 
 pub fn parse_object<'a>(
@@ -220,76 +250,67 @@ pub fn parse_object<'a>(
     visitor.on_object_open(open_range);
     let open_start = open_range.start;
 
-    let mut offsets = ObjectOffsets {
-        open_start,
-        delim: open_start,
-        key: open_start..open_start,
-        last_pair: open_range,
+    let mut cursor = ObjectCursor {
+        state: ObjectState::KeyOrEnd,
+        offsets: ObjectOffsets {
+            open_start,
+            delim: open_start,
+            key: open_start..open_start,
+            last_pair: open_range,
+        },
     };
-    let mut state = ObjectState::KeyOrEnd;
-    let mut pending = None;
-    let close = loop {
-        let found = match pending.take() {
-            Some(ctx) => Some(ctx),
-            None if matches!(state, ObjectState::Colon | ObjectState::Value) => {
+    let close = 'entries: loop {
+        let ObjectCursor {
+            mut state,
+            mut offsets,
+        } = cursor;
+        let (found_token, found_range) = loop {
+            let found = if matches!(state, ObjectState::Colon | ObjectState::Value) {
                 tokens.peek_token()?.copied()
-            }
-            None => tokens.next_token()?,
-        };
-        let Some((next, ctx)) = state.process(found, options) else {
-            let (found_token, found_range) =
-                found.map_or((None, 0..0), |f| (Some(f.token), f.range));
-            let (error, recovery) =
-                object_recovery(state, found_token, found_range, options, text, &offsets)?;
-            tokens.recover(error);
-            match recovery {
-                ObjectRecovery::MissingComma { found, .. } => {
-                    offsets.delim = found.range.start;
-                    state = ObjectState::Key;
-                    pending = Some(found);
+            } else {
+                tokens.next_token()?
+            };
+            let Some((next, ctx)) = state.process(found, options) else {
+                break found.map_or((None, 0..0), |f| (Some(f.token), f.range));
+            };
+            match next {
+                ObjectState::End => break 'entries Close::Bracket(ctx.range),
+                ObjectState::Key | ObjectState::KeyOrEnd => {
+                    offsets.delim = ctx.range.start;
                 }
-                ObjectRecovery::ExtraComma { .. } => {}
-                ObjectRecovery::TrailingComma { found, .. } => {
-                    state = ObjectState::CommaOrEnd;
-                    pending = Some(found);
+                ObjectState::Colon => {
+                    if offsets.delim != offsets.open_start {
+                        visitor.on_item_delim();
+                    }
+                    let body = ctx.content_range();
+                    visitor.on_object_key(body, &text[body]);
+                    offsets.key = ctx.range;
                 }
-                ObjectRecovery::MissingColon { found, .. } => {
+                ObjectState::Value => {
+                    tokens.next_token()?;
                     visitor.on_object_key_val_delim();
-                    offsets.last_pair = found.range;
-                    state = ObjectState::Value;
+                    offsets.last_pair = ctx.range;
                 }
-                ObjectRecovery::MissingClose { .. }
-                | ObjectRecovery::ClosedByTrailingComma { .. } => {
-                    break Close::Missing { at: tokens.pos() };
+                ObjectState::CommaOrEnd => {
+                    let value_range =
+                        parse_tokens_at_depth(tokens, options, text, false, visitor, depth + 1)?;
+                    offsets.last_pair = offsets.last_pair.start..value_range.end;
                 }
             }
-            continue;
+            state = next;
         };
-        match next {
-            ObjectState::End => break Close::Bracket(ctx.range),
-            ObjectState::Key | ObjectState::KeyOrEnd => {
-                offsets.delim = ctx.range.start;
-            }
-            ObjectState::Colon => {
-                if offsets.delim != offsets.open_start {
-                    visitor.on_item_delim();
-                }
-                let body = ctx.content_range();
-                visitor.on_object_key(body, &text[body]);
-                offsets.key = ctx.range;
-            }
-            ObjectState::Value => {
-                tokens.next_token()?;
-                visitor.on_object_key_val_delim();
-                offsets.last_pair = ctx.range;
-            }
-            ObjectState::CommaOrEnd => {
-                let value_range =
-                    parse_tokens_at_depth(tokens, options, text, false, visitor, depth + 1)?;
-                offsets.last_pair = offsets.last_pair.start..value_range.end;
-            }
+        match recover_object(
+            tokens,
+            options,
+            text,
+            visitor,
+            ObjectCursor { state, offsets },
+            found_token,
+            found_range,
+        )? {
+            ControlFlow::Break(close) => break close,
+            ControlFlow::Continue(next) => cursor = next,
         }
-        state = next;
     };
     visitor.on_object_close(close);
 
