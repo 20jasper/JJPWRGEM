@@ -2,7 +2,7 @@ use core::{iter::Peekable, range::Range};
 
 use crate::{
     ErrorKind, SyntaxOptions,
-    error::raw::{self, Repair},
+    error::raw,
     tokens::{
         ByteWithContext, BytesWithContext, FALSE, NULL, TRUE, Token, TokenWithContext,
         current_byte_pos,
@@ -272,16 +272,12 @@ impl<'a, Sink: Recover> TokenStream<'a, Sink> {
     #[cold]
     #[inline(never)]
     fn lexical_error(&mut self, error: raw::Error) -> raw::Result<TokenWithContext> {
-        let Some(Repair::RemoveDot { at }) = error.repair() else {
+        let Some(resume) = error.resume() else {
             return Err(error);
         };
-        let ErrorKind::ExpectedDigitAfterDot { number_range, .. } = error.kind() else {
-            return Err(error);
-        };
-        let start = number_range.start;
-        self.inner.pos = at + 1;
+        self.inner.pos = resume.pos;
         self.sink.recover(error)?;
-        Ok(TokenWithContext::new(Token::Mantissa, start..at))
+        Ok(resume.token)
     }
 
     #[inline]

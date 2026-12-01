@@ -30,6 +30,12 @@ pub(crate) enum Repair {
     RemoveDot { at: usize },
 }
 
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) struct Resume {
+    pub(crate) pos: usize,
+    pub(crate) token: TokenWithContext,
+}
+
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct Error(Box<Inner>);
 
@@ -38,6 +44,7 @@ struct Inner {
     kind: ErrorKind,
     range: Range<usize>,
     repair: Option<Repair>,
+    resume: Option<Resume>,
 }
 
 impl Error {
@@ -46,20 +53,22 @@ impl Error {
             kind,
             range,
             repair: None,
+            resume: None,
         }))
-    }
-
-    pub(crate) fn kind(&self) -> &ErrorKind {
-        &self.0.kind
-    }
-
-    pub(crate) fn repair(&self) -> Option<Repair> {
-        self.0.repair
     }
 
     pub(crate) fn with_repair(mut self, repair: Repair) -> Self {
         self.0.repair = Some(repair);
         self
+    }
+
+    pub(crate) fn with_resume(mut self, resume: Resume) -> Self {
+        self.0.resume = Some(resume);
+        self
+    }
+
+    pub(crate) fn resume(&self) -> Option<Resume> {
+        self.0.resume
     }
 
     pub(crate) fn from_unterminated(kind: ErrorKind, text: &str) -> Self {
@@ -116,6 +125,7 @@ impl Error {
             kind,
             range,
             repair,
+            ..
         } = *self.0;
         ErrorInner {
             kind,

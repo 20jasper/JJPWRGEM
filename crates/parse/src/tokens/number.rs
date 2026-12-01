@@ -2,7 +2,7 @@ use core::{iter::Peekable, range::Range};
 
 use crate::{
     ErrorKind,
-    error::raw::{self, Repair},
+    error::raw::{self, Repair, Resume},
     tokens::{
         ByteWithContext, CharWithContext, Token, TokenWithContext, byte_range, current_byte_pos,
         lexical::JsonByte,
@@ -92,20 +92,31 @@ fn mantissa_error(state: MantissaState, input: &str, start: usize, at: usize) ->
             )
         }
         MantissaState::Zero => leading_zero_error(input, start, at),
-        MantissaState::Dot => raw::Error::from_maybe_json_char_with_context(
-            |c| ErrorKind::ExpectedDigitAfterDot {
-                number_range: start..at,
-                dot_range: byte_range(at - 1),
-                maybe_c: c,
-            },
-            char_at(input, at),
-            input,
-        )
-        .with_repair(Repair::RemoveDot { at: at - 1 }),
+        MantissaState::Dot => dot_without_digits_error(input, start, at),
         MantissaState::Integer | MantissaState::Fraction | MantissaState::End => {
             unreachable!("{state:?} accepts any byte")
         }
     }
+}
+
+#[cold]
+#[inline(never)]
+fn dot_without_digits_error(input: &str, start: usize, at: usize) -> raw::Error {
+    let dot = at - 1;
+    raw::Error::from_maybe_json_char_with_context(
+        |c| ErrorKind::ExpectedDigitAfterDot {
+            number_range: start..at,
+            dot_range: byte_range(dot),
+            maybe_c: c,
+        },
+        char_at(input, at),
+        input,
+    )
+    .with_repair(Repair::RemoveDot { at: dot })
+    .with_resume(Resume {
+        pos: at,
+        token: TokenWithContext::new(Token::Mantissa, start..dot),
+    })
 }
 
 /// `at` is the digit that follows the leading zero at `at - 1`.
