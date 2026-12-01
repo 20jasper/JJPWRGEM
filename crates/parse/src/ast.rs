@@ -177,12 +177,10 @@ impl<S: AsRef<str>> Document<S> {
     /// recovers past errors to report all of them.
     pub fn parse(source: S, options: SyntaxOptions) -> Parsed<S> {
         let text = source.as_ref();
-        let mut ast = AstVisitor::new();
         let mut tokens = TokenStream::new(text, options);
         let mut errors = Vec::new();
-        let parsed = parse_tokens(&mut tokens, options, text, &mut ast)
-            .and_then(|_| ast.finish())
-            .append_errors(&mut errors);
+        let parsed =
+            parse_tokens(&mut tokens, options, text, AstVisitor::new()).append_errors(&mut errors);
         let errors = raw::attach_shared_source(errors, text);
         match parsed {
             Some((root, unclosed)) => {
@@ -230,14 +228,12 @@ pub(crate) mod visitor {
     use core::range::Range;
 
     use crate::{
-        ErrorKind,
         ast::{ObjectEntries, Value},
-        error::raw,
         traverse::{Close, Visitor},
     };
 
     #[derive(Debug)]
-    pub struct AstVisitor {
+    pub(crate) struct AstVisitor {
         stack: Vec<AstFrame>,
         items: Vec<Value>,
         entries: Vec<(Range<usize>, Value)>,
@@ -313,20 +309,19 @@ pub(crate) mod visitor {
                 }
             }
         }
-
-        pub fn finish(mut self) -> raw::Result<(Value, Vec<usize>)> {
-            self.unclosed.sort_unstable();
-            match self.result {
-                Some(root) => Ok((root, self.unclosed)),
-                None => Err(raw::Error::new(
-                    ErrorKind::ExpectedValue(None, None.into()),
-                    0..0,
-                )),
-            }
-        }
     }
 
     impl<'a> Visitor<'a> for AstVisitor {
+        type Output = (Value, Vec<usize>);
+
+        fn finish(mut self) -> Self::Output {
+            self.unclosed.sort_unstable();
+            let root = self
+                .result
+                .expect("a successful parse emits exactly one root value");
+            (root, self.unclosed)
+        }
+
         #[inline]
         fn on_object_open(&mut self, range: Range<usize>) {
             self.stack.push(AstFrame::Object {

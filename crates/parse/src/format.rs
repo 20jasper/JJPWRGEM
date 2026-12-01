@@ -11,7 +11,7 @@ pub use config::{
 };
 pub use prettify::{prettify_document, prettify_document_into, prettify_str};
 pub use rules::{ConfigError, FORMAT_RULES, FormatOption, Rule, rule_clause};
-pub use uglify::{uglify_document, uglify_document_into, uglify_str, uglify_str_into};
+pub use uglify::{uglify_document, uglify_document_into, uglify_str};
 
 use crate::{ast::Document, settings::choice_enum};
 

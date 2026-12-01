@@ -9,24 +9,16 @@ use crate::{
 };
 
 pub fn uglify_str(json: &str) -> Result<String> {
-    let mut buf = String::with_capacity(json.len());
-    uglify_str_into(&mut buf, json)?;
-    Ok(buf)
-}
-
-pub fn uglify_str_into(buf: &mut String, json: &str) -> Result<()> {
-    let mut visitor = UglifyEmitVisitor {
-        buf: std::mem::take(buf),
+    let visitor = UglifyEmitVisitor {
+        buf: String::with_capacity(json.len()),
     };
     parse_tokens(
         &mut TokenStream::new(json, SyntaxOptions::JSON),
         SyntaxOptions::JSON,
         json,
-        &mut visitor,
+        visitor,
     )
-    .into_result(json)?;
-    *buf = visitor.buf;
-    Ok(())
+    .into_result(json)
 }
 
 #[derive(Debug, Default)]
@@ -47,6 +39,13 @@ impl Emitter for UglifyEmitVisitor {
 }
 
 impl<'a> Visitor<'a> for UglifyEmitVisitor {
+    type Output = String;
+
+    #[inline]
+    fn finish(self) -> String {
+        self.buf
+    }
+
     #[inline]
     fn on_object_open(&mut self, _range: Range<usize>) {
         self.emit_object_open();

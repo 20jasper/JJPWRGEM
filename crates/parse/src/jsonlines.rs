@@ -18,10 +18,12 @@ impl<S: AsRef<str>> JsonlinesDocument<S> {
     // jsonlines[impl utf8] — `S: AsRef<str>` is always valid UTF-8 in Rust.
     pub fn parse(source: S) -> Result<Self> {
         let values = visit_lines(source.as_ref(), |_, tokens, text| {
-            let mut ast = AstVisitor::new();
-            parse_tokens(tokens, SyntaxOptions::JSON, text, &mut ast)
-                .and_then(|_| ast.finish())
-                .map(|(root, _)| root)
+            let Outcome { errors, result } =
+                parse_tokens(tokens, SyntaxOptions::JSON, text, AstVisitor::new());
+            Outcome {
+                errors,
+                result: result.map(|(root, _)| root),
+            }
         })?;
         Ok(Self { source, values })
     }
@@ -70,21 +72,26 @@ fn visit_lines<'a, T>(
 }
 
 pub fn format(source: &str, line_ending: LineEnding) -> Result<String> {
-    let mut visitor = UglifyEmitVisitor {
-        buf: String::with_capacity(source.len()),
-    };
+    let mut buf = String::with_capacity(source.len());
     visit_lines(source, |i, tokens, text| {
         if i > 0 {
-            visitor.buf.push_str(line_ending.as_str());
+            buf.push_str(line_ending.as_str());
         }
-        parse_tokens(tokens, SyntaxOptions::JSON, text, &mut visitor)
+        let visitor = UglifyEmitVisitor {
+            buf: std::mem::take(&mut buf),
+        };
+        let Outcome { errors, result } = parse_tokens(tokens, SyntaxOptions::JSON, text, visitor);
+        Outcome {
+            errors,
+            result: result.map(|emitted| buf = emitted),
+        }
     })?;
-    Ok(visitor.buf)
+    Ok(buf)
 }
 
 pub fn validate(source: &str) -> Result<()> {
     visit_lines(source, |_, tokens, text| {
-        parse_tokens(tokens, SyntaxOptions::JSON, text, &mut NoopVisitor)
+        parse_tokens(tokens, SyntaxOptions::JSON, text, NoopVisitor)
     })?;
     Ok(())
 }

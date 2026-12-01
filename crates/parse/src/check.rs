@@ -10,6 +10,10 @@ use crate::{
 pub struct NoopVisitor;
 
 impl<'a> Visitor<'a> for NoopVisitor {
+    type Output = ();
+
+    #[inline]
+    fn finish(self) {}
     #[inline]
     fn on_object_open(&mut self, _range: Range<usize>) {}
     #[inline]
@@ -38,6 +42,5 @@ impl<'a> Visitor<'a> for NoopVisitor {
 
 pub fn validate_str(json: &str, options: SyntaxOptions) -> Result<()> {
     let mut tokens = TokenStream::new(json, options);
-    let mut visitor = NoopVisitor;
-    parse_tokens(&mut tokens, options, json, &mut visitor).into_check(json)
+    parse_tokens(&mut tokens, options, json, NoopVisitor).into_result(json)
 }
