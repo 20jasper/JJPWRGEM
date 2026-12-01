@@ -273,7 +273,10 @@ impl<'a, Sink: Recover> TokenStream<'a, Sink> {
 
     #[cold]
     #[inline(never)]
-    fn recover_dot(&mut self, error: raw::Error, at: usize) -> raw::Result<TokenWithContext> {
+    fn lexical_error(&mut self, error: raw::Error) -> raw::Result<TokenWithContext> {
+        let Some(Repair::RemoveDot { at }) = error.repair() else {
+            return Err(error);
+        };
         let ErrorKind::ExpectedDigitAfterDot { number_range, .. } = error.kind() else {
             return Err(error);
         };
@@ -291,9 +294,9 @@ impl<'a, Sink: Recover> TokenStream<'a, Sink> {
     #[inline]
     pub fn peek_token(&mut self) -> raw::Result<Option<&TokenWithContext>> {
         if self.cached.is_none() {
-            match self.next() {
+            match self.inner.next() {
                 Some(Ok(token)) => self.cached = Some(token),
-                Some(Err(err)) => return Err(err),
+                Some(Err(err)) => self.cached = Some(self.lexical_error(err)?),
                 None => return Ok(None),
             }
         }
@@ -315,12 +318,9 @@ impl<Sink: Recover> Iterator for TokenStream<'_, Sink> {
     type Item = raw::Result<TokenWithContext>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        match self.inner.next()? {
-            Err(error) => match error.repair() {
-                Some(Repair::RemoveDot { at }) => Some(self.recover_dot(error, at)),
-                _ => Some(Err(error)),
-            },
-            ok => Some(ok),
+        match self.inner.next() {
+            Some(Err(error)) => Some(self.lexical_error(error)),
+            other => other,
         }
     }
 }
