@@ -179,8 +179,8 @@ impl<S: AsRef<str>> Document<S> {
         let text = source.as_ref();
         let mut tokens = TokenStream::new(text, options);
         let mut errors = Vec::new();
-        let parsed =
-            parse_tokens(&mut tokens, options, text, AstVisitor::new()).append_errors(&mut errors);
+        let parsed = parse_tokens(&mut tokens, options, text, AstVisitor::default())
+            .append_errors(&mut errors);
         let errors = raw::attach_shared_source(errors, text);
         match parsed {
             Some((root, unclosed)) => {
@@ -232,7 +232,7 @@ pub(crate) mod visitor {
         traverse::{Close, Visitor},
     };
 
-    #[derive(Debug)]
+    #[derive(Debug, Default)]
     pub(crate) struct AstVisitor {
         stack: Vec<AstFrame>,
         items: Vec<Value>,
@@ -266,16 +266,6 @@ pub(crate) mod visitor {
     }
 
     impl AstVisitor {
-        pub fn new() -> Self {
-            Self {
-                stack: Vec::new(),
-                items: Vec::new(),
-                entries: Vec::new(),
-                result: None,
-                unclosed: Vec::new(),
-            }
-        }
-
         fn last_emitted_mut(&mut self) -> Option<&mut Value> {
             match self.stack.last() {
                 None => self.result.as_mut(),
