@@ -244,7 +244,7 @@ pub fn parse_array<'a>(
                 if delim != open_start {
                     visitor.on_item_delim();
                 }
-                let item = parse_tokens_at_depth(tokens, options, text, false, visitor, depth + 1)?;
+                let item = parse_tokens_at_depth(tokens, options, text, visitor, depth + 1)?;
                 prev_item_end = Some(item.end);
             }
         }

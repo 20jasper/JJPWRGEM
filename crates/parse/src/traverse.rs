@@ -65,7 +65,7 @@ pub(crate) fn parse_tokens<'a>(
     text: &'a str,
     visitor: &mut impl Visitor<'a>,
 ) -> Outcome {
-    let result = parse_tokens_at_depth(tokens, options, text, true, visitor, 0);
+    let result = parse_tokens_at_depth(tokens, options, text, visitor, 0);
     let errors = tokens.take_errors();
     Outcome { errors, result }
 }
@@ -74,7 +74,6 @@ fn parse_tokens_at_depth<'a>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
     text: &'a str,
-    fail_on_multiple_value: bool,
     visitor: &mut impl Visitor<'a>,
     depth: usize,
 ) -> raw::Result<Range<usize>> {
@@ -137,7 +136,7 @@ fn parse_tokens_at_depth<'a>(
         }
     };
 
-    if fail_on_multiple_value {
+    if depth == 0 {
         while let Some(twc) = tokens.peek_token()?.copied() {
             let closer = matches!(
                 twc.token,
