@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use gen_lsp_types::*;
 use jjpwrgem_parse::{
     Error,
+    ast::Parsed,
     diagnostics::{Applicability, Context, Patch},
 };
 
@@ -34,17 +35,16 @@ fn diagnostics_from_error(uri: &Uri, positions: &Positions<'_>, error: &Error) -
     }]
 }
 
-fn build_code_actions<'a>(
+fn build_code_actions(
     uri: &Uri,
-    text: &str,
-    errors: impl IntoIterator<Item = &'a Error>,
+    parsed: &Parsed<impl AsRef<str>>,
     requested: Range,
     encoding: PositionEncoding,
 ) -> Vec<CodeActionResponse> {
-    let positions = Positions::new(text, encoding);
+    let positions = Positions::new(parsed.source(), encoding);
     let requested_span = positions.span(requested);
-    errors
-        .into_iter()
+    parsed
+        .errors()
         .filter(|error| overlaps(*error.range(), requested_span))
         .flat_map(|error| error_code_actions(uri, &positions, error))
         .collect()
@@ -82,15 +82,14 @@ fn error_code_actions(
         .collect()
 }
 
-pub(super) fn diagnostics_for<'a>(
+pub(super) fn diagnostics_for(
     uri: &Uri,
-    text: &str,
-    errors: impl IntoIterator<Item = &'a Error>,
+    parsed: &Parsed<impl AsRef<str>>,
     encoding: PositionEncoding,
 ) -> Vec<Diagnostic> {
-    let positions = Positions::new(text, encoding);
-    errors
-        .into_iter()
+    let positions = Positions::new(parsed.source(), encoding);
+    parsed
+        .errors()
         .flat_map(|error| diagnostics_from_error(uri, &positions, error))
         .collect()
 }
@@ -102,12 +101,7 @@ impl<S: Sink> Backend<S> {
     ) -> DocumentDiagnosticReport {
         let uri = &params.text_document.uri;
         let items = self.documents.get(uri).map_or_else(Vec::new, |open| {
-            diagnostics_for(
-                uri,
-                open.parsed.source(),
-                open.parsed.errors(),
-                self.position_encoding,
-            )
+            diagnostics_for(uri, &open.parsed, self.position_encoding)
         });
         DocumentDiagnosticReport::RelatedFullDocumentDiagnosticReport(
             RelatedFullDocumentDiagnosticReport {
@@ -128,8 +122,7 @@ impl<S: Sink> Backend<S> {
         let open = self.documents.get(uri)?;
         Some(build_code_actions(
             uri,
-            open.parsed.source(),
-            open.parsed.errors(),
+            &open.parsed,
             params.range,
             self.position_encoding,
         ))
@@ -138,7 +131,7 @@ impl<S: Sink> Backend<S> {
 
 #[cfg(test)]
 mod tests {
-    use jjpwrgem_parse::{SyntaxOptions, validate_str};
+    use jjpwrgem_parse::{SyntaxOptions, ast::Document};
 
     use super::*;
 
@@ -146,10 +139,8 @@ mod tests {
         Uri::parse("file:///test.json".to_owned()).expect("valid uri")
     }
 
-    fn errors(text: &str) -> Vec<Error> {
-        validate_str(text, SyntaxOptions::JSON)
-            .err()
-            .unwrap_or_default()
+    fn parse(text: &str) -> Parsed<&str> {
+        Document::parse(text, SyntaxOptions::JSON)
     }
 
     fn everything() -> Range {
@@ -159,16 +150,14 @@ mod tests {
     #[test]
     fn valid_json_produces_no_diagnostics() {
         let text = r#"{"a": 1}"#;
-        let diagnostics =
-            diagnostics_for(&dummy_uri(), text, &errors(text), PositionEncoding::Utf16);
+        let diagnostics = diagnostics_for(&dummy_uri(), &parse(text), PositionEncoding::Utf16);
         assert_eq!(diagnostics, Vec::new());
     }
 
     #[test]
     fn invalid_json_produces_error_diagnostic() {
         let text = r#"{"a": }"#;
-        let diagnostics =
-            diagnostics_for(&dummy_uri(), text, &errors(text), PositionEncoding::Utf16);
+        let diagnostics = diagnostics_for(&dummy_uri(), &parse(text), PositionEncoding::Utf16);
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].severity, Some(DiagnosticSeverity::Error));
         assert_eq!(diagnostics[0].source.as_deref(), Some(SOURCE));
@@ -177,8 +166,7 @@ mod tests {
     #[test]
     fn every_comma_mistake_is_a_diagnostic() {
         let text = r#"{"a": 1 "b": 2,, "c": 3,}"#;
-        let diagnostics =
-            diagnostics_for(&dummy_uri(), text, &errors(text), PositionEncoding::Utf16);
+        let diagnostics = diagnostics_for(&dummy_uri(), &parse(text), PositionEncoding::Utf16);
         assert_eq!(diagnostics.len(), 3);
     }
 
@@ -187,8 +175,7 @@ mod tests {
         let text = r#"{"a": 1,}"#;
         let actions = build_code_actions(
             &dummy_uri(),
-            text,
-            &errors(text),
+            &parse(text),
             everything(),
             PositionEncoding::Utf16,
         );
@@ -200,19 +187,13 @@ mod tests {
         let text = r#"{"a": 1,, "b": 2,}"#;
         let all = build_code_actions(
             &dummy_uri(),
-            text,
-            &errors(text),
+            &parse(text),
             everything(),
             PositionEncoding::Utf16,
         );
         let second = Range::new(Position::new(0, 17), Position::new(0, 17));
-        let only_second = build_code_actions(
-            &dummy_uri(),
-            text,
-            &errors(text),
-            second,
-            PositionEncoding::Utf16,
-        );
+        let only_second =
+            build_code_actions(&dummy_uri(), &parse(text), second, PositionEncoding::Utf16);
         assert_eq!((all.len(), only_second.len()), (2, 1));
     }
 
@@ -221,8 +202,7 @@ mod tests {
         let text = r#"{"a": 1}"#;
         let actions = build_code_actions(
             &dummy_uri(),
-            text,
-            &errors(text),
+            &parse(text),
             everything(),
             PositionEncoding::Utf16,
         );
@@ -232,8 +212,7 @@ mod tests {
     fn preferred(text: &str) -> Vec<Option<bool>> {
         build_code_actions(
             &dummy_uri(),
-            text,
-            &errors(text),
+            &parse(text),
             everything(),
             PositionEncoding::Utf16,
         )
