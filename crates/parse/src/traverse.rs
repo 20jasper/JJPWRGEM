@@ -76,8 +76,10 @@ pub(crate) fn parse_tokens<'a, V>(
 where
     V: Visitor<'a>,
 {
-    let result =
-        parse_tokens_at_depth(tokens, options, text, &mut visitor, 0).map(|_| visitor.finish());
+    let result = match parse_tokens_at_depth(tokens, options, text, &mut visitor, 0) {
+        Ok(_) => Ok(visitor.finish()),
+        Err(error) => Err(error),
+    };
     let errors = tokens.take_errors();
     Outcome { errors, result }
 }
