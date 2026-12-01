@@ -1,4 +1,4 @@
-use core::range::Range;
+use core::{ops::ControlFlow, range::Range};
 
 use crate::{
     SyntaxOptions,
@@ -179,8 +179,6 @@ struct ArrayCursor {
     prev_item_end: Option<usize>,
 }
 
-/// Records the error at the peeked token and returns where to resume, or how
-/// the array closes.
 #[cold]
 #[inline(never)]
 fn recover_array(
@@ -189,7 +187,7 @@ fn recover_array(
     text: &str,
     open_start: usize,
     cursor: ArrayCursor,
-) -> raw::Result<Result<Close, ArrayCursor>> {
+) -> raw::Result<ControlFlow<Close, ArrayCursor>> {
     let ArrayCursor {
         state,
         delim,
@@ -208,7 +206,7 @@ fn recover_array(
     tokens.recover(error);
     let state = match recovery {
         ArrayRecovery::MissingComma { found, .. } => {
-            return Ok(Err(ArrayCursor {
+            return Ok(ControlFlow::Continue(ArrayCursor {
                 state: ArrayState::Value,
                 delim: found.range.start,
                 prev_item_end,
@@ -220,10 +218,10 @@ fn recover_array(
         }
         ArrayRecovery::TrailingComma { .. } => ArrayState::CommaOrEnd,
         ArrayRecovery::MissingClose { .. } | ArrayRecovery::ClosedByTrailingComma { .. } => {
-            return Ok(Ok(Close::Missing { at: tokens.pos() }));
+            return Ok(ControlFlow::Break(Close::Missing { at: tokens.pos() }));
         }
     };
-    Ok(Err(ArrayCursor {
+    Ok(ControlFlow::Continue(ArrayCursor {
         state,
         delim,
         prev_item_end,
@@ -268,8 +266,6 @@ pub fn parse_array<'a>(
             mut delim,
             mut prev_item_end,
         } = cursor;
-        // Recovery restarts this inner loop instead of jumping back into it,
-        // which keeps the happy path as fast as a parser that never recovers.
         let stopped = loop {
             let peeked = tokens.peek_token()?.copied();
             let Some((next, ctx)) = state.process(peeked, options) else {
@@ -300,8 +296,8 @@ pub fn parse_array<'a>(
             state = next;
         };
         match recover_array(tokens, options, text, open_start, stopped)? {
-            Ok(close) => break close,
-            Err(next) => cursor = next,
+            ControlFlow::Break(close) => break close,
+            ControlFlow::Continue(next) => cursor = next,
         }
     };
     visitor.on_array_close(close);

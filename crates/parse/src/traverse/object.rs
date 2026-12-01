@@ -1,4 +1,4 @@
-use core::range::Range;
+use core::{ops::ControlFlow, range::Range};
 
 use crate::{
     ErrorKind, SyntaxOptions,
@@ -186,24 +186,24 @@ fn object_error(
     )
 }
 
-/// Records the error at the unexpected token and returns where to resume, or
-/// how the object closes.
+#[derive(Clone, Copy)]
+struct ObjectCursor {
+    state: ObjectState,
+    offsets: ObjectOffsets,
+}
+
 #[cold]
 #[inline(never)]
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the found token is passed as scalars"
-)]
 fn recover_object<'a>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
     text: &'a str,
     visitor: &mut impl Visitor<'a>,
-    state: ObjectState,
+    cursor: ObjectCursor,
     found_token: Option<Token>,
     found_range: Range<usize>,
-    mut offsets: ObjectOffsets,
-) -> raw::Result<Result<Close, (ObjectState, ObjectOffsets)>> {
+) -> raw::Result<ControlFlow<Close, ObjectCursor>> {
+    let ObjectCursor { state, mut offsets } = cursor;
     let found = found_token.map(|token| TokenWithContext::new(token, found_range));
     let error = object_error(state, text, &offsets, found);
     let Some(recovery) = state.recover(found, options, &offsets) else {
@@ -227,10 +227,10 @@ fn recover_object<'a>(
             ObjectState::Value
         }
         ObjectRecovery::MissingClose { .. } | ObjectRecovery::ClosedByTrailingComma { .. } => {
-            return Ok(Ok(Close::Missing { at: tokens.pos() }));
+            return Ok(ControlFlow::Break(Close::Missing { at: tokens.pos() }));
         }
     };
-    Ok(Err((state, offsets)))
+    Ok(ControlFlow::Continue(ObjectCursor { state, offsets }))
 }
 
 pub fn parse_object<'a>(
@@ -250,16 +250,20 @@ pub fn parse_object<'a>(
     visitor.on_object_open(open_range);
     let open_start = open_range.start;
 
-    let mut offsets = ObjectOffsets {
-        open_start,
-        delim: open_start,
-        key: open_start..open_start,
-        last_pair: open_range,
+    let mut cursor = ObjectCursor {
+        state: ObjectState::KeyOrEnd,
+        offsets: ObjectOffsets {
+            open_start,
+            delim: open_start,
+            key: open_start..open_start,
+            last_pair: open_range,
+        },
     };
-    let mut state = ObjectState::KeyOrEnd;
     let close = 'entries: loop {
-        // Recovery restarts this inner loop instead of jumping back into it,
-        // which keeps the happy path as fast as a parser that never recovers.
+        let ObjectCursor {
+            mut state,
+            mut offsets,
+        } = cursor;
         let (found_token, found_range) = loop {
             let found = if matches!(state, ObjectState::Colon | ObjectState::Value) {
                 tokens.peek_token()?.copied()
@@ -300,16 +304,12 @@ pub fn parse_object<'a>(
             options,
             text,
             visitor,
-            state,
+            ObjectCursor { state, offsets },
             found_token,
             found_range,
-            offsets,
         )? {
-            Ok(close) => break close,
-            Err((next, next_offsets)) => {
-                state = next;
-                offsets = next_offsets;
-            }
+            ControlFlow::Break(close) => break close,
+            ControlFlow::Continue(next) => cursor = next,
         }
     };
     visitor.on_object_close(close);

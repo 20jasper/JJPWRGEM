@@ -263,7 +263,6 @@ impl<'a> TokenStream<'a> {
         self.errors.push(error);
     }
 
-    /// Puts back a token taken with `next_token`, so the next read returns it again.
     #[inline]
     pub(crate) fn unread(&mut self, token: TokenWithContext) {
         debug_assert!(self.cached.is_none(), "only the last token can be put back");
