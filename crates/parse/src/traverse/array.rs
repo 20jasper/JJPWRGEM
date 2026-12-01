@@ -172,6 +172,64 @@ fn array_recovery(
     Ok((error.with_repair(recovery.repair()), recovery))
 }
 
+#[derive(Debug, Clone, Copy)]
+struct ArrayCursor {
+    state: ArrayState,
+    delim: usize,
+    prev_item_end: Option<usize>,
+}
+
+/// Records the error at the peeked token and returns where to resume, or how
+/// the array closes.
+#[cold]
+#[inline(never)]
+fn recover_array(
+    tokens: &mut TokenStream<'_>,
+    options: SyntaxOptions,
+    text: &str,
+    open_start: usize,
+    cursor: ArrayCursor,
+) -> raw::Result<Result<Close, ArrayCursor>> {
+    let ArrayCursor {
+        state,
+        delim,
+        prev_item_end,
+    } = cursor;
+    let peeked = tokens.peek_token()?.copied();
+    let (error, recovery) = array_recovery(
+        state,
+        peeked,
+        options,
+        text,
+        open_start,
+        delim,
+        prev_item_end,
+    )?;
+    tokens.recover(error);
+    let state = match recovery {
+        ArrayRecovery::MissingComma { found, .. } => {
+            return Ok(Err(ArrayCursor {
+                state: ArrayState::Value,
+                delim: found.range.start,
+                prev_item_end,
+            }));
+        }
+        ArrayRecovery::ExtraComma { .. } => {
+            tokens.next_token()?;
+            state
+        }
+        ArrayRecovery::TrailingComma { .. } => ArrayState::CommaOrEnd,
+        ArrayRecovery::MissingClose { .. } | ArrayRecovery::ClosedByTrailingComma { .. } => {
+            return Ok(Ok(Close::Missing { at: tokens.pos() }));
+        }
+    };
+    Ok(Err(ArrayCursor {
+        state,
+        delim,
+        prev_item_end,
+    }))
+}
+
 pub fn parse_array<'a>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
@@ -199,56 +257,52 @@ pub fn parse_array<'a>(
     visitor.on_array_open(open_range);
     let open_start = open_range.start;
 
-    let mut delim = open_start;
-    let mut prev_item_end = None;
-    let mut state = ArrayState::ValueOrEnd;
-    let close = loop {
-        let peeked = tokens.peek_token()?.copied();
-        let Some((next, ctx)) = state.process(peeked, options) else {
-            let (error, recovery) = array_recovery(
-                state,
-                peeked,
-                options,
-                text,
-                open_start,
-                delim,
-                prev_item_end,
-            )?;
-            tokens.recover(error);
-            match recovery {
-                ArrayRecovery::MissingComma { found, .. } => {
-                    delim = found.range.start;
-                    state = ArrayState::Value;
-                }
-                ArrayRecovery::ExtraComma { .. } => {
+    let mut cursor = ArrayCursor {
+        state: ArrayState::ValueOrEnd,
+        delim: open_start,
+        prev_item_end: None,
+    };
+    let close = 'items: loop {
+        let ArrayCursor {
+            mut state,
+            mut delim,
+            mut prev_item_end,
+        } = cursor;
+        // Recovery restarts this inner loop instead of jumping back into it,
+        // which keeps the happy path as fast as a parser that never recovers.
+        let stopped = loop {
+            let peeked = tokens.peek_token()?.copied();
+            let Some((next, ctx)) = state.process(peeked, options) else {
+                break ArrayCursor {
+                    state,
+                    delim,
+                    prev_item_end,
+                };
+            };
+            match next {
+                ArrayState::End => {
                     tokens.next_token()?;
+                    break 'items Close::Bracket(ctx.range);
                 }
-                ArrayRecovery::TrailingComma { .. } => state = ArrayState::CommaOrEnd,
-                ArrayRecovery::MissingClose { .. }
-                | ArrayRecovery::ClosedByTrailingComma { .. } => {
-                    break Close::Missing { at: tokens.pos() };
+                ArrayState::Value | ArrayState::ValueOrEnd => {
+                    tokens.next_token()?;
+                    delim = ctx.range.start;
+                }
+                ArrayState::CommaOrEnd => {
+                    if delim != open_start {
+                        visitor.on_item_delim();
+                    }
+                    let item =
+                        parse_tokens_at_depth(tokens, options, text, false, visitor, depth + 1)?;
+                    prev_item_end = Some(item.end);
                 }
             }
-            continue;
+            state = next;
         };
-        match next {
-            ArrayState::End => {
-                tokens.next_token()?;
-                break Close::Bracket(ctx.range);
-            }
-            ArrayState::Value | ArrayState::ValueOrEnd => {
-                tokens.next_token()?;
-                delim = ctx.range.start;
-            }
-            ArrayState::CommaOrEnd => {
-                if delim != open_start {
-                    visitor.on_item_delim();
-                }
-                let item = parse_tokens_at_depth(tokens, options, text, false, visitor, depth + 1)?;
-                prev_item_end = Some(item.end);
-            }
+        match recover_array(tokens, options, text, open_start, stopped)? {
+            Ok(close) => break close,
+            Err(next) => cursor = next,
         }
-        state = next;
     };
     visitor.on_array_close(close);
 
