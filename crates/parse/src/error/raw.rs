@@ -27,7 +27,7 @@ pub(crate) enum Repair {
     InsertClose { at: usize, closer: char },
     CloseTrailingComma { span: Range<usize>, closer: char },
     RemoveStrayCloser { span: Range<usize> },
-    RemoveDot { at: usize },
+    RemoveDot { start: usize, at: usize },
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]

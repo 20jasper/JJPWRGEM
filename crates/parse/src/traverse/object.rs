@@ -204,17 +204,16 @@ fn object_recovery(
 }
 
 pub fn parse_object<'a>(
-    tokens: &mut TokenStream<'a>,
+    tokens: &mut TokenStream<'a, impl Recover>,
     options: SyntaxOptions,
     text: &'a str,
     depth: usize,
     visitor: &mut impl Visitor<'a>,
-    sink: &mut impl Recover,
 ) -> raw::Result<Range<usize>> {
     let Some(TokenWithContext {
         token: Token::OpenCurlyBrace,
         range: open_range,
-    }) = tokens.next_token(sink)?
+    }) = tokens.next_token()?
     else {
         unreachable!("callers only parse an object after seeing its `{{`");
     };
@@ -233,16 +232,16 @@ pub fn parse_object<'a>(
         let found = match pending.take() {
             Some(ctx) => Some(ctx),
             None if matches!(state, ObjectState::Colon | ObjectState::Value) => {
-                tokens.peek_token(sink)?
+                tokens.peek_token()?.copied()
             }
-            None => tokens.next_token(sink)?,
+            None => tokens.next_token()?,
         };
         let Some((next, ctx)) = state.process(found, options) else {
             let (found_token, found_range) =
                 found.map_or((None, 0..0), |f| (Some(f.token), f.range));
             let (error, recovery) =
                 object_recovery(state, found_token, found_range, options, text, &offsets)?;
-            sink.recover(error)?;
+            tokens.recover(error)?;
             match recovery {
                 ObjectRecovery::MissingComma { found, .. } => {
                     offsets.delim = found.range.start;
@@ -282,13 +281,13 @@ pub fn parse_object<'a>(
                 offsets.key = ctx.range;
             }
             ObjectState::Value => {
-                tokens.next_token(sink)?;
+                tokens.next_token()?;
                 visitor.on_object_key_val_delim();
                 offsets.last_pair = ctx.range;
             }
             ObjectState::CommaOrEnd => {
                 let value_range =
-                    parse_tokens_at_depth(tokens, options, text, false, visitor, sink, depth + 1)?;
+                    parse_tokens_at_depth(tokens, options, text, false, visitor, depth + 1)?;
                 offsets.last_pair = offsets.last_pair.start..value_range.end;
             }
         }

@@ -113,7 +113,7 @@ fn mantissa_error(state: MantissaState, input: &str, start: usize, at: usize) ->
                 input,
             );
             if ends_number_after_dot(input.as_bytes().get(at).copied()) {
-                error.with_repair(Repair::RemoveDot { at: at - 1 })
+                error.with_repair(Repair::RemoveDot { start, at: at - 1 })
             } else {
                 error
             }

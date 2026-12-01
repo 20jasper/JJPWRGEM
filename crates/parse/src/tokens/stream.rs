@@ -76,28 +76,12 @@ impl<'a> TokenStreamInner<'a> {
         }
     }
 
-    #[inline]
-    fn lex_number(&mut self, sink: &mut impl Recover) -> raw::Result<TokenWithContext> {
-        match self.lex_with(parse_mantissa) {
-            Err(error) => self.recover_dot(error, sink),
-            ok => ok,
-        }
-    }
-
     #[cold]
     #[inline(never)]
-    fn recover_dot(
-        &mut self,
-        error: raw::Error,
-        sink: &mut impl Recover,
-    ) -> raw::Result<TokenWithContext> {
-        let Some(Repair::RemoveDot { at }) = error.repair() else {
-            return Err(error);
-        };
-        let token = TokenWithContext::new(Token::Mantissa, self.pos..at);
-        self.pos = at + 1;
-        sink.recover(error)?;
-        Ok(token)
+    fn skip_dot(&mut self, error: &raw::Error) {
+        if let Some(Repair::RemoveDot { at, .. }) = error.repair() {
+            self.pos = at + 1;
+        }
     }
 
     #[inline]
@@ -205,8 +189,10 @@ impl<'a> TokenStreamInner<'a> {
     }
 }
 
-impl TokenStreamInner<'_> {
-    fn lex_next(&mut self, sink: &mut impl Recover) -> Option<raw::Result<TokenWithContext>> {
+impl Iterator for TokenStreamInner<'_> {
+    type Item = raw::Result<TokenWithContext>;
+
+    fn next(&mut self) -> Option<Self::Item> {
         loop {
             self.consume_whitespace();
             let ctx = self.peek_byte_with_context()?;
@@ -218,7 +204,9 @@ impl TokenStreamInner<'_> {
 
             let token = match ctx.as_byte() {
                 b'"' => self.lex_with(parse_string),
-                b'0'..=b'9' | b'-' => self.lex_number(sink),
+                b'0'..=b'9' | b'-' => self
+                    .lex_with(parse_mantissa)
+                    .inspect_err(|error| self.skip_dot(error)),
                 b'e' | b'E' => {
                     match self.parse_with_bytes(|input, bytes| {
                         bytes.next();
@@ -257,16 +245,24 @@ impl TokenStreamInner<'_> {
 }
 
 #[derive(Debug, Clone)]
-pub struct TokenStream<'a> {
+pub struct TokenStream<'a, S = Strict> {
     inner: TokenStreamInner<'a>,
     cached: Option<TokenWithContext>,
+    sink: S,
 }
 
 impl<'a> TokenStream<'a> {
+    pub fn new(s: &'a str, options: SyntaxOptions) -> Self {
+        Self::new_at_range(s, 0..s.len(), options, Strict)
+    }
+}
+
+impl<'a, S: Recover> TokenStream<'a, S> {
     pub(crate) fn new_at_range(
         full_source: &'a str,
         range: Range<usize>,
         options: SyntaxOptions,
+        sink: S,
     ) -> Self {
         let comments = if options.comments {
             Comments::Skip
@@ -276,11 +272,25 @@ impl<'a> TokenStream<'a> {
         Self {
             inner: TokenStreamInner::new_at_range(full_source, range, comments),
             cached: None,
+            sink,
         }
     }
 
-    pub fn new(s: &'a str, options: SyntaxOptions) -> Self {
-        Self::new_at_range(s, 0..s.len(), options)
+    #[inline]
+    pub(crate) fn recover(&mut self, error: raw::Error) -> raw::Result<()> {
+        self.sink.recover(error)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn recover_dot(
+        &mut self,
+        error: raw::Error,
+        start: usize,
+        at: usize,
+    ) -> raw::Result<TokenWithContext> {
+        self.sink.recover(error)?;
+        Ok(TokenWithContext::new(Token::Mantissa, start..at))
     }
 
     #[inline]
@@ -289,32 +299,38 @@ impl<'a> TokenStream<'a> {
     }
 
     #[inline]
-    pub fn peek_token(&mut self, sink: &mut impl Recover) -> raw::Result<Option<TokenWithContext>> {
+    pub fn peek_token(&mut self) -> raw::Result<Option<&TokenWithContext>> {
         if self.cached.is_none() {
-            match self.inner.lex_next(sink) {
+            match self.next() {
                 Some(Ok(token)) => self.cached = Some(token),
                 Some(Err(err)) => return Err(err),
                 None => return Ok(None),
             }
         }
 
-        Ok(self.cached)
+        Ok(self.cached.as_ref())
     }
 
     #[inline]
-    pub fn next_token(&mut self, sink: &mut impl Recover) -> raw::Result<Option<TokenWithContext>> {
+    pub fn next_token(&mut self) -> raw::Result<Option<TokenWithContext>> {
         if let Some(token) = self.cached.take() {
             Ok(Some(token))
         } else {
-            self.inner.lex_next(sink).transpose()
+            self.next().transpose()
         }
     }
 }
 
-impl Iterator for TokenStream<'_> {
+impl<S: Recover> Iterator for TokenStream<'_, S> {
     type Item = raw::Result<TokenWithContext>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.next_token(&mut Strict).transpose()
+        match self.inner.next()? {
+            Err(error) => match error.repair() {
+                Some(Repair::RemoveDot { start, at }) => Some(self.recover_dot(error, start, at)),
+                _ => Some(Err(error)),
+            },
+            ok => Some(ok),
+        }
     }
 }

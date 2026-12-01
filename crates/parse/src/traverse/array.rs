@@ -173,15 +173,14 @@ fn array_recovery(
 }
 
 pub fn parse_array<'a>(
-    tokens: &mut TokenStream<'a>,
+    tokens: &mut TokenStream<'a, impl Recover>,
     options: SyntaxOptions,
     text: &'a str,
     depth: usize,
     visitor: &mut impl Visitor<'a>,
-    sink: &mut impl Recover,
 ) -> raw::Result<Range<usize>> {
     // unreachable, but using an unreachable macro is ~10% slower due to worse codegen. Why? That's a great question
-    let maybe_token = tokens.next_token(sink)?;
+    let maybe_token = tokens.next_token()?;
     let Some(TokenWithContext {
         token: Token::OpenSquareBracket,
         range: open_range,
@@ -204,7 +203,7 @@ pub fn parse_array<'a>(
     let mut prev_item_end = None;
     let mut state = ArrayState::ValueOrEnd;
     while state != ArrayState::End {
-        let peeked = tokens.peek_token(sink)?;
+        let peeked = tokens.peek_token()?.copied();
         let Some((next, ctx)) = state.process(peeked, options) else {
             let (error, recovery) = array_recovery(
                 state,
@@ -215,14 +214,14 @@ pub fn parse_array<'a>(
                 delim,
                 prev_item_end,
             )?;
-            sink.recover(error)?;
+            tokens.recover(error)?;
             match recovery {
                 ArrayRecovery::MissingComma { found, .. } => {
                     delim = found.range.start;
                     state = ArrayState::Value;
                 }
                 ArrayRecovery::ExtraComma { .. } => {
-                    tokens.next_token(sink)?;
+                    tokens.next_token()?;
                 }
                 ArrayRecovery::TrailingComma { .. } => state = ArrayState::CommaOrEnd,
                 ArrayRecovery::MissingClose { .. }
@@ -236,19 +235,18 @@ pub fn parse_array<'a>(
         };
         match next {
             ArrayState::End => {
-                tokens.next_token(sink)?;
+                tokens.next_token()?;
                 visitor.on_array_close(Close::Bracket(ctx.range));
             }
             ArrayState::Value | ArrayState::ValueOrEnd => {
-                tokens.next_token(sink)?;
+                tokens.next_token()?;
                 delim = ctx.range.start;
             }
             ArrayState::CommaOrEnd => {
                 if delim != open_start {
                     visitor.on_item_delim();
                 }
-                let item =
-                    parse_tokens_at_depth(tokens, options, text, false, visitor, sink, depth + 1)?;
+                let item = parse_tokens_at_depth(tokens, options, text, false, visitor, depth + 1)?;
                 prev_item_end = Some(item.end);
             }
         }

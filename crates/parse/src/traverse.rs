@@ -47,6 +47,13 @@ impl Recover for Strict {
     }
 }
 
+impl<R: Recover> Recover for &mut R {
+    #[inline]
+    fn recover(&mut self, error: raw::Error) -> raw::Result<()> {
+        (**self).recover(error)
+    }
+}
+
 impl Recover for Vec<raw::Error> {
     #[inline]
     fn recover(&mut self, error: raw::Error) -> raw::Result<()> {
@@ -56,31 +63,21 @@ impl Recover for Vec<raw::Error> {
 }
 
 pub fn parse_tokens<'a>(
-    tokens: &mut TokenStream<'a>,
+    tokens: &mut TokenStream<'a, impl Recover>,
     options: SyntaxOptions,
     text: &'a str,
     fail_on_multiple_value: bool,
     visitor: &mut impl Visitor<'a>,
-    sink: &mut impl Recover,
 ) -> raw::Result<Range<usize>> {
-    parse_tokens_at_depth(
-        tokens,
-        options,
-        text,
-        fail_on_multiple_value,
-        visitor,
-        sink,
-        0,
-    )
+    parse_tokens_at_depth(tokens, options, text, fail_on_multiple_value, visitor, 0)
 }
 
 fn parse_tokens_at_depth<'a>(
-    tokens: &mut TokenStream<'a>,
+    tokens: &mut TokenStream<'a, impl Recover>,
     options: SyntaxOptions,
     text: &'a str,
     fail_on_multiple_value: bool,
     visitor: &mut impl Visitor<'a>,
-    sink: &mut impl Recover,
     depth: usize,
 ) -> raw::Result<Range<usize>> {
     if depth >= MAX_DEPTH {
@@ -89,7 +86,7 @@ fn parse_tokens_at_depth<'a>(
             0..text.len(),
         ));
     }
-    let peeked = tokens.peek_token(sink)?;
+    let peeked = tokens.peek_token()?.copied();
     let Some(peeked) = peeked else {
         let pos = tokens.pos();
         return Err(raw::Error::new(
@@ -98,11 +95,11 @@ fn parse_tokens_at_depth<'a>(
         ));
     };
     let range = match peeked.token {
-        Token::OpenCurlyBrace => parse_object(tokens, options, text, depth, visitor, sink)?,
-        Token::OpenSquareBracket => parse_array(tokens, options, text, depth, visitor, sink)?,
+        Token::OpenCurlyBrace => parse_object(tokens, options, text, depth, visitor)?,
+        Token::OpenSquareBracket => parse_array(tokens, options, text, depth, visitor)?,
         t if t.is_scalar() => {
             let token_ctx = tokens
-                .next_token(sink)?
+                .next_token()?
                 .expect("peek guaranteed a value for scalar token");
             let range = token_ctx.range;
 
@@ -116,9 +113,9 @@ fn parse_tokens_at_depth<'a>(
                     if let Some(TokenWithContext {
                         token: Token::Exponent,
                         range: er,
-                    }) = tokens.peek_token(sink)?
+                    }) = tokens.peek_token()?.copied()
                     {
-                        let exp_ctx = tokens.next_token(sink)?.expect("peek guaranteed");
+                        let exp_ctx = tokens.next_token()?.expect("peek guaranteed");
                         debug_assert_eq!(
                             exp_ctx.range, er,
                             "peeked exponent range must match the consumed token"
@@ -143,7 +140,7 @@ fn parse_tokens_at_depth<'a>(
     };
 
     if fail_on_multiple_value {
-        while let Some(twc) = tokens.peek_token(sink)? {
+        while let Some(twc) = tokens.peek_token()?.copied() {
             let closer = matches!(
                 twc.token,
                 Token::ClosedCurlyBrace | Token::ClosedSquareBracket
@@ -155,8 +152,8 @@ fn parse_tokens_at_depth<'a>(
             if !closer {
                 return Err(error);
             }
-            sink.recover(error.with_repair(Repair::RemoveStrayCloser { span: twc.range }))?;
-            tokens.next_token(sink)?;
+            tokens.recover(error.with_repair(Repair::RemoveStrayCloser { span: twc.range }))?;
+            tokens.next_token()?;
         }
     }
 
@@ -343,7 +340,6 @@ mod tests {
             json,
             true,
             &mut from_tokens,
-            &mut Strict,
         )
         .unwrap();
 

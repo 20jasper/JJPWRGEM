@@ -205,12 +205,11 @@ fn parse_at_with<'a>(
 ) -> raw::Result<Document<&'a str>> {
     let mut ast = AstVisitor::new();
     parse_tokens(
-        &mut TokenStream::new_at_range(full_source, range, options),
+        &mut TokenStream::new_at_range(full_source, range, options, sink),
         options,
         full_source,
         true,
         &mut ast,
-        sink,
     )?;
     let (root, unclosed) = ast
         .finish()

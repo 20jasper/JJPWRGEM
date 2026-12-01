@@ -171,7 +171,7 @@ fn repair_patch<'a>(repair: Repair, source_text: &str, source: Source<'a>) -> Pa
         Repair::RemoveStrayCloser { span } => {
             Patch::new(REMOVE_TRAILING_CONTENT_HELP, span, source, "")
         }
-        Repair::RemoveDot { at } => Patch::new(REMOVE_DOT_HELP, at..at + 1, source, ""),
+        Repair::RemoveDot { at, .. } => Patch::new(REMOVE_DOT_HELP, at..at + 1, source, ""),
     }
     .safe()
 }
