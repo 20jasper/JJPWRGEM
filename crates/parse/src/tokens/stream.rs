@@ -76,14 +76,6 @@ impl<'a> TokenStreamInner<'a> {
         }
     }
 
-    #[cold]
-    #[inline(never)]
-    fn skip_dot(&mut self, error: &raw::Error) {
-        if let Some(Repair::RemoveDot { at, .. }) = error.repair() {
-            self.pos = at + 1;
-        }
-    }
-
     #[inline]
     fn peek_byte_with_context(&self) -> Option<ByteWithContext> {
         self.input
@@ -204,9 +196,7 @@ impl Iterator for TokenStreamInner<'_> {
 
             let token = match ctx.as_byte() {
                 b'"' => self.lex_with(parse_string),
-                b'0'..=b'9' | b'-' => self
-                    .lex_with(parse_mantissa)
-                    .inspect_err(|error| self.skip_dot(error)),
+                b'0'..=b'9' | b'-' => self.lex_with(parse_mantissa),
                 b'e' | b'E' => {
                     match self.parse_with_bytes(|input, bytes| {
                         bytes.next();
@@ -245,10 +235,10 @@ impl Iterator for TokenStreamInner<'_> {
 }
 
 #[derive(Debug, Clone)]
-pub struct TokenStream<'a, S = Strict> {
+pub struct TokenStream<'a, Sink = Strict> {
     inner: TokenStreamInner<'a>,
     cached: Option<TokenWithContext>,
-    sink: S,
+    sink: Sink,
 }
 
 impl<'a> TokenStream<'a> {
@@ -257,12 +247,12 @@ impl<'a> TokenStream<'a> {
     }
 }
 
-impl<'a, S: Recover> TokenStream<'a, S> {
+impl<'a, Sink: Recover> TokenStream<'a, Sink> {
     pub(crate) fn new_at_range(
         full_source: &'a str,
         range: Range<usize>,
         options: SyntaxOptions,
-        sink: S,
+        sink: Sink,
     ) -> Self {
         let comments = if options.comments {
             Comments::Skip
@@ -283,12 +273,12 @@ impl<'a, S: Recover> TokenStream<'a, S> {
 
     #[cold]
     #[inline(never)]
-    fn recover_dot(
-        &mut self,
-        error: raw::Error,
-        start: usize,
-        at: usize,
-    ) -> raw::Result<TokenWithContext> {
+    fn recover_dot(&mut self, error: raw::Error, at: usize) -> raw::Result<TokenWithContext> {
+        let ErrorKind::ExpectedDigitAfterDot { number_range, .. } = error.kind() else {
+            return Err(error);
+        };
+        let start = number_range.start;
+        self.inner.pos = at + 1;
         self.sink.recover(error)?;
         Ok(TokenWithContext::new(Token::Mantissa, start..at))
     }
@@ -321,13 +311,13 @@ impl<'a, S: Recover> TokenStream<'a, S> {
     }
 }
 
-impl<S: Recover> Iterator for TokenStream<'_, S> {
+impl<Sink: Recover> Iterator for TokenStream<'_, Sink> {
     type Item = raw::Result<TokenWithContext>;
 
     fn next(&mut self) -> Option<Self::Item> {
         match self.inner.next()? {
             Err(error) => match error.repair() {
-                Some(Repair::RemoveDot { start, at }) => Some(self.recover_dot(error, start, at)),
+                Some(Repair::RemoveDot { at }) => Some(self.recover_dot(error, at)),
                 _ => Some(Err(error)),
             },
             ok => Some(ok),
