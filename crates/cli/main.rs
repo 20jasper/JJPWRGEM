@@ -108,19 +108,14 @@ fn decode_utf8(bytes: &[u8], style: Style) -> Option<&str> {
 fn format_input(json: &str, style: Style, request: &FormatRequest) -> Output {
     match format_str(json, request) {
         Ok(result) => Output::success(result),
-        Err(error) => match request {
-            FormatRequest::Json(_) => {
-                Output::failure_diagnostics(&validate_str(json, SyntaxOptions::JSON), style)
-            }
-            FormatRequest::Jsonlines(_) => Output::failure_diagnostics(&[error], style),
-        },
+        Err(errors) => Output::failure_diagnostics(&errors, style),
     }
 }
 
 pub fn check(json: &str, style: Style, syntax: SyntaxOptions) -> Output {
-    match validate_str(json, syntax).as_slice() {
-        [] => Output::success(""),
-        errors => Output::failure_diagnostics(errors, style),
+    match validate_str(json, syntax) {
+        Ok(()) => Output::success(""),
+        Err(errors) => Output::failure_diagnostics(&errors, style),
     }
 }
 

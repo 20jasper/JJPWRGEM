@@ -3,7 +3,7 @@ use core::range::Range;
 use visitor::AstVisitor;
 
 use crate::{
-    Error, Node, Result, SyntaxOptions, error::raw, tokens::TokenStream, traverse::parse_tokens,
+    Error, Node, Results, SyntaxOptions, error::raw, tokens::TokenStream, traverse::parse_tokens,
 };
 
 pub(crate) const QUOTE_LEN: usize = 1;
@@ -122,17 +122,13 @@ pub struct Document<S> {
 pub enum Parsed<S> {
     /// the source parsed with no errors.
     Valid(Document<S>),
-    /// a document was built after recovering from `errors`, which is never empty.
+    /// a document was built after recovering from `errors`, which is always non-empty.
     Recovered {
         document: Document<S>,
         errors: Vec<Error>,
     },
-    /// a fatal error stopped parsing, after the recovered `errors` and with the untouched `source`.
-    Failed {
-        source: S,
-        errors: Vec<Error>,
-        fatal: Error,
-    },
+    /// a fatal error, the last of `errors` which is always non-empty, stopped parsing.
+    Failed { source: S, errors: Vec<Error> },
 }
 
 impl<S: AsRef<str>> Parsed<S> {
@@ -146,15 +142,11 @@ impl<S: AsRef<str>> Parsed<S> {
 }
 
 impl<S> Parsed<S> {
-    /// the document when there are no errors, otherwise the first error.
-    pub fn into_result(self) -> Result<Document<S>> {
+    /// the document when there are no errors, otherwise every error.
+    pub fn into_result(self) -> Results<Document<S>> {
         match self {
             Self::Valid(document) => Ok(document),
-            Self::Recovered { document, errors } => match errors.into_iter().next() {
-                Some(first) => Err(first),
-                None => Ok(document),
-            },
-            Self::Failed { errors, fatal, .. } => Err(errors.into_iter().next().unwrap_or(fatal)),
+            Self::Recovered { errors, .. } | Self::Failed { errors, .. } => Err(errors),
         }
     }
 
@@ -168,12 +160,10 @@ impl<S> Parsed<S> {
 
     /// every error in source order.
     pub fn errors(&self) -> impl Iterator<Item = &Error> {
-        let (errors, fatal) = match self {
-            Self::Valid(_) => (&[][..], None),
-            Self::Recovered { errors, .. } => (errors.as_slice(), None),
-            Self::Failed { errors, fatal, .. } => (errors.as_slice(), Some(fatal)),
-        };
-        errors.iter().chain(fatal)
+        match self {
+            Self::Valid(_) => [].iter(),
+            Self::Recovered { errors, .. } | Self::Failed { errors, .. } => errors.iter(),
+        }
     }
 }
 
@@ -197,12 +187,10 @@ impl<S: AsRef<str>> Document<S> {
                 }
             }
             Err(fatal) => {
-                let (errors, fatal) = raw::attach_shared_source_with_fatal(errors, fatal, text);
-                Parsed::Failed {
-                    source,
-                    errors,
-                    fatal,
-                }
+                let mut errors = errors;
+                errors.push(fatal);
+                let errors = raw::attach_shared_source(errors, text);
+                Parsed::Failed { source, errors }
             }
         }
     }
@@ -477,8 +465,8 @@ mod tests {
             trailing_commas: true,
             ..SyntaxOptions::JSON
         };
-        assert_eq!(validate_str(json, options).is_empty(), allowed);
-        assert_ne!(validate_str(json, SyntaxOptions::JSON), []);
+        assert_eq!(validate_str(json, options).is_ok(), allowed);
+        assert!(validate_str(json, SyntaxOptions::JSON).is_err());
     }
 
     fn range_of(source: &str, needle: &str) -> Range<usize> {

@@ -43,7 +43,10 @@ macro_rules! assert_cli_snapshot {
 pub(crate) use assert_cli_snapshot;
 
 pub fn apply_first_patch(json: &str, options: SyntaxOptions) -> String {
-    let error = Document::parse(json, options).into_result().unwrap_err();
+    let error = Document::parse(json, options)
+        .into_result()
+        .unwrap_err()
+        .remove(0);
     let patches = Vec::<Patch<'_>>::from(&error);
     let [patch] = patches.as_slice() else {
         panic!("expected exactly one patch, got {patches:?}");

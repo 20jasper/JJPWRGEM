@@ -1,30 +1,29 @@
 use core::range::Range;
 
 use crate::{
-    Result, SyntaxOptions,
+    Results, SyntaxOptions,
     ast::Document,
     format::Emitter,
     tokens::TokenStream,
-    traverse::{Close, Visitor, parse_tokens_strict, visit_document},
+    traverse::{Close, Visitor, parse_tokens_checked, visit_document},
 };
 
-pub fn uglify_str(json: &str) -> Result<String> {
+pub fn uglify_str(json: &str) -> Results<String> {
     let mut buf = String::with_capacity(json.len());
     uglify_str_into(&mut buf, json)?;
     Ok(buf)
 }
 
-pub fn uglify_str_into(buf: &mut String, json: &str) -> Result<()> {
+pub fn uglify_str_into(buf: &mut String, json: &str) -> Results<()> {
     let mut visitor = UglifyEmitVisitor {
         buf: std::mem::take(buf),
     };
-    parse_tokens_strict(
+    parse_tokens_checked(
         &mut TokenStream::new(json, SyntaxOptions::JSON),
         SyntaxOptions::JSON,
         json,
         &mut visitor,
-    )
-    .map_err(|raw| raw.with_source(json))?;
+    )?;
     *buf = visitor.buf;
     Ok(())
 }

@@ -17,7 +17,7 @@ mod traverse;
 pub use check::validate_str;
 pub use node::{Array, Items, Kind, Member, Members, Node, Number, Object, Str};
 
-pub use crate::error::{Error, ErrorKind, Result};
+pub use crate::error::{Error, ErrorKind, Result, Results};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SyntaxOptions {
@@ -39,7 +39,7 @@ impl SyntaxOptions {
     };
 }
 
-pub fn format_str(json: &str, request: &format::FormatRequest) -> Result<String> {
+pub fn format_str(json: &str, request: &format::FormatRequest) -> Results<String> {
     match request {
         format::FormatRequest::Json(mode) => match mode {
             format::JsonMode::Prettify(opts) => {

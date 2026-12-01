@@ -3,7 +3,7 @@ use core::{iter, range::Range};
 use const_format::str_repeat;
 
 use crate::{
-    Result, SyntaxOptions,
+    Results, SyntaxOptions,
     ast::{Document, QUOTE_LEN, Value},
     format::LineEnding,
     tokens::{FALSE, NULL, TRUE},
@@ -130,7 +130,7 @@ pub(crate) fn format_str(
     json: &str,
     options: FormatOptions,
     preferred_width: usize,
-) -> Result<String> {
+) -> Results<String> {
     let mut buf = FormatBuf::new(String::with_capacity(json.len()), options, preferred_width);
     let doc = Document::parse(json, SyntaxOptions::JSON).into_result()?;
     format_document_value_into(&mut buf, &doc, doc.root_value(), 0);
@@ -335,7 +335,11 @@ fn format_document<S: AsRef<str>>(
     buf.into_inner()
 }
 
-pub fn prettify_str(json: &str, preferred_width: usize, line_ending: LineEnding) -> Result<String> {
+pub fn prettify_str(
+    json: &str,
+    preferred_width: usize,
+    line_ending: LineEnding,
+) -> Results<String> {
     format_str(json, FormatOptions::prettify(line_ending), preferred_width)
 }
 

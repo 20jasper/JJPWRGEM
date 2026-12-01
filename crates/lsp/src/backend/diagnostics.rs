@@ -152,6 +152,8 @@ mod tests {
 
     fn errors(text: &str) -> Vec<Error> {
         validate_str(text, SyntaxOptions::JSON)
+            .err()
+            .unwrap_or_default()
     }
 
     fn everything() -> Range {

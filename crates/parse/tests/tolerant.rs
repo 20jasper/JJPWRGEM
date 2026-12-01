@@ -141,8 +141,7 @@ fn nested_unclosed_containers_end_together() {
 #[case::missing_closes(r#"{"a" 1 "b":[1 2,{"c" null"#)]
 #[case::leading_comma(r#"{,"a":[,1,2]}"#)]
 fn applying_every_first_safe_patch_yields_valid_json(#[case] source: &str) {
-    let errors = jjpwrgem_parse::validate_str(source, SyntaxOptions::JSON);
-    assert_ne!(errors, []);
+    let errors = jjpwrgem_parse::validate_str(source, SyntaxOptions::JSON).unwrap_err();
     let mut patches: Vec<_> = errors
         .iter()
         .map(|error| {

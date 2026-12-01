@@ -1,5 +1,5 @@
 use crate::{
-    Result, SyntaxOptions,
+    Result, Results, SyntaxOptions,
     ast::{Value, parse_at},
     format::{LineEnding, uglify_str_into},
 };
@@ -54,7 +54,7 @@ pub fn parse(source: &str) -> Result<JsonlinesDocument<&str>> {
     JsonlinesDocument::parse(source)
 }
 
-pub fn format(source: &str, line_ending: LineEnding) -> Result<String> {
+pub fn format(source: &str, line_ending: LineEnding) -> Results<String> {
     let text = source.strip_suffix('\n').unwrap_or(source);
     let mut lines = text.split('\n');
 

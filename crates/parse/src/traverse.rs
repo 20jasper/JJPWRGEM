@@ -43,16 +43,21 @@ pub fn parse_tokens<'a>(
     parse_tokens_at_depth(tokens, options, text, fail_on_multiple_value, visitor, 0)
 }
 
-pub fn parse_tokens_strict<'a>(
+pub fn parse_tokens_checked<'a>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
     text: &'a str,
     visitor: &mut impl Visitor<'a>,
-) -> raw::Result<Range<usize>> {
+) -> crate::Results<Range<usize>> {
     let result = parse_tokens(tokens, options, text, true, visitor);
-    match tokens.take_errors().into_iter().next() {
-        Some(first) => Err(first),
-        None => result,
+    let mut errors = tokens.take_errors();
+    match result {
+        Ok(range) if errors.is_empty() => Ok(range),
+        Ok(_) => Err(raw::attach_shared_source(errors, text)),
+        Err(fatal) => {
+            errors.push(fatal);
+            Err(raw::attach_shared_source(errors, text))
+        }
     }
 }
 
@@ -318,7 +323,7 @@ mod tests {
         ];
 
         let mut from_tokens: RecordingVisitor = RecordingVisitor::default();
-        parse_tokens_strict(
+        parse_tokens_checked(
             &mut TokenStream::new(json, SyntaxOptions::JSON),
             SyntaxOptions::JSON,
             json,
