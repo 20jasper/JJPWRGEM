@@ -180,11 +180,12 @@ impl<S: AsRef<str>> Document<S> {
         let mut ast = AstVisitor::new();
         let mut tokens = TokenStream::new(text, options);
         let mut errors = Vec::new();
-        let parsed = parse_tokens(&mut tokens, options, text, &mut ast).append_errors(&mut errors);
+        let parsed = parse_tokens(&mut tokens, options, text, &mut ast)
+            .and_then(|_| ast.finish())
+            .append_errors(&mut errors);
         let errors = raw::attach_shared_source(errors, text);
         match parsed {
-            Some(_) => {
-                let (root, unclosed) = ast.finish();
+            Some((root, unclosed)) => {
                 let document = Self {
                     source,
                     root,
@@ -229,7 +230,9 @@ pub(crate) mod visitor {
     use core::range::Range;
 
     use crate::{
+        ErrorKind,
         ast::{ObjectEntries, Value},
+        error::raw,
         traverse::{Close, Visitor},
     };
 
@@ -238,7 +241,7 @@ pub(crate) mod visitor {
         stack: Vec<AstFrame>,
         items: Vec<Value>,
         entries: Vec<(Range<usize>, Value)>,
-        result: Value,
+        result: Option<Value>,
         unclosed: Vec<usize>,
     }
 
@@ -272,25 +275,23 @@ pub(crate) mod visitor {
                 stack: Vec::new(),
                 items: Vec::new(),
                 entries: Vec::new(),
-                result: Value::Null(0..0),
+                result: None,
                 unclosed: Vec::new(),
             }
         }
 
-        fn last_emitted_mut(&mut self) -> &mut Value {
+        fn last_emitted_mut(&mut self) -> Option<&mut Value> {
             match self.stack.last() {
-                None => &mut self.result,
-                Some(AstFrame::Array { .. }) => self.items.last_mut().expect("must have item"),
-                Some(AstFrame::Object { .. }) => {
-                    &mut self.entries.last_mut().expect("must have entry").1
-                }
+                None => self.result.as_mut(),
+                Some(AstFrame::Array { .. }) => self.items.last_mut(),
+                Some(AstFrame::Object { .. }) => self.entries.last_mut().map(|(_, value)| value),
             }
         }
 
         fn emit_value(&mut self, value: Value) {
             match self.stack.last_mut() {
                 None => {
-                    self.result = value;
+                    self.result = Some(value);
                 }
                 Some(AstFrame::Array { .. }) => self.items.push(value),
                 Some(AstFrame::Object { current_key, .. }) => {
@@ -313,9 +314,15 @@ pub(crate) mod visitor {
             }
         }
 
-        pub fn finish(mut self) -> (Value, Vec<usize>) {
+        pub fn finish(mut self) -> raw::Result<(Value, Vec<usize>)> {
             self.unclosed.sort_unstable();
-            (self.result, self.unclosed)
+            match self.result {
+                Some(root) => Ok((root, self.unclosed)),
+                None => Err(raw::Error::new(
+                    ErrorKind::ExpectedValue(None, None.into()),
+                    0..0,
+                )),
+            }
         }
     }
 
@@ -405,7 +412,7 @@ pub(crate) mod visitor {
 
         #[inline]
         fn on_exponent(&mut self, range: Range<usize>, _exponent: &'a str) {
-            let Value::Number { exponent, .. } = self.last_emitted_mut() else {
+            let Some(Value::Number { exponent, .. }) = self.last_emitted_mut() else {
                 unreachable!("exponent must follow mantissa")
             };
             *exponent = Some(range);

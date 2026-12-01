@@ -46,6 +46,13 @@ impl<T> Outcome<T> {
         }
     }
 
+    pub(crate) fn and_then<U>(self, f: impl FnOnce(T) -> raw::Result<U>) -> Outcome<U> {
+        Outcome {
+            errors: self.errors,
+            result: self.result.and_then(f),
+        }
+    }
+
     /// appends the recovered errors, then the fatal one, and returns the value if there was no fatal error.
     pub(crate) fn append_errors(self, errors: &mut Vec<raw::Error>) -> Option<T> {
         let Self {
