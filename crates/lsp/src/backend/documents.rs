@@ -106,7 +106,7 @@ impl<S: Sink> Backend<S> {
     fn parse_document(&mut self, uri: &Uri, text: String, syntax: SyntaxOptions) -> Parsed<String> {
         let parsed = Document::parse(text, syntax);
         if !self.client_pulls_diagnostics {
-            let diagnostics = diagnostics_for(uri, parsed.errors(), self.position_encoding);
+            let diagnostics = diagnostics_for(uri, &parsed, self.position_encoding);
             self.publish_diagnostics(uri.clone(), diagnostics);
         }
         parsed

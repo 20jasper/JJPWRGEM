@@ -1,8 +1,7 @@
 use core::range::Range;
 
 use crate::{
-    Error, SyntaxOptions,
-    error::raw,
+    Result, SyntaxOptions,
     tokens::TokenStream,
     traverse::{Close, Visitor, parse_tokens},
 };
@@ -11,6 +10,10 @@ use crate::{
 pub struct NoopVisitor;
 
 impl<'a> Visitor<'a> for NoopVisitor {
+    type Output = ();
+
+    #[inline]
+    fn finish(self) {}
     #[inline]
     fn on_object_open(&mut self, _range: Range<usize>) {}
     #[inline]
@@ -37,12 +40,7 @@ impl<'a> Visitor<'a> for NoopVisitor {
     fn on_item_delim(&mut self) {}
 }
 
-/// returns every error found, empty when `json` is valid.
-pub fn validate_str(json: &str, options: SyntaxOptions) -> Vec<Error> {
+pub fn validate_str(json: &str, options: SyntaxOptions) -> Result<()> {
     let mut tokens = TokenStream::new(json, options);
-    let mut visitor = NoopVisitor;
-    let result = parse_tokens(&mut tokens, options, json, true, &mut visitor);
-    let mut errors = tokens.take_errors();
-    errors.extend(result.err());
-    raw::attach_shared_source(errors, json)
+    parse_tokens(&mut tokens, options, json, NoopVisitor).into_result(json)
 }

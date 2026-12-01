@@ -21,21 +21,21 @@ fuzz_target!(|data: &[u8]| {
         Ok(s) => s,
     };
 
-    for err in validate_str(s, SyntaxOptions::JSON) {
-        let _ = style.render_diagnostic(Diagnostic::from(&err));
-    }
-
-    match prettify_str(s, 80, LineEnding::Lf) {
-        Ok(_) => {}
-        Err(err) => {
-            let _ = style.render_diagnostic(Diagnostic::from(&err));
+    if let Err(errors) = validate_str(s, SyntaxOptions::JSON) {
+        for err in &errors {
+            let _ = style.render_diagnostic(Diagnostic::from(err));
         }
     }
 
-    match uglify_str(s) {
-        Ok(_) => {}
-        Err(err) => {
-            let _ = style.render_diagnostic(Diagnostic::from(&err));
+    if let Err(errors) = prettify_str(s, 80, LineEnding::Lf) {
+        for err in &errors {
+            let _ = style.render_diagnostic(Diagnostic::from(err));
+        }
+    }
+
+    if let Err(errors) = uglify_str(s) {
+        for err in &errors {
+            let _ = style.render_diagnostic(Diagnostic::from(err));
         }
     }
 });

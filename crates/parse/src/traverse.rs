@@ -17,6 +17,9 @@ pub enum Close {
 }
 
 pub trait Visitor<'a> {
+    type Output;
+
+    fn finish(self) -> Self::Output;
     fn on_object_open(&mut self, range: Range<usize>);
     fn on_object_key(&mut self, range: Range<usize>, key: &'a str);
     fn on_object_key_val_delim(&mut self);
@@ -33,34 +36,56 @@ pub trait Visitor<'a> {
 
 const MAX_DEPTH: usize = 128;
 
-pub fn parse_tokens<'a>(
-    tokens: &mut TokenStream<'a>,
-    options: SyntaxOptions,
-    text: &'a str,
-    fail_on_multiple_value: bool,
-    visitor: &mut impl Visitor<'a>,
-) -> raw::Result<Range<usize>> {
-    parse_tokens_at_depth(tokens, options, text, fail_on_multiple_value, visitor, 0)
+pub(crate) struct Outcome<T> {
+    pub(crate) errors: Vec<raw::Error>,
+    pub(crate) result: raw::Result<T>,
 }
 
-pub fn parse_tokens_strict<'a>(
+impl<T> Outcome<T> {
+    /// appends the recovered errors, then the fatal one, and returns the value if there was no fatal error.
+    pub(crate) fn append_errors(self, errors: &mut Vec<raw::Error>) -> Option<T> {
+        let Self {
+            errors: mut recovered,
+            result,
+        } = self;
+        errors.append(&mut recovered);
+        match result {
+            Ok(value) => Some(value),
+            Err(fatal) => {
+                errors.push(fatal);
+                None
+            }
+        }
+    }
+
+    pub(crate) fn into_result(self, text: &str) -> crate::Result<T> {
+        let mut errors = Vec::new();
+        match self.append_errors(&mut errors) {
+            Some(value) if errors.is_empty() => Ok(value),
+            _ => Err(raw::attach_shared_source(errors, text)),
+        }
+    }
+}
+
+pub(crate) fn parse_tokens<'a, V>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
     text: &'a str,
-    visitor: &mut impl Visitor<'a>,
-) -> raw::Result<Range<usize>> {
-    let result = parse_tokens(tokens, options, text, true, visitor);
-    match tokens.take_errors().into_iter().next() {
-        Some(first) => Err(first),
-        None => result,
-    }
+    mut visitor: V,
+) -> Outcome<V::Output>
+where
+    V: Visitor<'a>,
+{
+    let result =
+        parse_tokens_at_depth(tokens, options, text, &mut visitor, 0).map(|_| visitor.finish());
+    let errors = tokens.take_errors();
+    Outcome { errors, result }
 }
 
 fn parse_tokens_at_depth<'a>(
     tokens: &mut TokenStream<'a>,
     options: SyntaxOptions,
     text: &'a str,
-    fail_on_multiple_value: bool,
     visitor: &mut impl Visitor<'a>,
     depth: usize,
 ) -> raw::Result<Range<usize>> {
@@ -123,7 +148,7 @@ fn parse_tokens_at_depth<'a>(
         }
     };
 
-    if fail_on_multiple_value {
+    if depth == 0 {
         while let Some(twc) = tokens.peek_token()?.copied() {
             let closer = matches!(
                 twc.token,
@@ -244,6 +269,12 @@ mod tests {
     }
 
     impl<'a> Visitor<'a> for RecordingVisitor {
+        type Output = Vec<Event>;
+
+        fn finish(self) -> Vec<Event> {
+            self.events
+        }
+
         fn on_object_open(&mut self, range: Range<usize>) {
             self.events.push(Event::ObjectOpen(range));
         }
@@ -317,13 +348,13 @@ mod tests {
             Event::ObjectClose(Close::Bracket(29..30)),
         ];
 
-        let mut from_tokens: RecordingVisitor = RecordingVisitor::default();
-        parse_tokens_strict(
+        let from_tokens = parse_tokens(
             &mut TokenStream::new(json, SyntaxOptions::JSON),
             SyntaxOptions::JSON,
             json,
-            &mut from_tokens,
+            RecordingVisitor::default(),
         )
+        .into_result(json)
         .unwrap();
 
         let doc = Document::parse(json, SyntaxOptions::JSON)
@@ -332,8 +363,8 @@ mod tests {
         let mut from_ast = RecordingVisitor::default();
         visit_document(&doc, &mut from_ast);
 
-        assert_eq!(from_tokens.events, expected);
+        assert_eq!(from_tokens, expected);
         assert_eq!(from_ast.events, expected);
-        assert_eq!(from_tokens.events, from_ast.events);
+        assert_eq!(from_tokens, from_ast.events);
     }
 }

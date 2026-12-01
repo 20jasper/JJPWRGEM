@@ -13,6 +13,16 @@ fn rejects_jsonc_parser() {
     );
 }
 
+#[test]
+fn reports_every_error() {
+    assert_cli_snapshot!(
+        "format_reports_every_error",
+        ["format"],
+        Some(b"{\"a\" 1 \"b\":[1 2]}"),
+        false
+    );
+}
+
 #[rstest_reuse::apply(format_template)]
 fn prettify(#[case] (name, input): (&str, &str)) {
     assert_cli_snapshot!(name.to_string(), ["format"], Some(input.as_bytes()), true);

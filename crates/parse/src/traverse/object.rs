@@ -293,7 +293,7 @@ pub fn parse_object<'a>(
                 }
                 ObjectState::CommaOrEnd => {
                     let value_range =
-                        parse_tokens_at_depth(tokens, options, text, false, visitor, depth + 1)?;
+                        parse_tokens_at_depth(tokens, options, text, visitor, depth + 1)?;
                     offsets.last_pair = offsets.last_pair.start..value_range.end;
                 }
             }

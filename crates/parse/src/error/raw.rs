@@ -96,12 +96,6 @@ impl Error {
 
     #[cold]
     #[inline(never)]
-    pub(crate) fn with_source(self, text: &str) -> super::Error {
-        self.with_shared_source(Arc::from(text), Arc::from(STDIN))
-    }
-
-    #[cold]
-    #[inline(never)]
     fn with_shared_source(self, text: Arc<str>, name: Arc<str>) -> super::Error {
         let Inner {
             kind,
@@ -117,20 +111,6 @@ impl Error {
         }
         .into()
     }
-}
-
-pub(crate) fn attach_shared_source_with_fatal(
-    errors: Vec<Error>,
-    fatal: Error,
-    text: &str,
-) -> (Vec<super::Error>, super::Error) {
-    let text: Arc<str> = Arc::from(text);
-    let name: Arc<str> = Arc::from(STDIN);
-    let errors = errors
-        .into_iter()
-        .map(|raw| raw.with_shared_source(Arc::clone(&text), Arc::clone(&name)))
-        .collect();
-    (errors, fatal.with_shared_source(text, name))
 }
 
 pub(crate) fn attach_shared_source(errors: Vec<Error>, text: &str) -> Vec<super::Error> {

@@ -7,7 +7,7 @@ use crate::tokens::{
     ErrorToken, JsonCharOption, Token, TokenOption, TokenWithContext, lexical::JsonChar,
 };
 
-pub type Result<T> = std::result::Result<T, Error>;
+pub type Result<T> = std::result::Result<T, Vec<Error>>;
 
 #[derive(Debug, PartialEq, Eq, Display, Clone)]
 pub enum ErrorKind {

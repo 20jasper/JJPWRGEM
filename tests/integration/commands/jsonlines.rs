@@ -15,6 +15,30 @@ fn check_invalid(#[case] name: &str, #[case] input: &str) {
 }
 
 #[rstest]
+#[case("errors_on_two_lines", "{\"a\" 1 \"b\":2}\n{\"c\":1}\n[1 2]\n")]
+#[case("multiple_errors_on_one_line", "{\"a\" 1 \"b\" 2 \"c\":3}\n")]
+fn check_every_error(#[case] name: &str, #[case] input: &str) {
+    assert_cli_snapshot!(
+        format!("check_{name}"),
+        ["check", "--parser", "jsonlines"],
+        Some(input.as_bytes()),
+        false
+    );
+}
+
+#[rstest]
+#[case("errors_on_two_lines", "{\"a\" 1 \"b\":2}\n{\"c\":1}\n[1 2]\n")]
+#[case("multiple_errors_on_one_line", "{\"a\" 1 \"b\" 2 \"c\":3}\n")]
+fn format_every_error(#[case] name: &str, #[case] input: &str) {
+    assert_cli_snapshot!(
+        format!("format_{name}"),
+        ["format", "--parser", "jsonlines"],
+        Some(input.as_bytes()),
+        false
+    );
+}
+
+#[rstest]
 #[case("format_single", "{ \"a\" : 1 }")]
 #[case("format_multi", "{ \"a\" : 1 }\n{ \"b\" : 2 }")]
 #[case("format_trailing_newline", "{ \"a\" : 1 }\n")]
