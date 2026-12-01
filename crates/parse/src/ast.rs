@@ -135,6 +135,16 @@ pub enum Parsed<S> {
     },
 }
 
+impl<S: AsRef<str>> Parsed<S> {
+    /// the source text, however the parse ended.
+    pub fn into_source(self) -> S {
+        match self {
+            Self::Valid(document) | Self::Recovered { document, .. } => document.into_source(),
+            Self::Failed { source, .. } => source,
+        }
+    }
+}
+
 impl<S> Parsed<S> {
     /// the document when there are no errors, otherwise the first error.
     pub fn into_result(self) -> Result<Document<S>> {
