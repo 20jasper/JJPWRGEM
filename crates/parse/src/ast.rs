@@ -182,8 +182,9 @@ impl<S: AsRef<str>> Document<S> {
         let text = source.as_ref();
         let mut ast = AstVisitor::new();
         let mut tokens = TokenStream::new(text, options);
-        match parse_tokens(&mut tokens, options, text, &mut ast) {
-            Outcome::Complete { errors, .. } => {
+        let Outcome { mut errors, result } = parse_tokens(&mut tokens, options, text, &mut ast);
+        match result {
+            Ok(_) => {
                 let (root, unclosed) = ast.finish();
                 let errors = raw::attach_shared_source(errors, text);
                 let document = Self {
@@ -197,7 +198,7 @@ impl<S: AsRef<str>> Document<S> {
                     Parsed::Recovered { document, errors }
                 }
             }
-            Outcome::Stopped { mut errors, fatal } => {
+            Err(fatal) => {
                 errors.push(fatal);
                 let errors = raw::attach_shared_source(errors, text);
                 Parsed::Failed { source, errors }

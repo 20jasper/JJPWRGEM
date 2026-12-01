@@ -33,33 +33,25 @@ pub trait Visitor<'a> {
 
 const MAX_DEPTH: usize = 128;
 
-pub(crate) enum Outcome<T = Range<usize>> {
-    Complete {
-        value: T,
-        errors: Vec<raw::Error>,
-    },
-    Stopped {
-        errors: Vec<raw::Error>,
-        fatal: raw::Error,
-    },
+pub(crate) struct Outcome<T = Range<usize>> {
+    pub(crate) errors: Vec<raw::Error>,
+    pub(crate) result: raw::Result<T>,
 }
 
 impl<T> Outcome<T> {
     pub(crate) fn map<U>(self, f: impl FnOnce(T) -> U) -> Outcome<U> {
-        match self {
-            Self::Complete { value, errors } => Outcome::Complete {
-                value: f(value),
-                errors,
-            },
-            Self::Stopped { errors, fatal } => Outcome::Stopped { errors, fatal },
+        Outcome {
+            errors: self.errors,
+            result: self.result.map(f),
         }
     }
 
     pub(crate) fn into_result(self, text: &str) -> crate::Result<T> {
-        match self {
-            Self::Complete { value, errors } if errors.is_empty() => Ok(value),
-            Self::Complete { errors, .. } => Err(raw::attach_shared_source(errors, text)),
-            Self::Stopped { mut errors, fatal } => {
+        let Self { mut errors, result } = self;
+        match result {
+            Ok(value) if errors.is_empty() => Ok(value),
+            Ok(_) => Err(raw::attach_shared_source(errors, text)),
+            Err(fatal) => {
                 errors.push(fatal);
                 Err(raw::attach_shared_source(errors, text))
             }
@@ -75,10 +67,7 @@ pub(crate) fn parse_tokens<'a>(
 ) -> Outcome {
     let result = parse_tokens_at_depth(tokens, options, text, true, visitor, 0);
     let errors = tokens.take_errors();
-    match result {
-        Ok(value) => Outcome::Complete { value, errors },
-        Err(fatal) => Outcome::Stopped { errors, fatal },
-    }
+    Outcome { errors, result }
 }
 
 fn parse_tokens_at_depth<'a>(

@@ -57,18 +57,10 @@ fn visit_lines<'a>(
         let range = offset..offset + line.len();
         let mut tokens = TokenStream::new_at_range(text, range, SyntaxOptions::JSON);
         // jsonlines[impl each-line-is-a-valid-json-value]
-        match visit_line(i, &mut tokens, text) {
-            Outcome::Complete {
-                errors: line_errors,
-                ..
-            } => errors.extend(line_errors),
-            Outcome::Stopped {
-                errors: line_errors,
-                fatal,
-            } => {
-                errors.extend(line_errors);
-                errors.push(fatal);
-            }
+        let outcome = visit_line(i, &mut tokens, text);
+        errors.extend(outcome.errors);
+        if let Err(fatal) = outcome.result {
+            errors.push(fatal);
         }
         offset = range.end + 1;
     }
