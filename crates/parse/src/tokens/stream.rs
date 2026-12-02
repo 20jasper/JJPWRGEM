@@ -2,7 +2,7 @@ use core::{iter::Peekable, range::Range};
 
 use crate::{
     ErrorKind, SyntaxOptions,
-    error::raw,
+    error::{ErrorSink, raw},
     tokens::{
         ByteWithContext, BytesWithContext, FALSE, NULL, TRUE, Token, TokenWithContext,
         current_byte_pos,
@@ -64,7 +64,7 @@ struct TokenStreamInner<'source, 'errors> {
     input: &'source str,
     pos: usize,
     comments: Comments,
-    errors: &'errors mut Vec<raw::Error>,
+    sink: &'errors mut ErrorSink<'source>,
 }
 
 impl<'source, 'errors> TokenStreamInner<'source, 'errors> {
@@ -72,13 +72,13 @@ impl<'source, 'errors> TokenStreamInner<'source, 'errors> {
         full_source: &'source str,
         range: Range<usize>,
         comments: Comments,
-        errors: &'errors mut Vec<raw::Error>,
+        sink: &'errors mut ErrorSink<'source>,
     ) -> Self {
         Self {
             input: &full_source[..range.end],
             pos: range.start,
             comments,
-            errors,
+            sink,
         }
     }
 
@@ -251,7 +251,7 @@ impl<'source, 'errors> TokenStream<'source, 'errors> {
         full_source: &'source str,
         range: Range<usize>,
         options: SyntaxOptions,
-        errors: &'errors mut Vec<raw::Error>,
+        sink: &'errors mut ErrorSink<'source>,
     ) -> Self {
         let comments = if options.comments {
             Comments::Skip
@@ -259,14 +259,14 @@ impl<'source, 'errors> TokenStream<'source, 'errors> {
             Comments::Reject
         };
         Self {
-            inner: TokenStreamInner::new_at_range(full_source, range, comments, errors),
+            inner: TokenStreamInner::new_at_range(full_source, range, comments, sink),
             cached: None,
         }
     }
 
     #[inline]
-    pub(crate) fn recover(&mut self, error: raw::Error) {
-        self.inner.errors.push(error);
+    pub(crate) fn push_error(&mut self, error: raw::Error) {
+        self.inner.sink.push(error);
     }
 
     #[inline]
@@ -278,9 +278,9 @@ impl<'source, 'errors> TokenStream<'source, 'errors> {
     pub fn new(
         s: &'source str,
         options: SyntaxOptions,
-        errors: &'errors mut Vec<raw::Error>,
+        sink: &'errors mut ErrorSink<'source>,
     ) -> Self {
-        Self::new_at_range(s, 0..s.len(), options, errors)
+        Self::new_at_range(s, 0..s.len(), options, sink)
     }
 
     #[inline]

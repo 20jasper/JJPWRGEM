@@ -203,7 +203,7 @@ fn recover_array(
         delim,
         prev_item_end,
     )?;
-    tokens.recover(error);
+    tokens.push_error(error);
     let state = match recovery {
         ArrayRecovery::MissingComma { found, .. } => {
             return Ok(ControlFlow::Continue(ArrayCursor {

@@ -273,7 +273,7 @@ fn recover_object<'a>(
     let Some(recovery) = state.recover(found, options, &offsets) else {
         return Err(error);
     };
-    tokens.recover(error.with_repair(recovery.repair()));
+    tokens.push_error(error.with_repair(recovery.repair()));
     let state = match recovery {
         ObjectRecovery::MissingComma { found, .. } => {
             offsets.delim = found.range.start;

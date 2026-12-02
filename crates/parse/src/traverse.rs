@@ -36,36 +36,19 @@ pub trait Visitor<'a> {
 
 const MAX_DEPTH: usize = 128;
 
-/// appends the fatal error, if any, after the recovered ones, and returns the value if there was none.
-pub(crate) fn collect_fatal<T>(errors: &mut Vec<raw::Error>, result: raw::Result<T>) -> Option<T> {
-    match result {
-        Ok(value) => Some(value),
-        Err(fatal) => {
-            errors.push(fatal);
-            None
-        }
-    }
-}
-
-pub(crate) fn finish<T>(
-    mut errors: Vec<raw::Error>,
-    result: raw::Result<T>,
-    text: &str,
-) -> crate::Result<T> {
-    match collect_fatal(&mut errors, result) {
-        Some(value) if errors.is_empty() => Ok(value),
-        _ => Err(raw::attach_shared_source(errors, text)),
-    }
-}
-
 pub(crate) fn parse_tokens<'a, V: Visitor<'a>>(
     tokens: &mut TokenStream<'a, '_>,
     options: SyntaxOptions,
     text: &'a str,
     mut visitor: V,
-) -> raw::Result<V::Output> {
-    parse_tokens_at_depth(tokens, options, text, &mut visitor, 0)?;
-    Ok(visitor.finish())
+) -> Option<V::Output> {
+    match parse_tokens_at_depth(tokens, options, text, &mut visitor, 0) {
+        Ok(_) => Some(visitor.finish()),
+        Err(fatal) => {
+            tokens.push_error(fatal);
+            None
+        }
+    }
 }
 
 fn parse_tokens_at_depth<'a>(
@@ -147,7 +130,7 @@ fn parse_tokens_at_depth<'a>(
             if !closer {
                 return Err(error);
             }
-            tokens.recover(error.with_repair(Repair::RemoveStrayCloser { span: twc.range }));
+            tokens.push_error(error.with_repair(Repair::RemoveStrayCloser { span: twc.range }));
             tokens.next_token()?;
         }
     }
@@ -231,7 +214,7 @@ pub(crate) fn visit_value<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{SyntaxOptions, ast::Document};
+    use crate::{SyntaxOptions, ast::Document, error::ErrorSink};
 
     #[derive(Debug, PartialEq, Eq)]
     enum Event {
@@ -334,14 +317,14 @@ mod tests {
             Event::ObjectClose(Close::Bracket(29..30)),
         ];
 
-        let mut errors = Vec::new();
-        let result = parse_tokens(
-            &mut TokenStream::new(json, SyntaxOptions::JSON, &mut errors),
+        let mut sink = ErrorSink::new(json);
+        let from_tokens = parse_tokens(
+            &mut TokenStream::new(json, SyntaxOptions::JSON, &mut sink),
             SyntaxOptions::JSON,
             json,
             RecordingVisitor::default(),
-        );
-        let from_tokens = finish(errors, result, json).unwrap();
+        )
+        .unwrap();
 
         let doc = Document::parse(json, SyntaxOptions::JSON)
             .into_result()

@@ -313,10 +313,10 @@ mod tests {
     use rstest::rstest;
 
     use super::*;
-    use crate::{SyntaxOptions, tokens::stream};
+    use crate::{SyntaxOptions, error::ErrorSink, tokens::stream};
 
     fn str_to_tokens(s: &str) -> raw::Result<Vec<TokenWithContext>> {
-        stream::TokenStream::new(s, SyntaxOptions::JSON, &mut Vec::new()).collect()
+        stream::TokenStream::new(s, SyntaxOptions::JSON, &mut ErrorSink::new(s)).collect()
     }
 
     #[rstest]

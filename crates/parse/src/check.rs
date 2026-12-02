@@ -2,8 +2,9 @@ use core::range::Range;
 
 use crate::{
     Result, SyntaxOptions,
+    error::ErrorSink,
     tokens::TokenStream,
-    traverse::{Close, Visitor, finish, parse_tokens},
+    traverse::{Close, Visitor, parse_tokens},
 };
 
 #[derive(Debug)]
@@ -41,8 +42,8 @@ impl<'a> Visitor<'a> for NoopVisitor {
 }
 
 pub fn validate_str(json: &str, options: SyntaxOptions) -> Result<()> {
-    let mut errors = Vec::new();
-    let mut tokens = TokenStream::new(json, options, &mut errors);
-    let result = parse_tokens(&mut tokens, options, json, NoopVisitor);
-    finish(errors, result, json)
+    let mut sink = ErrorSink::new(json);
+    let mut tokens = TokenStream::new(json, options, &mut sink);
+    let _ = parse_tokens(&mut tokens, options, json, NoopVisitor);
+    sink.into()
 }

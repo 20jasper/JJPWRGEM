@@ -134,6 +134,8 @@ fn closing_delimiter_for_open(token: Token) -> Option<JsonChar> {
 }
 
 pub(crate) mod raw;
+pub(crate) mod sink;
+pub(crate) use sink::ErrorSink;
 
 #[derive(Debug, PartialEq, Eq, Display, Clone)]
 // box inner error for performance--a Rust enum is as large as the largest
