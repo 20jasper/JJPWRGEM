@@ -2,7 +2,7 @@ use core::{ops::ControlFlow, range::Range};
 
 use crate::{
     ErrorKind, SyntaxOptions,
-    error::raw::{self, CommaKind, Repair},
+    error::raw::{self, CommaKind, Removal, Repair},
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
     traverse::{Close, Visitor, parse_tokens_at_depth, punctuation_at},
 };
@@ -40,10 +40,13 @@ impl ObjectRecovery {
                 at,
                 key: found.range,
             },
-            ObjectRecovery::ExtraComma { comma, kind } => Repair::RemoveComma { span: comma, kind },
-            ObjectRecovery::TrailingComma { comma, .. } => Repair::RemoveComma {
+            ObjectRecovery::ExtraComma { comma, kind } => Repair::Remove {
+                span: comma,
+                what: Removal::Comma(kind),
+            },
+            ObjectRecovery::TrailingComma { comma, .. } => Repair::Remove {
                 span: byte_range(comma),
-                kind: CommaKind::Trailing,
+                what: Removal::Comma(CommaKind::Trailing),
             },
             ObjectRecovery::MissingColon { at, .. } => Repair::InsertColon { at },
             ObjectRecovery::MissingClose { at } => Repair::InsertClose { at, closer: '}' },

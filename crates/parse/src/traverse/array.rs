@@ -4,7 +4,7 @@ use crate::{
     SyntaxOptions,
     error::{
         ErrorKind,
-        raw::{self, CommaKind, Repair},
+        raw::{self, CommaKind, Removal, Repair},
     },
     tokens::{Token, TokenStream, TokenWithContext, byte_range},
     traverse::{Close, Visitor, parse_tokens_at_depth, punctuation_at},
@@ -35,10 +35,13 @@ impl ArrayRecovery {
     fn repair(&self) -> Repair {
         match *self {
             ArrayRecovery::MissingComma { at, .. } => Repair::InsertArrayComma { at },
-            ArrayRecovery::ExtraComma { comma, kind } => Repair::RemoveComma { span: comma, kind },
-            ArrayRecovery::TrailingComma { comma } => Repair::RemoveComma {
+            ArrayRecovery::ExtraComma { comma, kind } => Repair::Remove {
+                span: comma,
+                what: Removal::Comma(kind),
+            },
+            ArrayRecovery::TrailingComma { comma } => Repair::Remove {
                 span: byte_range(comma),
-                kind: CommaKind::Trailing,
+                what: Removal::Comma(CommaKind::Trailing),
             },
             ArrayRecovery::MissingClose { at } => Repair::InsertClose { at, closer: ']' },
             ArrayRecovery::ClosedByTrailingComma { comma } => Repair::CloseTrailingComma {
