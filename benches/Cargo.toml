@@ -11,7 +11,7 @@ include = []
 bytes2chars = { path = "../crates/bytes2chars" }
 criterion = { workspace = true }
 gungraun = "=0.20.0"
-jjpwrgem-parse = { path = "../crates/parse", features = ["serde", "bench"] }
+jjpwrgem-parse = { path = "../crates/parse", features = ["serde"] }
 lspresso = { path = "../crates/lspresso" }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = { workspace = true }
@@ -42,10 +42,6 @@ harness = false
 
 [[bench]]
 name = "json_iai"
-harness = false
-
-[[bench]]
-name = "json_tokens"
 harness = false
 
 [[bench]]

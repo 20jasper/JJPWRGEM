@@ -7,10 +7,6 @@ pub mod format;
 pub mod jsonlines;
 mod node;
 pub mod settings;
-#[cfg(feature = "bench")]
-#[doc(hidden)]
-pub mod tokens;
-#[cfg(not(feature = "bench"))]
 mod tokens;
 mod traverse;
 
