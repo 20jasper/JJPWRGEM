@@ -1,6 +1,8 @@
 use core::range::Range;
 use std::{borrow::Cow, path::Path};
 
+use const_format::concatcp;
+
 use crate::{
     Error, ErrorKind,
     error::raw::{self, CommaKind, Removal, Repair},
@@ -10,9 +12,12 @@ use crate::{
     },
 };
 
+const REMOVE: &str = "remove the ";
+const INSERT_MISSING: &str = "insert the missing ";
+
 pub(crate) const EXPECTED_COMMA_OR_CLOSED_CURLY_MESSAGE: &str = "the preceding key/value pair";
-pub(crate) const REMOVE_TRAILING_CONTENT_HELP: &str = "consider removing the trailing content";
-pub(crate) const REMOVE_EXPONENT_HELP: &str = "remove the exponent";
+pub(crate) const REMOVE_TRAILING_CONTENT_HELP: &str = concatcp!(REMOVE, "trailing content");
+pub(crate) const REMOVE_EXPONENT_HELP: &str = concatcp!(REMOVE, "exponent");
 pub(crate) const INSERT_EXPONENT_PLACEHOLDER_DIGIT_HELP: &str = "insert a placeholder digit";
 pub(crate) const EXPONENT_PLACEHOLDER_DIGIT: &str = "5";
 
@@ -135,7 +140,7 @@ fn exponent_patch_suggestions(exponent_range: Range<usize>, source: Source<'_>) 
 fn repair_patch<'a>(repair: Repair, source_text: &str, source: Source<'a>) -> Patch<'a> {
     match repair {
         Repair::InsertArrayComma { at } => {
-            Patch::new("insert the missing comma", at..at, source, ",")
+            Patch::new(concatcp!(INSERT_MISSING, "comma"), at..at, source, ",")
         }
         Repair::InsertObjectComma { at, key } => Patch::new(
             format!("is {} a key? consider adding a comma", &source_text[key]),
@@ -145,17 +150,19 @@ fn repair_patch<'a>(repair: Repair, source_text: &str, source: Source<'a>) -> Pa
         ),
         Repair::Remove { span, what } => Patch::remove(
             match what {
-                Removal::Comma(CommaKind::Extra) => "remove the extra comma",
-                Removal::Comma(CommaKind::Leading) => "remove the leading comma",
-                Removal::Comma(CommaKind::Trailing) => "consider removing the trailing comma",
+                Removal::Comma(CommaKind::Extra) => concatcp!(REMOVE, "extra comma"),
+                Removal::Comma(CommaKind::Leading) => concatcp!(REMOVE, "leading comma"),
+                Removal::Comma(CommaKind::Trailing) => concatcp!(REMOVE, "trailing comma"),
                 Removal::StrayCloser => REMOVE_TRAILING_CONTENT_HELP,
             },
             span,
             source,
         ),
-        Repair::InsertColon { at } => Patch::new("insert the missing colon", at..at, source, ": "),
+        Repair::InsertColon { at } => {
+            Patch::new(concatcp!(INSERT_MISSING, "colon"), at..at, source, ": ")
+        }
         Repair::InsertClose { at, closer } => Patch::new(
-            format!("insert the missing closed delimiter `{closer}`"),
+            format!("{INSERT_MISSING}closed delimiter `{closer}`"),
             at..at,
             source,
             closer.to_string(),
