@@ -23,6 +23,15 @@ impl<'text> ErrorSink<'text> {
     pub(crate) fn is_empty(&self) -> bool {
         self.errors.is_empty()
     }
+
+    #[inline]
+    pub(crate) fn mark(&self) -> usize {
+        self.errors.len()
+    }
+
+    pub(crate) fn rollback(&mut self, mark: usize) -> Option<raw::Error> {
+        self.errors.drain(mark..).next()
+    }
 }
 
 impl<'text> From<ErrorSink<'text>> for Vec<Error> {

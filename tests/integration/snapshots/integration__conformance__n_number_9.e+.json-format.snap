@@ -18,3 +18,29 @@ error: expected fraction digit following dot, found `e`
   |  ||
   |  |decimal point found here
   |  number found here
+  |
+help: remove the decimal point
+  |
+1 - [9.e+]
+1 + [9e+]
+  |
+
+error: expected digit after exponent indicator, found `]`
+ --> stdin:1:6
+  |
+1 | [9.e+]
+  |    --^
+  |    |
+  |    exponent found here
+  |
+help: remove the exponent
+  |
+1 - [9.e+]
+1 + [9.]
+  |
+help: insert a placeholder digit
+  |
+1 | [9.e+0]
+  |      +
+
+error: found 2 errors

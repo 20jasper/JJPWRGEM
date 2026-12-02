@@ -6,6 +6,7 @@ mod jsonc_block_comments;
 mod jsonc_line_comments;
 mod lsp_e2e;
 mod lsp_server;
+mod number_recovery_proptest;
 mod prettier_conformance;
 mod test_json;
 mod utf8_conformance;
