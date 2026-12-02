@@ -18,7 +18,7 @@ error: expected key, found `}`
   |            |
   |            expected due to `,`
   |
-help: consider removing the trailing comma
+help: remove the trailing comma
   |
 1 - {"hi": null, }
 1 + {"hi": null }

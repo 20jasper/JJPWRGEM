@@ -16,7 +16,7 @@ error: unexpected token `]` after json finished
 1 | ["x"]]
   |      ^
   |
-help: consider removing the trailing content
+help: remove the trailing content
   |
 1 - ["x"]]
 1 + ["x"]
