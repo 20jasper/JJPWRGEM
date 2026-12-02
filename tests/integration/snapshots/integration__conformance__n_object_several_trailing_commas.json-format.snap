@@ -74,7 +74,7 @@ error: expected key, found `}`
   |        |
   |        expected due to `,`
   |
-help: consider removing the trailing comma
+help: remove the trailing comma
   |
 1 - {"id":0,,,,,}
 1 + {"id":0,,,,}
