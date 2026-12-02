@@ -60,19 +60,19 @@ fn block_comment_len(rest: &[u8]) -> Option<usize> {
 }
 
 #[derive(Debug)]
-struct TokenStreamInner<'a, 'e> {
-    input: &'a str,
+struct TokenStreamInner<'source, 'errors> {
+    input: &'source str,
     pos: usize,
     comments: Comments,
-    errors: &'e mut Vec<raw::Error>,
+    errors: &'errors mut Vec<raw::Error>,
 }
 
-impl<'a, 'e> TokenStreamInner<'a, 'e> {
+impl<'source, 'errors> TokenStreamInner<'source, 'errors> {
     fn new_at_range(
-        full_source: &'a str,
+        full_source: &'source str,
         range: Range<usize>,
         comments: Comments,
-        errors: &'e mut Vec<raw::Error>,
+        errors: &'errors mut Vec<raw::Error>,
     ) -> Self {
         Self {
             input: &full_source[..range.end],
@@ -91,13 +91,13 @@ impl<'a, 'e> TokenStreamInner<'a, 'e> {
             .map(|byte| (self.pos, byte).into())
     }
 
-    fn bytes_from_pos(&self) -> Peekable<BytesWithContext<'a>> {
+    fn bytes_from_pos(&self) -> Peekable<BytesWithContext<'source>> {
         BytesWithContext::new(self.input, self.pos).peekable()
     }
 
     fn parse_with_bytes<T>(
         &mut self,
-        f: impl FnOnce(&'a str, &mut Peekable<BytesWithContext<'a>>) -> raw::Result<T>,
+        f: impl FnOnce(&'source str, &mut Peekable<BytesWithContext<'source>>) -> raw::Result<T>,
     ) -> raw::Result<T> {
         let mut bytes = self.bytes_from_pos();
         let result = f(self.input, &mut bytes);
@@ -107,7 +107,7 @@ impl<'a, 'e> TokenStreamInner<'a, 'e> {
         result
     }
 
-    fn update_pos_from_bytes(&mut self, bytes: &mut Peekable<BytesWithContext<'a>>) {
+    fn update_pos_from_bytes(&mut self, bytes: &mut Peekable<BytesWithContext<'source>>) {
         self.pos = current_byte_pos(bytes, self.input);
     }
 
@@ -241,17 +241,17 @@ impl Iterator for TokenStreamInner<'_, '_> {
 }
 
 #[derive(Debug)]
-pub struct TokenStream<'a, 'e> {
-    inner: TokenStreamInner<'a, 'e>,
+pub struct TokenStream<'source, 'errors> {
+    inner: TokenStreamInner<'source, 'errors>,
     cached: Option<TokenWithContext>,
 }
 
-impl<'a, 'e> TokenStream<'a, 'e> {
+impl<'source, 'errors> TokenStream<'source, 'errors> {
     pub(crate) fn new_at_range(
-        full_source: &'a str,
+        full_source: &'source str,
         range: Range<usize>,
         options: SyntaxOptions,
-        errors: &'e mut Vec<raw::Error>,
+        errors: &'errors mut Vec<raw::Error>,
     ) -> Self {
         let comments = if options.comments {
             Comments::Skip
@@ -275,7 +275,11 @@ impl<'a, 'e> TokenStream<'a, 'e> {
         self.cached = Some(token);
     }
 
-    pub fn new(s: &'a str, options: SyntaxOptions, errors: &'e mut Vec<raw::Error>) -> Self {
+    pub fn new(
+        s: &'source str,
+        options: SyntaxOptions,
+        errors: &'errors mut Vec<raw::Error>,
+    ) -> Self {
         Self::new_at_range(s, 0..s.len(), options, errors)
     }
 
