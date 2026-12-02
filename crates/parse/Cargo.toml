@@ -27,8 +27,6 @@ rstest = { workspace = true }
 rstest_reuse = { workspace = true }
 
 [features]
-# exposes the token stream for the benchmarks
-bench = []
 serde = ["dep:serde", "dep:itoa", "dep:zmij"]
 
 [lints]
