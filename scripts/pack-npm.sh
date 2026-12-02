@@ -11,6 +11,13 @@ cp -f readme.md "$pkg/README.md"
 cp -f CHANGELOG.md "$pkg/CHANGELOG.md"
 cp -f LICENSE "$pkg/LICENSE"
 
+# npm trusted publishing checks repository.url against the OIDC repository
+if [ -n "${GITHUB_REPOSITORY:-}" ]; then
+  jq --arg url "https://github.com/$GITHUB_REPOSITORY" '.repository = $url' \
+    "$pkg/package.json" >"$pkg/package.json.tmp"
+  mv "$pkg/package.json.tmp" "$pkg/package.json"
+fi
+
 rm -rf ./npm
 mkdir -p ./npm
 npm pack "./$pkg" --pack-destination ./npm

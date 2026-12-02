@@ -26,7 +26,7 @@ vscode=false
 npm=false
 while read -r name pkg_version _dir; do
   if unreleased "$name-v$pkg_version"; then releases=true; fi
-done < <(crates)
+done <<<"$metadata"
 unreleased "$tag" && cli=true
 if [ "$(release_state "$tag")" = published ]; then cli_published=true; fi
 unreleased "$lsp_tag" && lsp=true
