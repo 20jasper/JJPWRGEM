@@ -1,13 +1,13 @@
 [vars]
 # mise leaves freshly locked npm tools off PATH, so call the binary by its install path
 vscode_json_bin = "$(mise where npm:@t1ckbase/vscode-langservers-extracted)/node_modules/.bin/vscode-json-language-server"
-codspeed_benches = "--bench bytes2chars --bench json_deser --bench json_prettify --bench json_uglify --bench json_serialize --bench json_tokens"
+codspeed_benches = "--bench bytes2chars --bench json_deser --bench json_prettify --bench json_uglify --bench json_serialize"
 
 [tasks.bench]
 dir = "{{config_root}}/benches"
 shell = "bash -c"
 usage = '''
-arg "<name>" help="Bench target name (e.g. bytes2chars, json_deser, json_prettify, json_uglify, json_serialize, json_tokens)"
+arg "<name>" help="Bench target name (e.g. bytes2chars, json_deser, json_prettify, json_uglify, json_serialize)"
 flag "--sample-size <n>" help="Pass through to criterion"
 '''
 run = '''
