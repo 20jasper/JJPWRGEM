@@ -201,7 +201,7 @@ struct ObjectStop {
 
 #[inline]
 fn entries<'a>(
-    tokens: &mut TokenStream<'a>,
+    tokens: &mut TokenStream<'a, '_>,
     options: SyntaxOptions,
     text: &'a str,
     depth: usize,
@@ -257,7 +257,7 @@ fn entries<'a>(
 #[cold]
 #[inline(never)]
 fn recover_object<'a>(
-    tokens: &mut TokenStream<'a>,
+    tokens: &mut TokenStream<'a, '_>,
     options: SyntaxOptions,
     text: &'a str,
     visitor: &mut impl Visitor<'a>,
@@ -298,7 +298,7 @@ fn recover_object<'a>(
 }
 
 pub fn parse_object<'a>(
-    tokens: &mut TokenStream<'a>,
+    tokens: &mut TokenStream<'a, '_>,
     options: SyntaxOptions,
     text: &'a str,
     depth: usize,

@@ -5,7 +5,7 @@ use crate::{
     ast::Document,
     format::Emitter,
     tokens::TokenStream,
-    traverse::{Close, Visitor, parse_tokens, visit_document},
+    traverse::{Close, Visitor, finish, parse_tokens, visit_document},
 };
 
 pub fn uglify_str(json: &str) -> Result<String> {
@@ -17,13 +17,14 @@ pub fn uglify_str(json: &str) -> Result<String> {
 pub fn uglify_str_into(buf: &mut String, json: &str) -> Result<()> {
     let original_len = buf.len();
     let visitor = UglifyEmitVisitor { buf: &mut *buf };
+    let mut errors = Vec::new();
     let result = parse_tokens(
-        &mut TokenStream::new(json, SyntaxOptions::JSON),
+        &mut TokenStream::new(json, SyntaxOptions::JSON, &mut errors),
         SyntaxOptions::JSON,
         json,
         visitor,
-    )
-    .into_result(json);
+    );
+    let result = finish(errors, result, json);
     if result.is_err() {
         buf.truncate(original_len);
     }

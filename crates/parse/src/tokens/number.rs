@@ -316,7 +316,7 @@ mod tests {
     use crate::{SyntaxOptions, tokens::stream};
 
     fn str_to_tokens(s: &str) -> raw::Result<Vec<TokenWithContext>> {
-        stream::TokenStream::new(s, SyntaxOptions::JSON).collect()
+        stream::TokenStream::new(s, SyntaxOptions::JSON, &mut Vec::new()).collect()
     }
 
     #[rstest]

@@ -3,7 +3,10 @@ use core::range::Range;
 use visitor::AstVisitor;
 
 use crate::{
-    Error, Node, Result, SyntaxOptions, error::raw, tokens::TokenStream, traverse::parse_tokens,
+    Error, Node, Result, SyntaxOptions,
+    error::raw,
+    tokens::TokenStream,
+    traverse::{collect_fatal, parse_tokens},
 };
 
 pub(crate) const QUOTE_LEN: usize = 1;
@@ -177,10 +180,10 @@ impl<S: AsRef<str>> Document<S> {
     /// recovers past errors to report all of them.
     pub fn parse(source: S, options: SyntaxOptions) -> Parsed<S> {
         let text = source.as_ref();
-        let mut tokens = TokenStream::new(text, options);
         let mut errors = Vec::new();
-        let parsed = parse_tokens(&mut tokens, options, text, AstVisitor::default())
-            .append_errors(&mut errors);
+        let mut tokens = TokenStream::new(text, options, &mut errors);
+        let result = parse_tokens(&mut tokens, options, text, AstVisitor::default());
+        let parsed = collect_fatal(&mut errors, result);
         let errors = raw::attach_shared_source(errors, text);
         match parsed {
             Some((root, unclosed)) => {

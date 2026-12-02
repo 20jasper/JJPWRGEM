@@ -59,19 +59,26 @@ fn block_comment_len(rest: &[u8]) -> Option<usize> {
     memchr::memmem::find(rest, BLOCK_COMMENT_CLOSE).map(|offset| offset + BLOCK_COMMENT_CLOSE.len())
 }
 
-#[derive(Debug, Clone)]
-struct TokenStreamInner<'a> {
+#[derive(Debug)]
+struct TokenStreamInner<'a, 'e> {
     input: &'a str,
     pos: usize,
     comments: Comments,
+    errors: &'e mut Vec<raw::Error>,
 }
 
-impl<'a> TokenStreamInner<'a> {
-    fn new_at_range(full_source: &'a str, range: Range<usize>, comments: Comments) -> Self {
+impl<'a, 'e> TokenStreamInner<'a, 'e> {
+    fn new_at_range(
+        full_source: &'a str,
+        range: Range<usize>,
+        comments: Comments,
+        errors: &'e mut Vec<raw::Error>,
+    ) -> Self {
         Self {
             input: &full_source[..range.end],
             pos: range.start,
             comments,
+            errors,
         }
     }
 
@@ -180,7 +187,7 @@ impl<'a> TokenStreamInner<'a> {
     }
 }
 
-impl Iterator for TokenStreamInner<'_> {
+impl Iterator for TokenStreamInner<'_, '_> {
     type Item = raw::Result<TokenWithContext>;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -233,18 +240,18 @@ impl Iterator for TokenStreamInner<'_> {
     }
 }
 
-#[derive(Debug, Clone)]
-pub struct TokenStream<'a> {
-    inner: TokenStreamInner<'a>,
+#[derive(Debug)]
+pub struct TokenStream<'a, 'e> {
+    inner: TokenStreamInner<'a, 'e>,
     cached: Option<TokenWithContext>,
-    errors: Vec<raw::Error>,
 }
 
-impl<'a> TokenStream<'a> {
+impl<'a, 'e> TokenStream<'a, 'e> {
     pub(crate) fn new_at_range(
         full_source: &'a str,
         range: Range<usize>,
         options: SyntaxOptions,
+        errors: &'e mut Vec<raw::Error>,
     ) -> Self {
         let comments = if options.comments {
             Comments::Skip
@@ -252,15 +259,14 @@ impl<'a> TokenStream<'a> {
             Comments::Reject
         };
         Self {
-            inner: TokenStreamInner::new_at_range(full_source, range, comments),
+            inner: TokenStreamInner::new_at_range(full_source, range, comments, errors),
             cached: None,
-            errors: Vec::new(),
         }
     }
 
     #[inline]
     pub(crate) fn recover(&mut self, error: raw::Error) {
-        self.errors.push(error);
+        self.inner.errors.push(error);
     }
 
     #[inline]
@@ -269,13 +275,8 @@ impl<'a> TokenStream<'a> {
         self.cached = Some(token);
     }
 
-    #[inline]
-    pub(crate) fn take_errors(&mut self) -> Vec<raw::Error> {
-        std::mem::take(&mut self.errors)
-    }
-
-    pub fn new(s: &'a str, options: SyntaxOptions) -> Self {
-        Self::new_at_range(s, 0..s.len(), options)
+    pub fn new(s: &'a str, options: SyntaxOptions, errors: &'e mut Vec<raw::Error>) -> Self {
+        Self::new_at_range(s, 0..s.len(), options, errors)
     }
 
     #[inline]
@@ -306,7 +307,7 @@ impl<'a> TokenStream<'a> {
     }
 }
 
-impl Iterator for TokenStream<'_> {
+impl Iterator for TokenStream<'_, '_> {
     type Item = raw::Result<TokenWithContext>;
 
     fn next(&mut self) -> Option<Self::Item> {

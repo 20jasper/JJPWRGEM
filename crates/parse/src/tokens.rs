@@ -257,7 +257,7 @@ mod tests {
     use crate::{ErrorKind, SyntaxOptions, error::raw};
 
     fn str_to_tokens(s: &str) -> raw::Result<Vec<TokenWithContext>> {
-        stream::TokenStream::new(s, SyntaxOptions::JSON).collect()
+        stream::TokenStream::new(s, SyntaxOptions::JSON, &mut Vec::new()).collect()
     }
 
     fn ctx(token: Token, range: Range<usize>) -> TokenWithContext {

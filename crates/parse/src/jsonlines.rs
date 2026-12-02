@@ -5,7 +5,7 @@ use crate::{
     error::raw,
     format::{LineEnding, uglify::UglifyEmitVisitor},
     tokens::TokenStream,
-    traverse::{Outcome, parse_tokens},
+    traverse::{collect_fatal, parse_tokens},
 };
 
 #[derive(Debug)]
@@ -18,12 +18,8 @@ impl<S: AsRef<str>> JsonlinesDocument<S> {
     // jsonlines[impl utf8] — `S: AsRef<str>` is always valid UTF-8 in Rust.
     pub fn parse(source: S) -> Result<Self> {
         let values = visit_lines(source.as_ref(), |_, tokens, text| {
-            let Outcome { errors, result } =
-                parse_tokens(tokens, SyntaxOptions::JSON, text, AstVisitor::default());
-            Outcome {
-                errors,
-                result: result.map(|(root, _)| root),
-            }
+            parse_tokens(tokens, SyntaxOptions::JSON, text, AstVisitor::default())
+                .map(|(root, _)| root)
         })?;
         Ok(Self { source, values })
     }
@@ -47,7 +43,7 @@ pub fn parse(source: &str) -> Result<JsonlinesDocument<&str>> {
 
 fn visit_lines<'a, T>(
     source: &'a str,
-    mut visit_line: impl FnMut(usize, &mut TokenStream<'a>, &'a str) -> Outcome<T>,
+    mut visit_line: impl FnMut(usize, &mut TokenStream<'a, '_>, &'a str) -> raw::Result<T>,
 ) -> Result<Vec<T>> {
     // jsonlines[impl end-of-file]
     let text = source.strip_suffix('\n').unwrap_or(source);
@@ -58,9 +54,10 @@ fn visit_lines<'a, T>(
     // jsonlines[impl newline-delimiter]
     for (i, line) in text.split('\n').enumerate() {
         let range = offset..offset + line.len();
-        let mut tokens = TokenStream::new_at_range(text, range, SyntaxOptions::JSON);
+        let mut tokens = TokenStream::new_at_range(text, range, SyntaxOptions::JSON, &mut errors);
         // jsonlines[impl each-line-is-a-valid-json-value]
-        values.extend(visit_line(i, &mut tokens, text).append_errors(&mut errors));
+        let result = visit_line(i, &mut tokens, text);
+        values.extend(collect_fatal(&mut errors, result));
         offset = range.end + 1;
     }
 

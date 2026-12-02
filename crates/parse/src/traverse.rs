@@ -36,57 +36,40 @@ pub trait Visitor<'a> {
 
 const MAX_DEPTH: usize = 128;
 
-pub(crate) struct Outcome<T> {
-    pub(crate) errors: Vec<raw::Error>,
-    pub(crate) result: raw::Result<T>,
-}
-
-impl<T> Outcome<T> {
-    /// appends the recovered errors, then the fatal one, and returns the value if there was no fatal error.
-    pub(crate) fn append_errors(self, errors: &mut Vec<raw::Error>) -> Option<T> {
-        let Self {
-            errors: mut recovered,
-            result,
-        } = self;
-        errors.append(&mut recovered);
-        match result {
-            Ok(value) => Some(value),
-            Err(fatal) => {
-                errors.push(fatal);
-                None
-            }
+/// appends the fatal error, if any, after the recovered ones, and returns the value if there was none.
+pub(crate) fn collect_fatal<T>(errors: &mut Vec<raw::Error>, result: raw::Result<T>) -> Option<T> {
+    match result {
+        Ok(value) => Some(value),
+        Err(fatal) => {
+            errors.push(fatal);
+            None
         }
     }
+}
 
-    pub(crate) fn into_result(self, text: &str) -> crate::Result<T> {
-        let mut errors = Vec::new();
-        match self.append_errors(&mut errors) {
-            Some(value) if errors.is_empty() => Ok(value),
-            _ => Err(raw::attach_shared_source(errors, text)),
-        }
+pub(crate) fn finish<T>(
+    mut errors: Vec<raw::Error>,
+    result: raw::Result<T>,
+    text: &str,
+) -> crate::Result<T> {
+    match collect_fatal(&mut errors, result) {
+        Some(value) if errors.is_empty() => Ok(value),
+        _ => Err(raw::attach_shared_source(errors, text)),
     }
 }
 
 pub(crate) fn parse_tokens<'a, V: Visitor<'a>>(
-    tokens: &mut TokenStream<'a>,
+    tokens: &mut TokenStream<'a, '_>,
     options: SyntaxOptions,
     text: &'a str,
     mut visitor: V,
-) -> Outcome<V::Output> {
-    if let Err(fatal) = parse_tokens_at_depth(tokens, options, text, &mut visitor, 0) {
-        return Outcome {
-            errors: tokens.take_errors(),
-            result: Err(fatal),
-        };
-    }
-    Outcome {
-        errors: tokens.take_errors(),
-        result: Ok(visitor.finish()),
-    }
+) -> raw::Result<V::Output> {
+    parse_tokens_at_depth(tokens, options, text, &mut visitor, 0)?;
+    Ok(visitor.finish())
 }
 
 fn parse_tokens_at_depth<'a>(
-    tokens: &mut TokenStream<'a>,
+    tokens: &mut TokenStream<'a, '_>,
     options: SyntaxOptions,
     text: &'a str,
     visitor: &mut impl Visitor<'a>,
@@ -351,14 +334,14 @@ mod tests {
             Event::ObjectClose(Close::Bracket(29..30)),
         ];
 
-        let from_tokens = parse_tokens(
-            &mut TokenStream::new(json, SyntaxOptions::JSON),
+        let mut errors = Vec::new();
+        let result = parse_tokens(
+            &mut TokenStream::new(json, SyntaxOptions::JSON, &mut errors),
             SyntaxOptions::JSON,
             json,
             RecordingVisitor::default(),
-        )
-        .into_result(json)
-        .unwrap();
+        );
+        let from_tokens = finish(errors, result, json).unwrap();
 
         let doc = Document::parse(json, SyntaxOptions::JSON)
             .into_result()
