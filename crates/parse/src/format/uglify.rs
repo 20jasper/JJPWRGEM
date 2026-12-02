@@ -3,6 +3,7 @@ use core::range::Range;
 use crate::{
     Result, SyntaxOptions,
     ast::Document,
+    error::ErrorSink,
     format::Emitter,
     tokens::TokenStream,
     traverse::{Close, Visitor, parse_tokens, visit_document},
@@ -17,13 +18,14 @@ pub fn uglify_str(json: &str) -> Result<String> {
 pub fn uglify_str_into(buf: &mut String, json: &str) -> Result<()> {
     let original_len = buf.len();
     let visitor = UglifyEmitVisitor { buf: &mut *buf };
-    let result = parse_tokens(
-        &mut TokenStream::new(json, SyntaxOptions::JSON),
+    let mut sink = ErrorSink::new(json);
+    let _ = parse_tokens(
+        &mut TokenStream::new(json, SyntaxOptions::JSON, &mut sink),
         SyntaxOptions::JSON,
         json,
         visitor,
-    )
-    .into_result(json);
+    );
+    let result: Result<()> = sink.into();
     if result.is_err() {
         buf.truncate(original_len);
     }

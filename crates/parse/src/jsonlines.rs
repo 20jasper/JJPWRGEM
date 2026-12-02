@@ -2,10 +2,10 @@ use crate::{
     Result, SyntaxOptions,
     ast::{Value, visitor::AstVisitor},
     check::NoopVisitor,
-    error::raw,
+    error::ErrorSink,
     format::{LineEnding, uglify::UglifyEmitVisitor},
     tokens::TokenStream,
-    traverse::{Outcome, parse_tokens},
+    traverse::parse_tokens,
 };
 
 #[derive(Debug)]
@@ -18,12 +18,8 @@ impl<S: AsRef<str>> JsonlinesDocument<S> {
     // jsonlines[impl utf8] — `S: AsRef<str>` is always valid UTF-8 in Rust.
     pub fn parse(source: S) -> Result<Self> {
         let values = visit_lines(source.as_ref(), |_, tokens, text| {
-            let Outcome { errors, result } =
-                parse_tokens(tokens, SyntaxOptions::JSON, text, AstVisitor::default());
-            Outcome {
-                errors,
-                result: result.map(|(root, _)| root),
-            }
+            parse_tokens(tokens, SyntaxOptions::JSON, text, AstVisitor::default())
+                .map(|(root, _)| root)
         })?;
         Ok(Self { source, values })
     }
@@ -47,27 +43,27 @@ pub fn parse(source: &str) -> Result<JsonlinesDocument<&str>> {
 
 fn visit_lines<'a, T>(
     source: &'a str,
-    mut visit_line: impl FnMut(usize, &mut TokenStream<'a>, &'a str) -> Outcome<T>,
+    mut visit_line: impl FnMut(usize, &mut TokenStream<'a, '_>, &'a str) -> Option<T>,
 ) -> Result<Vec<T>> {
     // jsonlines[impl end-of-file]
     let text = source.strip_suffix('\n').unwrap_or(source);
     let mut values = Vec::new();
-    let mut errors = Vec::new();
+    let mut sink = ErrorSink::new(text);
     let mut offset = 0usize;
 
     // jsonlines[impl newline-delimiter]
     for (i, line) in text.split('\n').enumerate() {
         let range = offset..offset + line.len();
-        let mut tokens = TokenStream::new_at_range(text, range, SyntaxOptions::JSON);
+        let mut tokens = TokenStream::new_at_range(text, range, SyntaxOptions::JSON, &mut sink);
         // jsonlines[impl each-line-is-a-valid-json-value]
-        values.extend(visit_line(i, &mut tokens, text).append_errors(&mut errors));
+        values.extend(visit_line(i, &mut tokens, text));
         offset = range.end + 1;
     }
 
-    if errors.is_empty() {
+    if sink.is_empty() {
         Ok(values)
     } else {
-        Err(raw::attach_shared_source(errors, text))
+        Err(sink.into())
     }
 }
 

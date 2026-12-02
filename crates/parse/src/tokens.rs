@@ -254,10 +254,13 @@ impl From<bool> for Token {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ErrorKind, SyntaxOptions, error::raw};
+    use crate::{
+        ErrorKind, SyntaxOptions,
+        error::{ErrorSink, raw},
+    };
 
     fn str_to_tokens(s: &str) -> raw::Result<Vec<TokenWithContext>> {
-        stream::TokenStream::new(s, SyntaxOptions::JSON).collect()
+        stream::TokenStream::new(s, SyntaxOptions::JSON, &mut ErrorSink::new(s)).collect()
     }
 
     fn ctx(token: Token, range: Range<usize>) -> TokenWithContext {

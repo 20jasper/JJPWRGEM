@@ -2,7 +2,7 @@ use core::{iter::Peekable, range::Range};
 
 use crate::{
     ErrorKind, SyntaxOptions,
-    error::raw,
+    error::{ErrorSink, raw},
     tokens::{
         ByteWithContext, BytesWithContext, FALSE, NULL, TRUE, Token, TokenWithContext,
         current_byte_pos,
@@ -59,19 +59,26 @@ fn block_comment_len(rest: &[u8]) -> Option<usize> {
     memchr::memmem::find(rest, BLOCK_COMMENT_CLOSE).map(|offset| offset + BLOCK_COMMENT_CLOSE.len())
 }
 
-#[derive(Debug, Clone)]
-struct TokenStreamInner<'a> {
-    input: &'a str,
+#[derive(Debug)]
+struct TokenStreamInner<'source, 'errors> {
+    input: &'source str,
     pos: usize,
     comments: Comments,
+    sink: &'errors mut ErrorSink<'source>,
 }
 
-impl<'a> TokenStreamInner<'a> {
-    fn new_at_range(full_source: &'a str, range: Range<usize>, comments: Comments) -> Self {
+impl<'source, 'errors> TokenStreamInner<'source, 'errors> {
+    fn new_at_range(
+        full_source: &'source str,
+        range: Range<usize>,
+        comments: Comments,
+        sink: &'errors mut ErrorSink<'source>,
+    ) -> Self {
         Self {
             input: &full_source[..range.end],
             pos: range.start,
             comments,
+            sink,
         }
     }
 
@@ -84,13 +91,13 @@ impl<'a> TokenStreamInner<'a> {
             .map(|byte| (self.pos, byte).into())
     }
 
-    fn bytes_from_pos(&self) -> Peekable<BytesWithContext<'a>> {
+    fn bytes_from_pos(&self) -> Peekable<BytesWithContext<'source>> {
         BytesWithContext::new(self.input, self.pos).peekable()
     }
 
     fn parse_with_bytes<T>(
         &mut self,
-        f: impl FnOnce(&'a str, &mut Peekable<BytesWithContext<'a>>) -> raw::Result<T>,
+        f: impl FnOnce(&'source str, &mut Peekable<BytesWithContext<'source>>) -> raw::Result<T>,
     ) -> raw::Result<T> {
         let mut bytes = self.bytes_from_pos();
         let result = f(self.input, &mut bytes);
@@ -100,7 +107,7 @@ impl<'a> TokenStreamInner<'a> {
         result
     }
 
-    fn update_pos_from_bytes(&mut self, bytes: &mut Peekable<BytesWithContext<'a>>) {
+    fn update_pos_from_bytes(&mut self, bytes: &mut Peekable<BytesWithContext<'source>>) {
         self.pos = current_byte_pos(bytes, self.input);
     }
 
@@ -180,7 +187,7 @@ impl<'a> TokenStreamInner<'a> {
     }
 }
 
-impl Iterator for TokenStreamInner<'_> {
+impl Iterator for TokenStreamInner<'_, '_> {
     type Item = raw::Result<TokenWithContext>;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -233,18 +240,18 @@ impl Iterator for TokenStreamInner<'_> {
     }
 }
 
-#[derive(Debug, Clone)]
-pub struct TokenStream<'a> {
-    inner: TokenStreamInner<'a>,
+#[derive(Debug)]
+pub struct TokenStream<'source, 'errors> {
+    inner: TokenStreamInner<'source, 'errors>,
     cached: Option<TokenWithContext>,
-    errors: Vec<raw::Error>,
 }
 
-impl<'a> TokenStream<'a> {
+impl<'source, 'errors> TokenStream<'source, 'errors> {
     pub(crate) fn new_at_range(
-        full_source: &'a str,
+        full_source: &'source str,
         range: Range<usize>,
         options: SyntaxOptions,
+        sink: &'errors mut ErrorSink<'source>,
     ) -> Self {
         let comments = if options.comments {
             Comments::Skip
@@ -252,15 +259,14 @@ impl<'a> TokenStream<'a> {
             Comments::Reject
         };
         Self {
-            inner: TokenStreamInner::new_at_range(full_source, range, comments),
+            inner: TokenStreamInner::new_at_range(full_source, range, comments, sink),
             cached: None,
-            errors: Vec::new(),
         }
     }
 
     #[inline]
-    pub(crate) fn recover(&mut self, error: raw::Error) {
-        self.errors.push(error);
+    pub(crate) fn push_error(&mut self, error: raw::Error) {
+        self.inner.sink.push(error);
     }
 
     #[inline]
@@ -269,13 +275,12 @@ impl<'a> TokenStream<'a> {
         self.cached = Some(token);
     }
 
-    #[inline]
-    pub(crate) fn take_errors(&mut self) -> Vec<raw::Error> {
-        std::mem::take(&mut self.errors)
-    }
-
-    pub fn new(s: &'a str, options: SyntaxOptions) -> Self {
-        Self::new_at_range(s, 0..s.len(), options)
+    pub fn new(
+        s: &'source str,
+        options: SyntaxOptions,
+        sink: &'errors mut ErrorSink<'source>,
+    ) -> Self {
+        Self::new_at_range(s, 0..s.len(), options, sink)
     }
 
     #[inline]
@@ -306,7 +311,7 @@ impl<'a> TokenStream<'a> {
     }
 }
 
-impl Iterator for TokenStream<'_> {
+impl Iterator for TokenStream<'_, '_> {
     type Item = raw::Result<TokenWithContext>;
 
     fn next(&mut self) -> Option<Self::Item> {

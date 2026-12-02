@@ -182,7 +182,7 @@ struct ArrayCursor {
 #[cold]
 #[inline(never)]
 fn recover_array(
-    tokens: &mut TokenStream<'_>,
+    tokens: &mut TokenStream<'_, '_>,
     options: SyntaxOptions,
     text: &str,
     open_start: usize,
@@ -203,7 +203,7 @@ fn recover_array(
         delim,
         prev_item_end,
     )?;
-    tokens.recover(error);
+    tokens.push_error(error);
     let state = match recovery {
         ArrayRecovery::MissingComma { found, .. } => {
             return Ok(ControlFlow::Continue(ArrayCursor {
@@ -230,7 +230,7 @@ fn recover_array(
 
 #[inline]
 fn items<'a>(
-    tokens: &mut TokenStream<'a>,
+    tokens: &mut TokenStream<'a, '_>,
     options: SyntaxOptions,
     text: &'a str,
     depth: usize,
@@ -274,7 +274,7 @@ fn items<'a>(
 }
 
 pub fn parse_array<'a>(
-    tokens: &mut TokenStream<'a>,
+    tokens: &mut TokenStream<'a, '_>,
     options: SyntaxOptions,
     text: &'a str,
     depth: usize,
