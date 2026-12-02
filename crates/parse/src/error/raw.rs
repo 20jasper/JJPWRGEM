@@ -22,11 +22,16 @@ pub(crate) enum CommaKind {
 pub(crate) enum Repair {
     InsertArrayComma { at: usize },
     InsertObjectComma { at: usize, key: Range<usize> },
-    RemoveComma { span: Range<usize>, kind: CommaKind },
+    Remove { span: Range<usize>, what: Removal },
     InsertColon { at: usize },
     InsertClose { at: usize, closer: char },
     CloseTrailingComma { span: Range<usize>, closer: char },
-    RemoveStrayCloser { span: Range<usize> },
+}
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum Removal {
+    Comma(CommaKind),
+    StrayCloser,
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]

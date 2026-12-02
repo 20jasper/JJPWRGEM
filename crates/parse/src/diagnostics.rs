@@ -3,7 +3,7 @@ use std::{borrow::Cow, path::Path};
 
 use crate::{
     Error, ErrorKind,
-    error::raw::{self, CommaKind, Repair},
+    error::raw::{self, CommaKind, Removal, Repair},
     tokens::{
         ErrorToken, JsonByte, JsonCharOption, Token, TokenOption,
         lexical::{JsonChar, trim_end_whitespace},
@@ -75,6 +75,10 @@ impl<'a> Patch<'a> {
         }
     }
 
+    fn remove(message: impl Into<Cow<'a, str>>, span: Range<usize>, source: Source<'a>) -> Self {
+        Self::new(message, span, source, "")
+    }
+
     fn safe(self) -> Self {
         Self {
             applicability: Applicability::Safe,
@@ -139,18 +143,16 @@ fn repair_patch<'a>(repair: Repair, source_text: &str, source: Source<'a>) -> Pa
             source,
             ",",
         ),
-        Repair::RemoveComma {
+        Repair::Remove { span, what } => Patch::remove(
+            match what {
+                Removal::Comma(CommaKind::Extra) => "remove the extra comma",
+                Removal::Comma(CommaKind::Leading) => "remove the leading comma",
+                Removal::Comma(CommaKind::Trailing) => "consider removing the trailing comma",
+                Removal::StrayCloser => REMOVE_TRAILING_CONTENT_HELP,
+            },
             span,
-            kind: CommaKind::Extra,
-        } => Patch::new("remove the extra comma", span, source, ""),
-        Repair::RemoveComma {
-            span,
-            kind: CommaKind::Leading,
-        } => Patch::new("remove the leading comma", span, source, ""),
-        Repair::RemoveComma {
-            span,
-            kind: CommaKind::Trailing,
-        } => Patch::new("consider removing the trailing comma", span, source, ""),
+            source,
+        ),
         Repair::InsertColon { at } => Patch::new("insert the missing colon", at..at, source, ": "),
         Repair::InsertClose { at, closer } => Patch::new(
             format!("insert the missing closed delimiter `{closer}`"),
@@ -164,9 +166,6 @@ fn repair_patch<'a>(repair: Repair, source_text: &str, source: Source<'a>) -> Pa
             source,
             closer.to_string(),
         ),
-        Repair::RemoveStrayCloser { span } => {
-            Patch::new(REMOVE_TRAILING_CONTENT_HELP, span, source, "")
-        }
     }
     .safe()
 }
@@ -265,11 +264,10 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                 tag: Token::ClosedCurlyBrace | Token::ClosedSquareBracket,
                 ..
             }) => Vec::new(),
-            ErrorKind::TokenAfterEnd(_) => vec![Patch::new(
+            ErrorKind::TokenAfterEnd(_) => vec![Patch::remove(
                 REMOVE_TRAILING_CONTENT_HELP,
                 error.range.start..error.source_text.len(),
                 source,
-                "",
             )],
             ErrorKind::ExpectedDigitFollowingMinus(range, found) => {
                 let (message, replacement) = match found.0 {
