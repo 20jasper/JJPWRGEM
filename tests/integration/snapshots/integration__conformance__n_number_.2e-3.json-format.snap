@@ -15,3 +15,8 @@ error: unexpected character `.`. expected start of a json value
   |
 1 | [.2e-3]
   |  ^
+  |
+help: insert a leading zero
+  |
+1 | [0.2e-3]
+  |  +

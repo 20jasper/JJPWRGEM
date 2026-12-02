@@ -18,3 +18,9 @@ error: expected fraction digit following dot, found `e`
   |  ||
   |  |decimal point found here
   |  number found here
+  |
+help: remove the decimal point
+  |
+1 - [0.e1]
+1 + [0e1]
+  |

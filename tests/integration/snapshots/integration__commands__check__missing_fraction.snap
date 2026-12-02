@@ -1,6 +1,6 @@
 ---
 source: tests/integration/commands/check.rs
-expression: output
+expression: output.snapshot_display()
 ---
 args: ["check"]
 status: 1
@@ -18,6 +18,11 @@ error: expected fraction digit following dot, found no significant characters
   | | |
   | | decimal point found here
   | number found here
+  |
+help: remove the decimal point
+  |
+1 - 98.
+1 + 98
   |
 help: insert placeholder digit after the decimal point
   |

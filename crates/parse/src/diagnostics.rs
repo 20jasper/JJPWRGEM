@@ -7,7 +7,7 @@ use crate::{
     Error, ErrorKind,
     error::raw::{self, CommaKind, Removal, Repair},
     tokens::{
-        ErrorToken, JsonByte, JsonCharOption, Token, TokenOption,
+        ErrorToken, JsonByte, Token, TokenOption,
         lexical::{JsonChar, trim_end_whitespace},
     },
 };
@@ -17,9 +17,24 @@ const INSERT_MISSING: &str = "insert the missing ";
 
 pub(crate) const EXPECTED_COMMA_OR_CLOSED_CURLY_MESSAGE: &str = "the preceding key/value pair";
 pub(crate) const REMOVE_TRAILING_CONTENT_HELP: &str = concatcp!(REMOVE, "trailing content");
-pub(crate) const REMOVE_EXPONENT_HELP: &str = concatcp!(REMOVE, "exponent");
+
+impl Removal {
+    pub(crate) const fn help(self) -> &'static str {
+        match self {
+            Removal::Comma(CommaKind::Extra) => concatcp!(REMOVE, "extra comma"),
+            Removal::Comma(CommaKind::Leading) => concatcp!(REMOVE, "leading comma"),
+            Removal::Comma(CommaKind::Trailing) => concatcp!(REMOVE, "trailing comma"),
+            Removal::StrayCloser => REMOVE_TRAILING_CONTENT_HELP,
+            Removal::Dot => concatcp!(REMOVE, "decimal point"),
+            Removal::LeadingZeros => concatcp!(REMOVE, "leading zeros"),
+            Removal::Exponent => concatcp!(REMOVE, "exponent"),
+            Removal::Plus => concatcp!(REMOVE, "plus sign"),
+        }
+    }
+}
+pub(crate) const INSERT_LEADING_ZERO_HELP: &str = "insert a leading zero";
 pub(crate) const INSERT_EXPONENT_PLACEHOLDER_DIGIT_HELP: &str = "insert a placeholder digit";
-pub(crate) const EXPONENT_PLACEHOLDER_DIGIT: &str = "5";
+pub(crate) const EXPONENT_PLACEHOLDER_DIGIT: &str = "0";
 
 fn needs_separator(source: &str, start: usize, end: usize) -> bool {
     matches!(
@@ -126,7 +141,6 @@ fn error_source(error: &Error) -> Source<'_> {
 
 fn exponent_patch_suggestions(exponent_range: Range<usize>, source: Source<'_>) -> Vec<Patch<'_>> {
     vec![
-        Patch::new(REMOVE_EXPONENT_HELP, exponent_range, source, ""),
         Patch::new(
             INSERT_EXPONENT_PLACEHOLDER_DIGIT_HELP,
             exponent_range.end..exponent_range.end,
@@ -148,16 +162,7 @@ fn repair_patch<'a>(repair: Repair, source_text: &str, source: Source<'a>) -> Pa
             source,
             ",",
         ),
-        Repair::Remove { span, what } => Patch::remove(
-            match what {
-                Removal::Comma(CommaKind::Extra) => concatcp!(REMOVE, "extra comma"),
-                Removal::Comma(CommaKind::Leading) => concatcp!(REMOVE, "leading comma"),
-                Removal::Comma(CommaKind::Trailing) => concatcp!(REMOVE, "trailing comma"),
-                Removal::StrayCloser => REMOVE_TRAILING_CONTENT_HELP,
-            },
-            span,
-            source,
-        ),
+        Repair::Remove { span, what } => Patch::remove(what.help(), span, source),
         Repair::InsertColon { at } => {
             Patch::new(concatcp!(INSERT_MISSING, "colon"), at..at, source, ": ")
         }
@@ -173,6 +178,9 @@ fn repair_patch<'a>(repair: Repair, source_text: &str, source: Source<'a>) -> Pa
             source,
             closer.to_string(),
         ),
+        Repair::InsertLeadingZero { at } => {
+            Patch::new(INSERT_LEADING_ZERO_HELP, at..at, source, "0")
+        }
     }
     .safe()
 }
@@ -272,7 +280,7 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                 ..
             }) => Vec::new(),
             ErrorKind::TokenAfterEnd(_) => vec![Patch::remove(
-                REMOVE_TRAILING_CONTENT_HELP,
+                Removal::StrayCloser.help(),
                 error.range.start..error.source_text.len(),
                 source,
             )],
@@ -287,14 +295,12 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                 };
                 vec![Patch::new(message, range.end..range.end, source, replacement).placeholder()]
             }
-            ErrorKind::UnexpectedLeadingZero { extra, .. } => {
-                vec![Patch::new("remove the leading zeros", *extra, source, "").safe()]
-            }
+            ErrorKind::UnexpectedLeadingZero { .. } => Vec::new(),
             ErrorKind::ExpectedDigitAfterDot {
-                maybe_c: JsonCharOption(None),
                 number_range,
+                maybe_c,
                 ..
-            } => vec![
+            } if maybe_c.0.is_none_or(|c| c.is_structural()) => vec![
                 Patch::new(
                     "insert placeholder digit after the decimal point",
                     number_range.end..number_range.end,
@@ -346,11 +352,10 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                     ]
                 }
                 _ => {
-                    vec![Patch::new(
+                    vec![Patch::remove(
                         "remove unnecessary escape slash",
                         *slash_range,
                         source,
-                        "",
                     )]
                 }
             },
