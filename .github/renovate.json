@@ -138,7 +138,12 @@
       "automerge": true
     },
     {
-      "matchPackageNames": ["gungraun", "cargo:gungraun-runner"],
+      "matchPackageNames": [
+        "gungraun",
+        "cargo:gungraun-runner",
+        "gungraun/gungraun",
+        "github:gungraun/gungraun"
+      ],
       "groupName": "gungraun",
       "automerge": true
     },
