@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## 0.16.1 — 2026-12-05
+
+### Changed
+
+- [2e5b23d](https://github.com/20jasper/JJPWRGEM/commit/2e5b23d940bbbf14fc19f70f2c2072ae098224e4) suggest removing a trailing comma or trailing content directly instead of with "consider".
+
 ## 0.16.0 — 2026-12-01
 
 ### Added
