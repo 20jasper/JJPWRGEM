@@ -69,7 +69,7 @@ run = "mise run bench-codspeed-run"
 [tasks.bench-iai]
 description = "Run the iai (gungraun) bench"
 dir = "{{config_root}}/benches"
-run = 'cargo bench --bench json_iai "$@"'
+run = 'cargo bench --bench json_iai -- "$@"'
 
 [tasks.bench-iai.tools]
 "github:gungraun/gungraun" = "v0.20.1"
