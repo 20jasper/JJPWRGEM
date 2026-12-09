@@ -6,6 +6,7 @@ use jjpwrgem_parse::{
     ast::{Document, Parsed},
     format::FormatSettings,
 };
+use line_index::LineIndex;
 
 use crate::{
     lsp_server::req_queue::Outgoing,
@@ -36,8 +37,15 @@ enum Lifecycle {
 
 struct OpenDocument {
     parsed: Parsed<String>,
+    lines: LineIndex,
     syntax: SyntaxOptions,
     warned_formatting: bool,
+}
+
+impl OpenDocument {
+    fn positions(&self, encoding: PositionEncoding) -> Positions<'_> {
+        Positions::new(self.parsed.source(), &self.lines, encoding)
+    }
 }
 
 pub struct Backend<S> {
@@ -74,9 +82,9 @@ impl<S: Sink> Backend<S> {
         uri: &Uri,
         f: impl FnOnce(&Document<String>, &Positions<'_>) -> T,
     ) -> Option<T> {
-        let document = self.documents.get(uri)?.parsed.document()?;
-        let positions = Positions::new(document.source(), self.position_encoding);
-        Some(f(document, &positions))
+        let open = self.documents.get(uri)?;
+        let document = open.parsed.document()?;
+        Some(f(document, &open.positions(self.position_encoding)))
     }
 
     fn with_valid_document<T>(
@@ -84,10 +92,10 @@ impl<S: Sink> Backend<S> {
         uri: &Uri,
         f: impl FnOnce(&Document<String>, &Positions<'_>) -> T,
     ) -> Option<T> {
-        let Parsed::Valid(document) = &self.documents.get(uri)?.parsed else {
+        let open = self.documents.get(uri)?;
+        let Parsed::Valid(document) = &open.parsed else {
             return None;
         };
-        let positions = Positions::new(document.source(), self.position_encoding);
-        Some(f(document, &positions))
+        Some(f(document, &open.positions(self.position_encoding)))
     }
 }

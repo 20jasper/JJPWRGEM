@@ -123,6 +123,7 @@ impl<S: Sink> Backend<S> {
 #[cfg(test)]
 mod tests {
     use jjpwrgem_parse::SyntaxOptions;
+    use line_index::LineIndex;
     use rstest::rstest;
 
     use super::*;
@@ -161,9 +162,10 @@ mod tests {
     /// ranges from innermost to outermost at `position`
     fn chain_at(text: &str, position: Position) -> Vec<Range> {
         let document = parse(text);
+        let index = LineIndex::new(document.source());
         let selection = selection_ranges(
             &document,
-            &Positions::new(document.source(), PositionEncoding::Utf16),
+            &Positions::new(document.source(), &index, PositionEncoding::Utf16),
             &[position],
         )
         .remove(0);

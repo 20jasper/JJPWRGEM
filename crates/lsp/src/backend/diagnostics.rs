@@ -9,7 +9,7 @@ use jjpwrgem_parse::{
 
 use crate::{
     backend::{Backend, SOURCE},
-    range::{PositionEncoding, Positions, overlaps},
+    range::{Positions, overlaps},
     transport::Sink,
 };
 
@@ -39,14 +39,13 @@ fn build_code_actions(
     uri: &Uri,
     parsed: &Parsed<impl AsRef<str>>,
     requested: Range,
-    encoding: PositionEncoding,
+    positions: &Positions<'_>,
 ) -> Vec<CodeActionResponse> {
-    let positions = Positions::new(parsed.source(), encoding);
     let requested_span = positions.span(requested);
     parsed
         .errors()
         .filter(|error| overlaps(*error.range(), requested_span))
-        .flat_map(|error| error_code_actions(uri, &positions, error))
+        .flat_map(|error| error_code_actions(uri, positions, error))
         .collect()
 }
 
@@ -85,12 +84,11 @@ fn error_code_actions(
 pub(super) fn diagnostics_for(
     uri: &Uri,
     parsed: &Parsed<impl AsRef<str>>,
-    encoding: PositionEncoding,
+    positions: &Positions<'_>,
 ) -> Vec<Diagnostic> {
-    let positions = Positions::new(parsed.source(), encoding);
     parsed
         .errors()
-        .flat_map(|error| diagnostics_from_error(uri, &positions, error))
+        .flat_map(|error| diagnostics_from_error(uri, positions, error))
         .collect()
 }
 
@@ -101,7 +99,8 @@ impl<S: Sink> Backend<S> {
     ) -> DocumentDiagnosticReport {
         let uri = &params.text_document.uri;
         let items = self.documents.get(uri).map_or_else(Vec::new, |open| {
-            diagnostics_for(uri, &open.parsed, self.position_encoding)
+            let positions = open.positions(self.position_encoding);
+            diagnostics_for(uri, &open.parsed, &positions)
         });
         DocumentDiagnosticReport::RelatedFullDocumentDiagnosticReport(
             RelatedFullDocumentDiagnosticReport {
@@ -124,7 +123,7 @@ impl<S: Sink> Backend<S> {
             uri,
             &open.parsed,
             params.range,
-            self.position_encoding,
+            &open.positions(self.position_encoding),
         ))
     }
 }
@@ -132,8 +131,10 @@ impl<S: Sink> Backend<S> {
 #[cfg(test)]
 mod tests {
     use jjpwrgem_parse::{SyntaxOptions, ast::Document};
+    use line_index::LineIndex;
 
     use super::*;
+    use crate::range::PositionEncoding;
 
     fn dummy_uri() -> Uri {
         Uri::parse("file:///test.json".to_owned()).expect("valid uri")
@@ -143,6 +144,18 @@ mod tests {
         Document::parse(text, SyntaxOptions::JSON)
     }
 
+    fn diagnostics(text: &str) -> Vec<Diagnostic> {
+        let index = LineIndex::new(text);
+        let positions = Positions::new(text, &index, PositionEncoding::Utf16);
+        diagnostics_for(&dummy_uri(), &parse(text), &positions)
+    }
+
+    fn actions(text: &str, requested: Range) -> Vec<CodeActionResponse> {
+        let index = LineIndex::new(text);
+        let positions = Positions::new(text, &index, PositionEncoding::Utf16);
+        build_code_actions(&dummy_uri(), &parse(text), requested, &positions)
+    }
+
     fn everything() -> Range {
         Range::new(Position::new(0, 0), Position::new(u32::MAX, u32::MAX))
     }
@@ -150,14 +163,14 @@ mod tests {
     #[test]
     fn valid_json_produces_no_diagnostics() {
         let text = r#"{"a": 1}"#;
-        let diagnostics = diagnostics_for(&dummy_uri(), &parse(text), PositionEncoding::Utf16);
+        let diagnostics = diagnostics(text);
         assert_eq!(diagnostics, Vec::new());
     }
 
     #[test]
     fn invalid_json_produces_error_diagnostic() {
         let text = r#"{"a": }"#;
-        let diagnostics = diagnostics_for(&dummy_uri(), &parse(text), PositionEncoding::Utf16);
+        let diagnostics = diagnostics(text);
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].severity, Some(DiagnosticSeverity::Error));
         assert_eq!(diagnostics[0].source.as_deref(), Some(SOURCE));
@@ -166,62 +179,41 @@ mod tests {
     #[test]
     fn every_comma_mistake_is_a_diagnostic() {
         let text = r#"{"a": 1 "b": 2,, "c": 3,}"#;
-        let diagnostics = diagnostics_for(&dummy_uri(), &parse(text), PositionEncoding::Utf16);
+        let diagnostics = diagnostics(text);
         assert_eq!(diagnostics.len(), 3);
     }
 
     #[test]
     fn trailing_comma_produces_code_action() {
         let text = r#"{"a": 1,}"#;
-        let actions = build_code_actions(
-            &dummy_uri(),
-            &parse(text),
-            everything(),
-            PositionEncoding::Utf16,
-        );
+        let actions = actions(text, everything());
         assert_ne!(actions, Vec::new());
     }
 
     #[test]
     fn code_actions_are_limited_to_errors_at_the_requested_range() {
         let text = r#"{"a": 1,, "b": 2,}"#;
-        let all = build_code_actions(
-            &dummy_uri(),
-            &parse(text),
-            everything(),
-            PositionEncoding::Utf16,
-        );
+        let all = actions(text, everything());
         let second = Range::new(Position::new(0, 17), Position::new(0, 17));
-        let only_second =
-            build_code_actions(&dummy_uri(), &parse(text), second, PositionEncoding::Utf16);
+        let only_second = actions(text, second);
         assert_eq!((all.len(), only_second.len()), (2, 1));
     }
 
     #[test]
     fn valid_json_produces_no_code_actions() {
         let text = r#"{"a": 1}"#;
-        let actions = build_code_actions(
-            &dummy_uri(),
-            &parse(text),
-            everything(),
-            PositionEncoding::Utf16,
-        );
+        let actions = actions(text, everything());
         assert_eq!(actions, Vec::new());
     }
 
     fn preferred(text: &str) -> Vec<Option<bool>> {
-        build_code_actions(
-            &dummy_uri(),
-            &parse(text),
-            everything(),
-            PositionEncoding::Utf16,
-        )
-        .into_iter()
-        .map(|action| match action {
-            CodeActionResponse::CodeAction(action) => action.is_preferred,
-            CodeActionResponse::Command(_) => None,
-        })
-        .collect()
+        actions(text, everything())
+            .into_iter()
+            .map(|action| match action {
+                CodeActionResponse::CodeAction(action) => action.is_preferred,
+                CodeActionResponse::Command(_) => None,
+            })
+            .collect()
     }
 
     #[test]

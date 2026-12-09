@@ -4,6 +4,7 @@ use jjpwrgem_parse::{
     ast::{Document, Parsed},
     format::FormatSettings,
 };
+use line_index::LineIndex;
 use serde_json::Value;
 
 use crate::{
@@ -27,7 +28,7 @@ fn apply_change(
         }
     };
 
-    let span = Positions::new(text, encoding).span(range);
+    let span = Positions::new(text, &LineIndex::new(text), encoding).span(range);
     if text.get(span.start..span.end).is_none() {
         return false;
     }
@@ -52,11 +53,12 @@ impl<S: Sink> Backend<S> {
             ..
         } = params.text_document;
         let syntax = syntax_for(&language_id);
-        let parsed = self.parse_document(&uri, text, syntax);
+        let (parsed, lines) = self.parse_document(&uri, text, syntax);
         self.documents.insert(
             uri,
             OpenDocument {
                 parsed,
+                lines,
                 syntax,
                 warned_formatting: false,
             },
@@ -77,7 +79,7 @@ impl<S: Sink> Backend<S> {
             }
         }
 
-        open.parsed = self.parse_document(&uri, text, open.syntax);
+        (open.parsed, open.lines) = self.parse_document(&uri, text, open.syntax);
         self.documents.insert(uri, open);
     }
 
@@ -103,13 +105,20 @@ impl<S: Sink> Backend<S> {
         };
     }
 
-    fn parse_document(&mut self, uri: &Uri, text: String, syntax: SyntaxOptions) -> Parsed<String> {
+    fn parse_document(
+        &mut self,
+        uri: &Uri,
+        text: String,
+        syntax: SyntaxOptions,
+    ) -> (Parsed<String>, LineIndex) {
         let parsed = Document::parse(text, syntax);
+        let lines = LineIndex::new(parsed.source());
         if !self.client_pulls_diagnostics {
-            let diagnostics = diagnostics_for(uri, &parsed, self.position_encoding);
+            let positions = Positions::new(parsed.source(), &lines, self.position_encoding);
+            let diagnostics = diagnostics_for(uri, &parsed, &positions);
             self.publish_diagnostics(uri.clone(), diagnostics);
         }
-        parsed
+        (parsed, lines)
     }
 
     fn publish_diagnostics(&mut self, uri: Uri, diagnostics: Vec<Diagnostic>) {

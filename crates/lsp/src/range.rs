@@ -66,15 +66,16 @@ pub fn contains_inclusive(span: ByteRange<usize>, offset: usize) -> bool {
 
 pub struct Positions<'a> {
     text: &'a str,
-    index: LineIndex,
+    index: &'a LineIndex,
     encoding: PositionEncoding,
 }
 
 impl<'a> Positions<'a> {
-    pub fn new(text: &'a str, encoding: PositionEncoding) -> Self {
+    /// `index` must be the line index of `text`
+    pub fn new(text: &'a str, index: &'a LineIndex, encoding: PositionEncoding) -> Self {
         Self {
             text,
-            index: LineIndex::new(text),
+            index,
             encoding,
         }
     }
@@ -170,8 +171,9 @@ mod tests {
         #[case] line: u32,
         #[case] character: u32,
     ) {
+        let index = LineIndex::new(text);
         assert_eq!(
-            Positions::new(text, PositionEncoding::Utf8).position(offset),
+            Positions::new(text, &index, PositionEncoding::Utf8).position(offset),
             Position { line, character }
         );
     }
@@ -194,8 +196,9 @@ mod tests {
         #[case] line: u32,
         #[case] character: u32,
     ) {
+        let index = LineIndex::new(text);
         assert_eq!(
-            Positions::new(text, PositionEncoding::Utf16).position(offset),
+            Positions::new(text, &index, PositionEncoding::Utf16).position(offset),
             Position { line, character }
         );
     }
@@ -219,8 +222,9 @@ mod tests {
         #[case] position: Position,
         #[case] expected: usize,
     ) {
+        let index = LineIndex::new(text);
         assert_eq!(
-            Positions::new(text, PositionEncoding::Utf8).offset(position),
+            Positions::new(text, &index, PositionEncoding::Utf8).offset(position),
             expected
         );
     }
@@ -244,8 +248,9 @@ mod tests {
         #[case] position: Position,
         #[case] expected: usize,
     ) {
+        let index = LineIndex::new(text);
         assert_eq!(
-            Positions::new(text, PositionEncoding::Utf16).offset(position),
+            Positions::new(text, &index, PositionEncoding::Utf16).offset(position),
             expected
         );
     }
