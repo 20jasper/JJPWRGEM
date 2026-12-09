@@ -23,6 +23,10 @@ impl<'text> ErrorSink<'text> {
     pub(crate) fn is_empty(&self) -> bool {
         self.errors.is_empty()
     }
+
+    pub(crate) fn sort_by_start(&mut self) {
+        self.errors.sort_by_key(raw::Error::range_start);
+    }
 }
 
 impl<'text> From<ErrorSink<'text>> for Vec<Error> {

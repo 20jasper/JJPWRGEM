@@ -4,6 +4,7 @@ use gen_lsp_types::Uri;
 use jjpwrgem_parse::{
     SyntaxOptions,
     ast::{Document, Parsed},
+    check::CheckSettings,
     format::FormatSettings,
 };
 use line_index::LineIndex;
@@ -56,6 +57,7 @@ pub struct Backend<S> {
     position_encoding: PositionEncoding,
     client_pulls_diagnostics: bool,
     format: FormatSettings,
+    check: CheckSettings,
     version: &'static str,
 }
 
@@ -69,6 +71,7 @@ impl<S: Sink> Backend<S> {
             position_encoding: PositionEncoding::Utf16,
             client_pulls_diagnostics: false,
             format: FormatSettings::default(),
+            check: CheckSettings::default(),
             version,
         }
     }

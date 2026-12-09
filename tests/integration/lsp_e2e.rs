@@ -659,3 +659,67 @@ fn table_defaults_as_client_settings_match_no_settings() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn duplicate_key_has_error_diagnostic_with_related_first_key_and_still_formats() -> TestResult {
+    let mut client = client(capabilities::vscode::latest)?;
+    let uri = open(&mut client, r#"{"a":1,"\u0061":2}"#)?;
+
+    let diagnostics = client.diagnostics(&uri)?;
+    let [diagnostic] = diagnostics.as_slice() else {
+        panic!("expected one duplicate key diagnostic: {diagnostics:?}");
+    };
+    assert_eq!(diagnostic.severity, Some(DiagnosticSeverity::Error));
+    assert_eq!(diagnostic.source.as_deref(), Some("jjpwrgem"));
+    assert_eq!(diagnostic.message, r#"duplicate key `"a"`"#.into());
+    assert_eq!(
+        diagnostic.range,
+        Range::new(Position::new(0, 7), Position::new(0, 15))
+    );
+    let related = diagnostic
+        .related_information
+        .as_deref()
+        .expect("expected related information pointing to first key");
+    assert_eq!(related.len(), 1);
+    assert_eq!(related[0].message, "first key found here");
+    assert_eq!(
+        related[0].location.range,
+        Range::new(Position::new(0, 1), Position::new(0, 4))
+    );
+
+    let edits = client
+        .formatting(&uri, FormattingOptions::default())?
+        .expect("duplicate keys are legal json and should still format");
+    assert_eq!(edits.len(), 1);
+    Ok(())
+}
+
+#[test]
+fn check_settings_control_duplicate_key_diagnostics_in_lsp() -> TestResult {
+    let mut client = configured_client(Some(serde_json::json!({
+        "check": { "duplicateKeys": "allow" }
+    })))?;
+    let uri = open(&mut client, r#"{"a": 1, "a": 2}"#)?;
+    assert_eq!(client.diagnostics(&uri)?, []);
+
+    client.workspace_did_change_configuration(serde_json::json!({
+        "jjpwrgem": { "check": { "duplicateKeys": "error" } }
+    }))?;
+    let diagnostics = client.diagnostics(&uri)?;
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0].message, r#"duplicate key `"a"`"#.into());
+    Ok(())
+}
+
+#[test]
+fn push_client_receives_updated_diagnostics_when_duplicate_keys_setting_changes() -> TestResult {
+    let mut client = client(ClientCapabilities::default)?;
+    let uri = open(&mut client, r#"{"a": 1, "a": 2}"#)?;
+    assert_eq!(client.next_diagnostics(&uri)?.len(), 1);
+
+    client.workspace_did_change_configuration(serde_json::json!({
+        "jjpwrgem": { "check": { "duplicateKeys": "allow" } }
+    }))?;
+    assert_eq!(client.next_diagnostics(&uri)?, []);
+    Ok(())
+}

@@ -20,7 +20,8 @@ use std::{
 
 pub use error::{Error, Result};
 use jjpwrgem_parse::{
-    SyntaxOptions, diagnostics::Diagnostic, format::FormatRequest, format_str, validate_str,
+    SyntaxOptions, check::CheckSettings, check_str, diagnostics::Diagnostic, format::FormatRequest,
+    format_str,
 };
 use jjpwrgem_ui::{Color, Style};
 
@@ -37,12 +38,21 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        Action::Check(CheckParser::Jsonlines) => run_on_stdin(style, check_jsonlines),
-        Action::Check(CheckParser::Json) => {
-            run_on_stdin(style, |json, style| check(json, style, SyntaxOptions::JSON))
-        }
-        Action::Check(CheckParser::Jsonc) => run_on_stdin(style, |json, style| {
-            check(json, style, SyntaxOptions::JSONC)
+        Action::Check {
+            parser: CheckParser::Jsonlines,
+            settings,
+        } => run_on_stdin(style, |json, style| check_jsonlines(json, style, &settings)),
+        Action::Check {
+            parser: CheckParser::Json,
+            settings,
+        } => run_on_stdin(style, |json, style| {
+            check(json, style, SyntaxOptions::JSON, &settings)
+        }),
+        Action::Check {
+            parser: CheckParser::Jsonc,
+            settings,
+        } => run_on_stdin(style, |json, style| {
+            check(json, style, SyntaxOptions::JSONC, &settings)
         }),
         Action::Format(request) => {
             run_on_stdin(style, |json, style| format_input(json, style, &request))
@@ -112,15 +122,15 @@ fn format_input(json: &str, style: Style, request: &FormatRequest) -> Output {
     }
 }
 
-pub fn check(json: &str, style: Style, syntax: SyntaxOptions) -> Output {
-    match validate_str(json, syntax) {
+pub fn check(json: &str, style: Style, syntax: SyntaxOptions, settings: &CheckSettings) -> Output {
+    match check_str(json, syntax, settings) {
         Ok(()) => Output::success(""),
         Err(errors) => Output::failure_diagnostics(&errors, style),
     }
 }
 
-fn check_jsonlines(json: &str, style: Style) -> Output {
-    match jjpwrgem_parse::jsonlines::validate(json) {
+fn check_jsonlines(json: &str, style: Style, settings: &CheckSettings) -> Output {
+    match jjpwrgem_parse::jsonlines::check(json, settings) {
         Ok(()) => Output::success(""),
         Err(errors) => Output::failure_diagnostics(&errors, style),
     }

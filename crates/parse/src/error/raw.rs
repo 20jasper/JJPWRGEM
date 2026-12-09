@@ -58,6 +58,11 @@ impl Error {
         self
     }
 
+    #[inline]
+    pub(crate) fn range_start(&self) -> usize {
+        self.0.range.start
+    }
+
     pub(crate) fn from_unterminated(kind: ErrorKind, text: &str) -> Self {
         let trimmed = trim_end_whitespace(text);
         let last_char_start = trimmed.char_indices().next_back().map_or(0, |(i, _)| i);

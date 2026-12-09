@@ -35,7 +35,7 @@ impl<S: Sink> Backend<S> {
         self.position_encoding = PositionEncoding::negotiate(&params.capabilities);
         self.client_pulls_diagnostics = client_supports_pull_diagnostics(&params.capabilities);
         if let Some(options) = params.initialization_options {
-            self.update_format_settings(options);
+            self.update_settings(options);
         }
 
         let position_encoding = self.position_encoding.advertised();

@@ -1,0 +1,36 @@
+---
+source: tests/integration/commands/check.rs
+expression: output.snapshot_display()
+---
+args: ["check"]
+status: 1
+success: false
+stdin ---
+{
+  "outer": {
+    "a": 1,
+    "a": 2
+  },
+  "outer": 3
+}
+stdout ---
+
+stderr ---
+error: duplicate key `"a"`
+ --> stdin:4:5
+  |
+3 |     "a": 1,
+  |     --- first key found here
+4 |     "a": 2
+  |     ^^^
+
+error: duplicate key `"outer"`
+ --> stdin:6:3
+  |
+2 |   "outer": {
+  |   ------- first key found here
+...
+6 |   "outer": 3
+  |   ^^^^^^^
+
+error: found 2 errors
