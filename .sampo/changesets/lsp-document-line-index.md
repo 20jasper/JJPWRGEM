@@ -1,5 +1,6 @@
 ---
-cargo/jjpwrgem-lsp: patch (Changed)
+cargo/jjpwrgem-lsp: patch (Performance)
+cargo/jjpwrgem: patch (Performance)
 ---
 
-build the line index once per document version instead of on every request.
+cache line indexes, making selection ranges 8-35x faster and non-ascii folding ranges 2.6x faster.
