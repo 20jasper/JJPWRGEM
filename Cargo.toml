@@ -30,7 +30,6 @@ path = "crates/cli/main.rs"
 name = "integration"
 path = "tests/integration/main.rs"
 
-
 [workspace.package]
 edition = "2024"
 authors = ["Jacob Asper <jacobasper191@gmail.com>"]
@@ -158,11 +157,11 @@ must_use_candidate = "allow"
 if_not_else = "allow"
 too_many_lines = "allow"
 redundant_closure_for_method_calls = "allow"
-# false positives on displaydoc's `{ident}` 
+# false positives on displaydoc's `{ident}`
 doc_markdown = "allow"
 # can have different semantics for non disjoint. also prevents comments per match
 match_same_arms = "allow"
-# noisy, sometimes debug formatting is better 
+# noisy, sometimes debug formatting is better
 unnecessary_debug_formatting = "allow"
 # cargo
 negative_feature_names = "warn"
