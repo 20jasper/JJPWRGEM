@@ -2,13 +2,13 @@
 run = "typos"
 
 [tasks.typos.tools]
-"aqua:crate-ci/typos" = "1.52.2"
+"aqua:crate-ci/typos" = "1.53.0"
 
 [tasks.deny]
 run = "cargo deny check"
 
 [tasks.deny.tools]
-"aqua:EmbarkStudios/cargo-deny" = "0.22.2"
+"aqua:EmbarkStudios/cargo-deny" = "0.22.3"
 
 [tasks.format]
 run = [
@@ -17,7 +17,7 @@ run = [
 ]
 
 [tasks.format.tools]
-"npm:oxfmt" = "0.80.0"
+"npm:oxfmt" = "0.81.0"
 
 [tasks.format-check]
 run = [
@@ -26,7 +26,7 @@ run = [
 ]
 
 [tasks.format-check.tools]
-"npm:oxfmt" = "0.80.0"
+"npm:oxfmt" = "0.81.0"
 
 [tasks.lint]
 env = { CARGO_BUILD_WARNINGS = "deny" }
@@ -42,8 +42,8 @@ run = [
 [tasks.lint.tools]
 actionlint = "1.7.12"
 # actionlint checks workflow run blocks with it when on PATH
-shellcheck = "0.11.0"
-"npm:knip" = "6.49.0"
+shellcheck = "0.12.0"
+"npm:knip" = "6.52.0"
 
 [tasks.vsce-pack-check]
 run = "pnpm --filter jjpwrgem-vscode run vsce:pack"
@@ -52,7 +52,7 @@ run = "pnpm --filter jjpwrgem-vscode run vsce:pack"
 run = "knip --workspace npm-packages/jjpwrgem-vscode"
 
 [tasks.knip.tools]
-"npm:knip" = "6.49.0"
+"npm:knip" = "6.52.0"
 
 [tasks.oxlint]
 run = "pnpm run lint"
@@ -74,7 +74,7 @@ run = "cargo shear --check-test-targets"
 run = "shellcheck -x -P SCRIPTDIR --shell=bash $(git ls-files '*.sh' '*.bash')"
 
 [tasks.shellcheck.tools]
-shellcheck = "0.11.0"
+shellcheck = "0.12.0"
 
 [tasks.package-check]
 description = "check rust crates are ready to publish"

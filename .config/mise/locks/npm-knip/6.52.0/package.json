@@ -2,6 +2,6 @@
   "name": "mise-npm-install",
   "private": true,
   "dependencies": {
-    "@t1ckbase/vscode-langservers-extracted": "2.0.5"
+    "knip": "6.52.0"
   }
 }

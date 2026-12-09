@@ -9,13 +9,13 @@ importers:
   .:
     dependencies:
       '@t1ckbase/vscode-langservers-extracted':
-        specifier: 2.0.5
-        version: 2.0.5
+        specifier: 2.0.6
+        version: 2.0.6
 
 packages:
 
-  '@t1ckbase/vscode-langservers-extracted@2.0.5':
-    resolution: {integrity: sha512-TP9P292NbfxqPMSGlJ6hpZlBSqo/tGXBPdKXtHQojq0NQkeSyJTiMH3lsnNEcXiJbfBXRibZwwGfXHTtZmfQqw==}
+  '@t1ckbase/vscode-langservers-extracted@2.0.6':
+    resolution: {integrity: sha512-9y4s/O5JJ0sMhtnpbgiyL4x80mha9uAmcwP6EzU/ZTe7cM18DmujIyXoJSbtb0GY2UBxrCKerWn4xmmFYqGuFA==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -104,7 +104,7 @@ packages:
 
 snapshots:
 
-  '@t1ckbase/vscode-langservers-extracted@2.0.5':
+  '@t1ckbase/vscode-langservers-extracted@2.0.6':
     dependencies:
       typescript: 6.0.3
       vscode-markdown-languageserver: 0.5.0

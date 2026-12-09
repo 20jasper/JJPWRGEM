@@ -18,7 +18,7 @@ description = "Check every library crate's API against its last published versio
 run = "cargo semver-checks check-release --workspace"
 
 [tasks.semver-check.tools]
-"cargo:cargo-semver-checks" = "0.51.0"
+"cargo:cargo-semver-checks" = "0.52.0"
 
 [tasks.zigbuild]
 description = "Build the release binary for $TARGET against glibc $GLIBC"

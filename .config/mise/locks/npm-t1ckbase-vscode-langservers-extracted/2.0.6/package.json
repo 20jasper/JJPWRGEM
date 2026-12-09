@@ -2,6 +2,6 @@
   "name": "mise-npm-install",
   "private": true,
   "dependencies": {
-    "prettier": "3.10.1"
+    "@t1ckbase/vscode-langservers-extracted": "2.0.6"
   }
 }
