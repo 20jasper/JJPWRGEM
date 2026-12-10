@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## 0.3.2 — 2026-12-10
+
+### Changed
+
+- [2e5b23d](https://github.com/20jasper/JJPWRGEM/commit/2e5b23d940bbbf14fc19f70f2c2072ae098224e4) suggest removing a trailing comma or trailing content directly instead of with "consider".
+
+### Performance
+
+- [1c0a23a](https://github.com/20jasper/JJPWRGEM/commit/1c0a23a5ae472f7af22b2b5f3f92266a502b8644) cache line indexes, making selection ranges 8-35x faster and non-ascii folding ranges 2.6x faster.
+
 ## 0.3.1 — 2026-12-01
 
 ### Added
