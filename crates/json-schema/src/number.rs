@@ -27,6 +27,7 @@ impl<'a> From<Number<'a>> for Decimal<'a> {
         let (int, frac) = (number.integer(), number.fraction().unwrap_or(""));
         let exp = match number.exponent().map(str::parse::<i64>) {
             None => 0,
+            Some(Err(err)) if *err.kind() == IntErrorKind::Empty => 0,
             Some(Ok(exp)) => exp,
             Some(Err(err)) => match err.kind() {
                 IntErrorKind::PosOverflow => i64::MAX,

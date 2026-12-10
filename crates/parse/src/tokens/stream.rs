@@ -7,7 +7,10 @@ use crate::{
         ByteWithContext, BytesWithContext, FALSE, NULL, TRUE, Token, TokenWithContext,
         current_byte_pos,
         lexical::JsonChar,
-        number::{parse_exponent, parse_mantissa},
+        number::{
+            parse_exponent, parse_mantissa, recover_exponent, recover_mantissa,
+            recover_number_prefix,
+        },
         string::parse_string,
     },
 };
@@ -79,6 +82,30 @@ impl<'source, 'errors> TokenStreamInner<'source, 'errors> {
             pos: range.start,
             comments,
             sink,
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn recover_lexed(&mut self, error: raw::Error) -> raw::Result<TokenWithContext> {
+        let start = self.pos;
+        match self.input.as_bytes().get(start) {
+            Some(b'0'..=b'9' | b'-') => {
+                recover_mantissa(self.input, start, self.sink).map(|(token, pos)| {
+                    self.pos = pos;
+                    token
+                })
+            }
+            Some(b'+' | b'.') => {
+                recover_number_prefix(self.input, start, error, self.sink).map(|(token, pos)| {
+                    self.pos = pos;
+                    token
+                })
+            }
+            Some(b'e' | b'E') => recover_exponent(self.input, start, self.sink).inspect(|token| {
+                self.pos = token.range.end;
+            }),
+            _ => Err(error),
         }
     }
 
@@ -202,7 +229,10 @@ impl Iterator for TokenStreamInner<'_, '_> {
 
             let token = match ctx.as_byte() {
                 b'"' => self.lex_with(parse_string),
-                b'0'..=b'9' | b'-' => self.lex_with(parse_mantissa),
+                b'0'..=b'9' | b'-' => match self.lex_with(parse_mantissa) {
+                    Ok(token) => Ok(token),
+                    Err(err) => self.recover_lexed(err),
+                },
                 b'e' | b'E' => {
                     match self.parse_with_bytes(|input, bytes| {
                         bytes.next();
@@ -210,7 +240,7 @@ impl Iterator for TokenStreamInner<'_, '_> {
                     }) {
                         Ok(Some(tok)) => Ok(tok),
                         Ok(None) => continue,
-                        Err(err) => Err(err),
+                        Err(err) => self.recover_lexed(err),
                     }
                 }
                 b'n' | b't' | b'f' => {
@@ -232,6 +262,12 @@ impl Iterator for TokenStreamInner<'_, '_> {
                     Ok(()) => continue,
                     Err(err) => Err(err),
                 },
+                b'+' | b'.' => {
+                    let err = self
+                        .unexpected_character::<()>()
+                        .expect_err("always an error");
+                    self.recover_lexed(err)
+                }
                 _ => self.unexpected_character(),
             };
 

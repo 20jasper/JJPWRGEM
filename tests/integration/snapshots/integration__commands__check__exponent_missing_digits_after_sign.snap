@@ -25,5 +25,5 @@ help: remove the exponent
   |
 help: insert a placeholder digit
   |
-1 | 98e+5
+1 | 98e+0
   |     +

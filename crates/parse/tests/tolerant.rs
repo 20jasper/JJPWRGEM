@@ -45,6 +45,23 @@ fn shape(node: Node<'_>) -> String {
 #[case(r#"{"a":1}}}"#, r"{a:1}")]
 #[case(r#"{"a" 1 "b":[1 2"#, r"{a:1,b:[1,2]}")]
 #[case(r#"{"a" 1,, "b":[1,,2]}]"#, r"{a:1,b:[1,2]}")]
+#[case("1.", "1.")]
+#[case("[1.]", "[1.]")]
+#[case("[1.,2.5]", "[1.,2.5]")]
+#[case(r#"{"a":-1.}"#, r"{a:-1.}")]
+#[case("1.e5", "1.e5")]
+#[case("01", "01")]
+#[case("[-01,00]", "[-01,00]")]
+#[case("[0012.5]", "[0012.5]")]
+#[case("1e", "1e")]
+#[case("[1e+]", "[1e+]")]
+#[case("[1.5E-,2]", "[1.5E-,2]")]
+#[case("[+1]", "[+1]")]
+#[case("[+1.5]", "[+1.5]")]
+#[case("+1e5", "+1e5")]
+#[case("+01.", "+01.")]
+#[case("[.5]", "[.5]")]
+#[case(r#"{"a": .5}"#, "{a:.5}")]
 fn recovered_input_leaves_the_intended_tree(#[case] source: &str, #[case] expected: &str) {
     let parsed = Document::parse(source, SyntaxOptions::JSON);
     assert_ne!(parsed.errors().count(), 0);
@@ -192,6 +209,258 @@ fn applying_every_first_safe_patch_yields_valid_json(#[case] source: &str) {
     }
     let reparsed = Document::parse(&fixed, SyntaxOptions::JSON);
     assert!(matches!(reparsed, Parsed::Valid(_)), "{fixed}");
+}
+
+#[rstest]
+#[case("1.", 1)]
+#[case("[1.]", 1)]
+#[case("1.e5", 1)]
+#[case("01", 1)]
+#[case("-01", 1)]
+#[case("00", 1)]
+#[case("0012.", 2)]
+#[case("1e", 1)]
+#[case("1e+", 1)]
+#[case("1E-", 1)]
+#[case("+1", 1)]
+#[case(".5", 1)]
+#[case("+01.", 3)]
+fn malformed_number_reports_one_error_per_defect(#[case] source: &str, #[case] count: usize) {
+    let parsed = Document::parse(source, SyntaxOptions::JSON);
+    assert_eq!(
+        parsed.errors().count(),
+        count,
+        "{:?}",
+        parsed.errors().collect::<Vec<_>>()
+    );
+    assert!(parsed.document().is_some());
+}
+
+#[rstest]
+#[case("[1x]")]
+#[case("[1.x]")]
+#[case("[e]")]
+#[case("[+]")]
+#[case("[.]")]
+#[case("[+a]")]
+#[case("[1+2]")]
+#[case("[0.1.2]")]
+#[case("0e+-1")]
+#[case("[0e+-1]")]
+#[case("[0e+-1, 2]")]
+#[case("[1.-2]")]
+#[case(r#"[1."a"]"#)]
+#[case("[1..2]")]
+#[case("[1e+x]")]
+#[case("[1e-+1]")]
+#[case("[1ee2]")]
+#[case("[01.x]")]
+#[case("[00e1x]")]
+#[case("[+-1]")]
+#[case("[++1]")]
+#[case("[+.5]")]
+#[case("[.e1]")]
+#[case("[.-1]")]
+#[case("[..5]")]
+#[case("[+01.-]")]
+#[case("[-.5]")]
+#[case("[01.e-x]")]
+#[case("[.5x]")]
+fn unrepairable_numbers_stay_fatal(#[case] source: &str) {
+    let parsed = Document::parse(source, SyntaxOptions::JSON);
+    assert!(matches!(parsed, Parsed::Failed { .. }));
+    let errors = jjpwrgem_parse::validate_str(source, SyntaxOptions::JSON).unwrap_err();
+    assert!(
+        errors
+            .iter()
+            .flat_map(Vec::<Patch<'_>>::from)
+            .all(|patch| patch.applicability != Applicability::Safe),
+        "{errors:?}"
+    );
+}
+
+fn apply_safe_patches(source: &str) -> Option<String> {
+    let errors = jjpwrgem_parse::validate_str(source, SyntaxOptions::JSON).err()?;
+    let mut patches: Vec<_> = errors
+        .iter()
+        .filter_map(|error| {
+            Vec::<Patch<'_>>::from(error)
+                .into_iter()
+                .find(|patch| patch.applicability == Applicability::Safe)
+        })
+        .collect();
+    patches.sort_by_key(|patch| std::cmp::Reverse(patch.span.start));
+    let mut fixed = source.to_string();
+    for patch in &patches {
+        fixed.replace_range(patch.span.start..patch.span.end, &patch.replacement);
+    }
+    Some(fixed)
+}
+
+fn array_len(source: &str) -> Option<usize> {
+    let parsed = Document::parse(source, SyntaxOptions::JSON);
+    let Parsed::Valid(doc) = parsed else {
+        return None;
+    };
+    doc.root().as_array().map(|array| array.iter().count())
+}
+
+#[rstest]
+#[case("[0e+-1]")]
+#[case("[0e+-1, 2]")]
+#[case("[1.-2]")]
+#[case(r#"[1."a"]"#)]
+#[case("[1.x]")]
+#[case("[1..2]")]
+#[case("[1e+x]")]
+#[case("[1e-+1]")]
+#[case("[1ee2]")]
+#[case("[01.-1]")]
+#[case("[+-1]")]
+#[case("[++1]")]
+#[case("[+.5]")]
+#[case("[.e1]")]
+#[case("[.-1]")]
+#[case("[..5]")]
+#[case("[+01.-1]")]
+#[case("[-.5]")]
+#[case("[01.e-x]")]
+fn safe_repairs_never_split_one_number_into_two(#[case] source: &str) {
+    let fixed = apply_safe_patches(source).expect("errors");
+    assert_eq!(array_len(&fixed), None, "{source} -> {fixed}");
+}
+
+#[rstest]
+#[case("[1. 2]", 3)]
+#[case("[1.e5 2]", 5)]
+#[case("[1e5 2]", 4)]
+#[case("[1e+ 2]", 4)]
+#[case("[1.e- 2]", 5)]
+#[case("[01 2]", 3)]
+#[case("[0012.5 2]", 7)]
+#[case("[+1 2]", 3)]
+#[case("[+01. 2]", 5)]
+#[case("[.5 2]", 3)]
+#[case(r#"[1. "a"]"#, 3)]
+fn missing_comma_lands_after_the_whole_number(#[case] source: &str, #[case] at: usize) {
+    let errors = jjpwrgem_parse::validate_str(source, SyntaxOptions::JSON).unwrap_err();
+    let (error, comma) = errors
+        .iter()
+        .find_map(|error| {
+            Vec::<Patch<'_>>::from(error)
+                .into_iter()
+                .find(|patch| patch.replacement == ",")
+                .map(|patch| (error, patch))
+        })
+        .expect("a missing comma patch");
+    assert_eq!(comma.span.start, at, "{source}");
+    assert!(error.range().start >= at, "{source}");
+}
+
+#[rstest]
+#[case("[1.]")]
+#[case("[1.e5]")]
+#[case("[01]")]
+#[case("[1e]")]
+#[case("[+1]")]
+#[case("[.5]")]
+#[case("[1.e]")]
+#[case("[+01.e+]")]
+fn repairable_numbers_keep_their_repairs(#[case] source: &str) {
+    let fixed = apply_safe_patches(source).expect("errors");
+    assert_eq!(array_len(&fixed), Some(1), "{source} -> {fixed}");
+}
+
+fn number_fragments() -> Vec<String> {
+    let signs = ["", "+", "-"];
+    let ints = ["", "0", "00", "01", "1", "12"];
+    let fractions = ["", ".", ".5"];
+    let exponents = ["", "e", "e+", "e-", "e5", "E-"];
+    let mut numbers = Vec::new();
+    for sign in signs {
+        for int in ints {
+            for fraction in fractions {
+                for exponent in exponents {
+                    let number = format!("{sign}{int}{fraction}{exponent}");
+                    if !number.is_empty() {
+                        numbers.push(number);
+                    }
+                }
+            }
+        }
+    }
+    numbers
+}
+
+#[test]
+fn safe_patches_keep_two_numbers_apart() {
+    for number in number_fragments() {
+        for separator in [", ", " "] {
+            let source = format!("[{number}{separator}{number}]");
+            if let Some(fixed) = apply_safe_patches(&source)
+                && let Some(len) = array_len(&fixed)
+            {
+                assert_eq!(len, 2, "{source} -> {fixed}");
+            }
+        }
+    }
+}
+
+#[test]
+fn safe_patches_never_swallow_a_trailing_value() {
+    for number in number_fragments() {
+        let defective = !matches!(
+            Document::parse(number.as_str(), SyntaxOptions::JSON),
+            Parsed::Valid(_)
+        );
+        if !defective {
+            continue;
+        }
+        for tail in [r#""a""#, "x", "-x"] {
+            let source = format!("[{number}{tail}]");
+            if let Some(fixed) = apply_safe_patches(&source) {
+                assert_eq!(array_len(&fixed), None, "{source} -> {fixed}");
+            }
+        }
+    }
+}
+
+#[rstest]
+#[case("1.", "1")]
+#[case("[1.,2]", "[1,2]")]
+#[case("1.e5", "1e5")]
+#[case("-01", "-1")]
+#[case("00", "0")]
+#[case("0012.5", "12.5")]
+#[case("1e", "1")]
+#[case("[1e+,2]", "[1,2]")]
+#[case("[1E-]", "[1]")]
+#[case("[+1]", "[1]")]
+#[case("+1e5", "1e5")]
+#[case("[.5]", "[0.5]")]
+#[case(r#"{"a": .5}"#, r#"{"a": 0.5}"#)]
+fn number_repairs_are_safe_patches(#[case] source: &str, #[case] expected: &str) {
+    let errors = jjpwrgem_parse::validate_str(source, SyntaxOptions::JSON).unwrap_err();
+    let mut patches: Vec<_> = errors
+        .iter()
+        .map(|error| {
+            Vec::<Patch<'_>>::from(error)
+                .into_iter()
+                .next()
+                .expect("a patch")
+        })
+        .collect();
+    assert!(
+        patches
+            .iter()
+            .all(|patch| patch.applicability == Applicability::Safe)
+    );
+    patches.sort_by_key(|patch| std::cmp::Reverse(patch.span.start));
+    let mut fixed = source.to_string();
+    for patch in &patches {
+        fixed.replace_range(patch.span.start..patch.span.end, &patch.replacement);
+    }
+    assert_eq!(fixed, expected);
 }
 
 #[rstest]
