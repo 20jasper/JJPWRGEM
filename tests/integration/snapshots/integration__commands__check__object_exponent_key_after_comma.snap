@@ -1,0 +1,25 @@
+---
+source: tests/integration/commands/check.rs
+expression: output.snapshot_display()
+---
+args: ["check"]
+status: 1
+success: false
+stdin ---
+{"hi": null, 1e5: 1}
+stdout ---
+
+stderr ---
+error: expected key, found `1`
+ --> stdin:1:14
+  |
+1 | {"hi": null, 1e5: 1}
+  |            - ^
+  |            |
+  |            expected due to `,`
+  |
+help: is `1e5` a key? consider wrapping it in quotes
+  |
+1 - {"hi": null, 1e5: 1}
+1 + {"hi": null, "1e5": 1}
+  |

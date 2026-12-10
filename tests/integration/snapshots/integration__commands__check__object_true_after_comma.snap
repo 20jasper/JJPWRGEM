@@ -1,0 +1,25 @@
+---
+source: tests/integration/commands/check.rs
+expression: output.snapshot_display()
+---
+args: ["check"]
+status: 1
+success: false
+stdin ---
+{"hi": null, true}
+stdout ---
+
+stderr ---
+error: expected key, found `true`
+ --> stdin:1:14
+  |
+1 | {"hi": null, true}
+  |            - ^^^^
+  |            |
+  |            expected due to `,`
+  |
+help: is `true` a key? consider wrapping it in quotes
+  |
+1 - {"hi": null, true}
+1 + {"hi": null, "true"}
+  |

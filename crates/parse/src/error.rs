@@ -14,6 +14,11 @@ pub enum ErrorKind {
     // array/object
     /// expected key, found {1}
     ExpectedKey(TokenWithContext, TokenOption),
+    /// trailing commas are not allowed in json
+    TrailingComma {
+        /// the closing bracket that follows the comma
+        closer: TokenWithContext,
+    },
     /// expected colon after key, found {1}
     ExpectedColon(TokenWithContext, TokenOption),
     /// expected json value, found {1}
