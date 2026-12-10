@@ -1,7 +1,7 @@
 use crate::{
-    Result, SyntaxOptions,
+    Node, Result, SyntaxOptions,
     ast::{Value, visitor::AstVisitor},
-    check::NoopVisitor,
+    check::{CheckSettings, DuplicateKeys, NoopVisitor, collect_duplicate_keys},
     error::ErrorSink,
     format::{LineEnding, uglify::UglifyEmitVisitor},
     tokens::TokenStream,
@@ -86,6 +86,40 @@ pub fn validate(source: &str) -> Result<()> {
     Ok(())
 }
 
+pub fn check(source: &str, settings: &CheckSettings) -> Result<()> {
+    if settings.duplicate_keys == DuplicateKeys::Allow {
+        return validate(source);
+    }
+    let text = source.strip_suffix('\n').unwrap_or(source);
+    let mut sink = ErrorSink::new(text);
+    let mut offset = 0usize;
+    let mut has_duplicates = false;
+
+    for line in text.split('\n') {
+        let range = offset..offset + line.len();
+        let parsed = {
+            let mut tokens = TokenStream::new_at_range(text, range, SyntaxOptions::JSON, &mut sink);
+            parse_tokens(
+                &mut tokens,
+                SyntaxOptions::JSON,
+                text,
+                AstVisitor::default(),
+            )
+        };
+        if let Some((root, _)) = parsed
+            && collect_duplicate_keys(Node::new(text, &root), &mut sink)
+        {
+            has_duplicates = true;
+        }
+        offset = range.end + 1;
+    }
+
+    if has_duplicates {
+        sink.sort_by_start();
+    }
+    sink.into()
+}
+
 #[cfg(test)]
 mod tests {
     use rstest::rstest;
@@ -142,5 +176,23 @@ mod tests {
         let input = "{\"a\" 1}\n{\"b\":2}\n[1 2]\n";
         let errors = format(input, LineEnding::Lf).unwrap_err();
         assert_eq!(error_lines(input, &errors), [1, 3]);
+    }
+
+    #[test]
+    fn check_reports_duplicate_keys_within_lines_but_not_across_lines() {
+        assert_eq!(
+            check("{\"a\":1}\n{\"a\":2}\n", &CheckSettings::default()),
+            Ok(())
+        );
+        let input = "{\"a\":1,\"a\":2}\n{\"b\":1,\"\\u0062\":2}\n";
+        let errors = check(input, &CheckSettings::default()).unwrap_err();
+        assert_eq!(error_lines(input, &errors), [1, 2]);
+        assert_eq!(errors[0].message(), r#"duplicate key `"a"`"#);
+        assert_eq!(errors[1].message(), r#"duplicate key `"b"`"#);
+
+        let allow = CheckSettings {
+            duplicate_keys: DuplicateKeys::Allow,
+        };
+        assert_eq!(check(input, &allow), Ok(()));
     }
 }

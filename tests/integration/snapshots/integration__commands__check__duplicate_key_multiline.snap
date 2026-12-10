@@ -1,0 +1,24 @@
+---
+source: tests/integration/commands/check.rs
+expression: output.snapshot_display()
+---
+args: ["check"]
+status: 1
+success: false
+stdin ---
+{
+  "name": "first",
+  "other": 1,
+  "name": "second"
+}
+stdout ---
+
+stderr ---
+error: duplicate key `"name"`
+ --> stdin:4:3
+  |
+2 |   "name": "first",
+  |   ------ first key found here
+3 |   "other": 1,
+4 |   "name": "second"
+  |   ^^^^^^

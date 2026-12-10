@@ -1,0 +1,13 @@
+---
+source: tests/integration/commands/check.rs
+expression: output.snapshot_display()
+---
+args: ["check", "--duplicate-keys", "allow"]
+status: 0
+success: true
+stdin ---
+{"a": 1, "\u0061": 2}
+stdout ---
+
+
+stderr ---

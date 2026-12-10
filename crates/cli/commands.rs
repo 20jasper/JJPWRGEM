@@ -1,5 +1,6 @@
 use clap::{Args, Command, CommandFactory, FromArgMatches, Parser, Subcommand, error::ErrorKind};
 use jjpwrgem_parse::{
+    check::CheckSettings,
     format::{
         ConfigError, FormatConfig, FormatOption, FormatRequest, FormatSettings, InputSettings,
         rule_clause,
@@ -66,6 +67,9 @@ pub struct FormatArgs {
 #[derive(Args, Debug)]
 pub struct CheckArgs {
     #[command(flatten)]
+    settings: FromSettings<CheckSettings>,
+
+    #[command(flatten)]
     input: FromSettings<CheckInputSettings>,
 }
 
@@ -96,7 +100,10 @@ impl Help for FormatHelp {
 
 pub enum Action {
     Lsp,
-    Check(CheckParser),
+    Check {
+        parser: CheckParser,
+        settings: CheckSettings,
+    },
     Format(FormatRequest),
 }
 
@@ -107,7 +114,10 @@ pub fn parse() -> Action {
         Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.format(&mut command).exit());
     match cli.command {
         Commands::Lsp => Action::Lsp,
-        Commands::Check(args) => Action::Check(args.input.into_inner().parser),
+        Commands::Check(args) => Action::Check {
+            parser: args.input.into_inner().parser,
+            settings: args.settings.into_inner(),
+        },
         Commands::Format(args) => match FormatRequest::try_from(FormatConfig::from(args)) {
             Ok(request) => Action::Format(request),
             Err(ConfigError(rule)) => usage_error(
