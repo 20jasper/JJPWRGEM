@@ -21,6 +21,7 @@ use crate::{
 #[case(crate::common::fixture_tuple!(OBJECT_NUMBER_AFTER_COMMA))]
 #[case(crate::common::fixture_tuple!(OBJECT_NUMBER_AFTER_COMMA_UNCLOSED))]
 #[case(crate::common::fixture_tuple!(OBJECT_NEGATIVE_FRACTION_AFTER_COMMA))]
+#[case(crate::common::fixture_tuple!(OBJECT_EXPONENT_KEY_AFTER_COMMA))]
 #[case(crate::common::fixture_tuple!(OBJECT_TRUE_AFTER_COMMA))]
 #[case(crate::common::fixture_tuple!(OBJECT_FALSE_AFTER_COMMA))]
 #[case(crate::common::fixture_tuple!(OBJECT_NULL_AFTER_COMMA))]

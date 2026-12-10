@@ -17,3 +17,9 @@ error: expected key, found `false`
   |            - ^^^^^
   |            |
   |            expected due to `,`
+  |
+help: is `false` a key? consider wrapping it in quotes
+  |
+1 - {"hi": null, false}
+1 + {"hi": null, "false"}
+  |

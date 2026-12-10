@@ -15,6 +15,7 @@ pub const ARRAY_TRAILING_COMMA_MULTILINE: &str = "[\n  1,\n]";
 pub const OBJECT_NUMBER_AFTER_COMMA: &str = r#"{"hi": null, 10}"#;
 pub const OBJECT_NUMBER_AFTER_COMMA_UNCLOSED: &str = r#"{"hi": null, 10"#;
 pub const OBJECT_NEGATIVE_FRACTION_AFTER_COMMA: &str = r#"{"hi": null, -1.5}"#;
+pub const OBJECT_EXPONENT_KEY_AFTER_COMMA: &str = r#"{"hi": null, 1e5: 1}"#;
 pub const OBJECT_TRUE_AFTER_COMMA: &str = r#"{"hi": null, true}"#;
 pub const OBJECT_FALSE_AFTER_COMMA: &str = r#"{"hi": null, false}"#;
 pub const OBJECT_NULL_AFTER_COMMA: &str = r#"{"hi": null, null}"#;

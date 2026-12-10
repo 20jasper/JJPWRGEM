@@ -17,3 +17,9 @@ error: expected key, found `null`
   |            - ^^^^
   |            |
   |            expected due to `,`
+  |
+help: is `null` a key? consider wrapping it in quotes
+  |
+1 - {"hi": null, null}
+1 + {"hi": null, "null"}
+  |

@@ -17,3 +17,9 @@ error: expected key, found `10`
   |            - ^^
   |            |
   |            expected due to `,`
+  |
+help: is `10` a key? consider wrapping it in quotes
+  |
+1 - {"hi": null, 10}
+1 + {"hi": null, "10"}
+  |

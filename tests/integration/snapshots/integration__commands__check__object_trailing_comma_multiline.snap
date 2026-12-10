@@ -12,13 +12,13 @@ stdin ---
 stdout ---
 
 stderr ---
-error: expected key, found `}`
- --> stdin:3:1
+error: trailing commas are not allowed in json
+ --> stdin:2:13
   |
 2 |   "hi": null,
-  |             - expected due to `,`
+  |             ^
 3 | }
-  | ^
+  | - object closed here
   |
 help: remove the trailing comma
   |

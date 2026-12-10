@@ -361,7 +361,32 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
             ErrorKind::InvalidEncoding(_) => Vec::new(),
             ErrorKind::ExpectedOpenBrace { .. } => Vec::new(),
             ErrorKind::ExpectedMinusOrDigit(_) => Vec::new(),
+            ErrorKind::ExpectedKey(
+                _,
+                TokenOption(Some(ErrorToken {
+                    tag: Token::Mantissa | Token::True | Token::False | Token::Null,
+                    ..
+                })),
+            ) => {
+                // a number's exponent is a separate token, so extend over it
+                let end = error.range.end
+                    + error.source_text[error.range.end..]
+                        .bytes()
+                        .take_while(|b| {
+                            b.is_ascii_digit() || matches!(b, b'e' | b'E' | b'+' | b'-')
+                        })
+                        .count();
+                let span = error.range.start..end;
+                let value = &error.source_text[span];
+                vec![Patch::new(
+                    format!("is `{value}` a key? consider wrapping it in quotes"),
+                    span,
+                    source,
+                    format!("\"{value}\""),
+                )]
+            }
             ErrorKind::ExpectedKey(_, _) => Vec::new(),
+            ErrorKind::TrailingComma { .. } => Vec::new(),
             ErrorKind::NestingTooDeep(_) => Vec::new(),
         };
         patches.splice(
@@ -409,6 +434,18 @@ impl<'a> From<&'a Error> for Vec<Context<'a>> {
                     source,
                 ),
             ],
+            ErrorKind::TrailingComma { closer } => vec![Context::new(
+                format!(
+                    "{} closed here",
+                    if closer.token == Token::ClosedCurlyBrace {
+                        "object"
+                    } else {
+                        "array"
+                    }
+                ),
+                closer.range,
+                source,
+            )],
             ErrorKind::ExpectedDigitFollowingMinus(range, _) => {
                 vec![Context::new("minus sign found here", *range, source)]
             }
