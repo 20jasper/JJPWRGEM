@@ -1,0 +1,19 @@
+---
+source: tests/integration/commands/check.rs
+expression: output.snapshot_display()
+---
+args: ["check"]
+status: 1
+success: false
+stdin ---
+{"hi": null, false}
+stdout ---
+
+stderr ---
+error: expected key, found `false`
+ --> stdin:1:14
+  |
+1 | {"hi": null, false}
+  |            - ^^^^^
+  |            |
+  |            expected due to `,`

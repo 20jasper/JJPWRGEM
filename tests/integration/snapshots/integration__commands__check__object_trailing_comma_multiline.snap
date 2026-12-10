@@ -1,0 +1,27 @@
+---
+source: tests/integration/commands/check.rs
+expression: output.snapshot_display()
+---
+args: ["check"]
+status: 1
+success: false
+stdin ---
+{
+  "hi": null,
+}
+stdout ---
+
+stderr ---
+error: expected key, found `}`
+ --> stdin:3:1
+  |
+2 |   "hi": null,
+  |             - expected due to `,`
+3 | }
+  | ^
+  |
+help: remove the trailing comma
+  |
+2 -   "hi": null,
+2 +   "hi": null
+  |
