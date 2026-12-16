@@ -31,7 +31,7 @@ jobs:
         run: mise run bench-codspeed-build
       # anything in codspeed action runs in simulation mode, so build must go outside
       - name: Run benchmarks
-        uses: CodSpeedHQ/action@78102a468f96d8e0ccb92d0ec49425753fc42062 # v5.6.0
+        uses: CodSpeedHQ/action@ca909ca8b60401c041f627a1d9117aa90dce9524 # v5.8.1
         with:
           run: mise run bench-codspeed-run
           mode: simulation
