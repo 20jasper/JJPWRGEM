@@ -13,6 +13,15 @@ Validates json syntax
 Usage: jjp check [OPTIONS]
 
 Options:
+      --duplicate-keys <DUPLICATE_KEYS>
+          How to handle duplicate keys in objects
+
+          Possible values:
+          - error: Report duplicate object keys as errors
+          - allow: Allow duplicate object keys
+          
+          [default: error]
+
       --parser <PARSER>
           Parser to use for input
 

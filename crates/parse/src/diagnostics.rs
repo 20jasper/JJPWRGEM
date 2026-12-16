@@ -362,6 +362,7 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
             ErrorKind::ExpectedOpenBrace { .. } => Vec::new(),
             ErrorKind::ExpectedMinusOrDigit(_) => Vec::new(),
             ErrorKind::ExpectedKey(_, _) => Vec::new(),
+            ErrorKind::DuplicateKey { .. } => Vec::new(),
             ErrorKind::NestingTooDeep(_) => Vec::new(),
         };
         patches.splice(
@@ -456,6 +457,9 @@ impl<'a> From<&'a Error> for Vec<Context<'a>> {
                     source,
                 ),
             ],
+            ErrorKind::DuplicateKey { first, .. } => {
+                vec![Context::new("first key found here", *first, source)]
+            }
             ErrorKind::ExpectedValue(None, _) => Vec::new(),
             ErrorKind::UnexpectedCharacter(_) => Vec::new(),
             ErrorKind::UnexpectedControlCharacterInString(_) => Vec::new(),

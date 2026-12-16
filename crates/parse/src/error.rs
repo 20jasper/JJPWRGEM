@@ -38,6 +38,8 @@ pub enum ErrorKind {
         context: Option<TokenWithContext>,
         found: TokenOption,
     },
+    /// duplicate key `{key}`
+    DuplicateKey { key: Box<str>, first: Range<usize> },
 
     // mantissa
     /// expected digit following minus sign, found {1}

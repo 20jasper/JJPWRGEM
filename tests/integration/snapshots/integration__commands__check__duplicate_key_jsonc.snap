@@ -1,0 +1,23 @@
+---
+source: tests/integration/commands/check.rs
+expression: output.snapshot_display()
+---
+args: ["check", "--parser", "jsonc"]
+status: 1
+success: false
+stdin ---
+{
+  // comment
+  "a": 1,
+  "\u0061": 2,
+}
+stdout ---
+
+stderr ---
+error: duplicate key `"a"`
+ --> stdin:4:3
+  |
+3 |   "a": 1,
+  |   --- first key found here
+4 |   "\u0061": 2,
+  |   ^^^^^^^^

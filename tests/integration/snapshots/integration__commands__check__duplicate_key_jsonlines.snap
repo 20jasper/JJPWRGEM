@@ -1,0 +1,21 @@
+---
+source: tests/integration/commands/check.rs
+expression: output.snapshot_display()
+---
+args: ["check", "--parser", "jsonlines"]
+status: 1
+success: false
+stdin ---
+{"a": 1}
+{"a": 2, "a": 3}
+
+stdout ---
+
+stderr ---
+error: duplicate key `"a"`
+ --> stdin:2:10
+  |
+2 | {"a": 2, "a": 3}
+  |  ---     ^^^
+  |  |
+  |  first key found here
