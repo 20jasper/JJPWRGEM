@@ -21,6 +21,7 @@ enum ArrayRecovery {
         kind: CommaKind,
     },
     TrailingComma {
+        found: TokenWithContext,
         comma: usize,
     },
     MissingClose {
@@ -39,7 +40,7 @@ impl ArrayRecovery {
                 span: comma,
                 what: Removal::Comma(kind),
             },
-            ArrayRecovery::TrailingComma { comma } => Repair::Remove {
+            ArrayRecovery::TrailingComma { comma, .. } => Repair::Remove {
                 span: byte_range(comma),
                 what: Removal::Comma(CommaKind::Trailing),
             },
@@ -117,7 +118,10 @@ impl ArrayState {
             (ArrayState::Value, Some(ctx))
                 if ctx.token == Token::ClosedSquareBracket && !options.trailing_commas =>
             {
-                ArrayRecovery::TrailingComma { comma: delim }
+                ArrayRecovery::TrailingComma {
+                    found: ctx,
+                    comma: delim,
+                }
             }
             (ArrayState::ValueOrEnd | ArrayState::CommaOrEnd, None) => {
                 ArrayRecovery::MissingClose { at: insert_at }
@@ -167,10 +171,20 @@ fn array_recovery(
     delim: usize,
     prev_item_end: Option<usize>,
 ) -> raw::Result<(raw::Error, ArrayRecovery)> {
-    let error = array_error(state, text, open_start, delim, prev_item_end, found);
     let insert_at = prev_item_end.unwrap_or(open_start + 1);
     let Some(recovery) = state.recover(found, options, delim, insert_at) else {
-        return Err(error);
+        return Err(array_error(
+            state,
+            text,
+            open_start,
+            delim,
+            prev_item_end,
+            found,
+        ));
+    };
+    let error = match recovery {
+        ArrayRecovery::TrailingComma { found, comma } => raw::Error::trailing_comma(comma, found),
+        _ => array_error(state, text, open_start, delim, prev_item_end, found),
     };
     Ok((error.with_repair(recovery.repair()), recovery))
 }

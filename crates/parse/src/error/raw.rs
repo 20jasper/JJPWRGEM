@@ -64,6 +64,14 @@ impl Error {
         Self::new(kind, last_char_start..trimmed.len())
     }
 
+    /// error spanning the trailing comma at `comma`, followed by `closer`
+    pub(crate) fn trailing_comma(comma: usize, closer: TokenWithContext) -> Self {
+        Self::new(
+            ErrorKind::TrailingComma { closer },
+            crate::tokens::byte_range(comma),
+        )
+    }
+
     pub(crate) fn from_maybe_token_with_context<F>(
         f: F,
         maybe_token: Option<TokenWithContext>,

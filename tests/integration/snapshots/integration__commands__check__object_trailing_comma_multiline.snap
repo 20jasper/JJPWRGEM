@@ -1,0 +1,27 @@
+---
+source: tests/integration/commands/check.rs
+expression: output.snapshot_display()
+---
+args: ["check"]
+status: 1
+success: false
+stdin ---
+{
+  "hi": null,
+}
+stdout ---
+
+stderr ---
+error: trailing commas are not allowed in json
+ --> stdin:2:13
+  |
+2 |   "hi": null,
+  |             ^
+3 | }
+  | - object closed here
+  |
+help: remove the trailing comma
+  |
+2 -   "hi": null,
+2 +   "hi": null
+  |

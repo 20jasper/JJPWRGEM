@@ -24,13 +24,11 @@ help: remove the extra comma
 1 + ["x",]
   |
 
-error: expected json value, found `]`
- --> stdin:1:7
+error: trailing commas are not allowed in json
+ --> stdin:1:5
   |
 1 | ["x",,]
-  |     - ^
-  |     |
-  |     expected due to `,`
+  |     ^ - array closed here
   |
 help: remove the trailing comma
   |
