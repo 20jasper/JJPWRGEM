@@ -21,10 +21,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   publish-marketplace:
     if: github.event_name == 'push' || inputs.publish_marketplace
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     # trusted publishing: create a policy on the Marketplace for this repo + workflow
     permissions:
       contents: read
@@ -35,12 +40,15 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-node
+        with:
+          cache: "false"
       - run: pnpm --filter jjpwrgem-vscode run vsce:pack
       - run: pnpm --filter jjpwrgem-vscode run vsce:publish
 
   publish-ovsx:
     if: github.event_name == 'push' || inputs.publish_ovsx
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     # trusted publishing: register this repo + workflow on Open VSX
     permissions:
       contents: read
@@ -51,5 +59,7 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-node
+        with:
+          cache: "false"
       - run: pnpm --filter jjpwrgem-vscode run vsce:pack
       - run: pnpm --filter jjpwrgem-vscode run ovsx:publish

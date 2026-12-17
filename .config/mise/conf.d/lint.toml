@@ -35,13 +35,13 @@ run = [
   "cargo clippy -q --all-targets --all-features --workspace",
   "pnpm --filter jjpwrgem-vscode run check-types",
   "knip --workspace npm-packages/jjpwrgem-vscode",
-  "actionlint",
+  "jactionlint",
   { task = "oxlint" },
 ]
 
 [tasks.lint.tools]
-actionlint = "1.7.12"
-# actionlint checks workflow run blocks with it when on PATH
+jactionlint = "2.7.2"
+# jactionlint checks workflow run blocks with it when on PATH
 shellcheck = "0.12.0"
 "npm:knip" = "6.56.0"
 
