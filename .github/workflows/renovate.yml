@@ -5,6 +5,8 @@ on:
     - cron: "0 */3 * * 2,3"
   workflow_dispatch:
 
+permissions: {}
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -16,7 +18,8 @@ jobs:
   renovate:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    permissions: {}
+    permissions:
+      contents: read
 
     steps:
       - id: app-token
