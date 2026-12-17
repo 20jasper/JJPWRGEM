@@ -26,12 +26,17 @@ pub(crate) enum Repair {
     InsertColon { at: usize },
     InsertClose { at: usize, closer: char },
     CloseTrailingComma { span: Range<usize>, closer: char },
+    InsertLeadingZero { at: usize },
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub(crate) enum Removal {
     Comma(CommaKind),
     StrayCloser,
+    Dot,
+    LeadingZeros,
+    Exponent,
+    Plus,
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -56,6 +61,15 @@ impl Error {
     pub(crate) fn with_repair(mut self, repair: Repair) -> Self {
         self.0.repair = Some(repair);
         self
+    }
+
+    pub(crate) fn without_repair(mut self) -> Self {
+        self.0.repair = None;
+        self
+    }
+
+    pub(crate) fn repair(&self) -> Option<Repair> {
+        self.0.repair
     }
 
     pub(crate) fn from_unterminated(kind: ErrorKind, text: &str) -> Self {

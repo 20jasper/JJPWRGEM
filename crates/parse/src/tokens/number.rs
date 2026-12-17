@@ -2,10 +2,13 @@ use core::{iter::Peekable, range::Range};
 
 use crate::{
     ErrorKind,
-    error::raw,
+    error::{
+        ErrorSink,
+        raw::{self, Removal, Repair},
+    },
     tokens::{
         ByteWithContext, CharWithContext, Token, TokenWithContext, byte_range, current_byte_pos,
-        lexical::JsonByte,
+        lexical::{JsonByte, ends_token},
     },
 };
 
@@ -92,19 +95,28 @@ fn mantissa_error(state: MantissaState, input: &str, start: usize, at: usize) ->
             )
         }
         MantissaState::Zero => leading_zero_error(input, start, at),
-        MantissaState::Dot => raw::Error::from_maybe_json_char_with_context(
-            |c| ErrorKind::ExpectedDigitAfterDot {
-                number_range: start..at,
-                dot_range: byte_range(at - 1),
-                maybe_c: c,
-            },
-            char_at(input, at),
-            input,
-        ),
+        MantissaState::Dot => dot_without_digits_error(input, start, at),
         MantissaState::Integer | MantissaState::Fraction | MantissaState::End => {
             unreachable!("{state:?} accepts any byte")
         }
     }
+}
+
+/// `at` is the byte after the dot at `at - 1`.
+fn dot_without_digits_error(input: &str, start: usize, at: usize) -> raw::Error {
+    raw::Error::from_maybe_json_char_with_context(
+        |c| ErrorKind::ExpectedDigitAfterDot {
+            number_range: start..at,
+            dot_range: byte_range(at - 1),
+            maybe_c: c,
+        },
+        char_at(input, at),
+        input,
+    )
+    .with_repair(Repair::Remove {
+        span: byte_range(at - 1),
+        what: Removal::Dot,
+    })
 }
 
 /// `at` is the digit that follows the leading zero at `at - 1`.
@@ -130,6 +142,10 @@ fn leading_zero_error(input: &str, start: usize, at: usize) -> raw::Error {
         },
         start..last_zero.end,
     )
+    .with_repair(Repair::Remove {
+        span: initial.start..extra_end,
+        what: Removal::LeadingZeros,
+    })
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -308,6 +324,186 @@ pub fn parse_exponent(
     }
 }
 
+/// Where the number that continues at `at` ends, counting an exponent after `at`.
+fn lexeme_end(bytes: &[u8], at: usize) -> usize {
+    let Some(b'e' | b'E') = bytes.get(at) else {
+        return at;
+    };
+    let mut end = at + 1;
+    if let Some(b'+' | b'-') = bytes.get(end) {
+        end += 1;
+    }
+    while let Some(b'0'..=b'9') = bytes.get(end) {
+        end += 1;
+    }
+    end
+}
+
+/// A repair keeps the number from growing into its neighbours only when the number ends at a
+/// token boundary. Otherwise the errors recorded since `mark` are dropped and the first one is
+/// fatal, without a repair.
+fn require_token_end(
+    input: &str,
+    end: usize,
+    mark: usize,
+    sink: &mut ErrorSink<'_>,
+) -> raw::Result<()> {
+    if ends_token(input.as_bytes().get(end).copied()) {
+        return Ok(());
+    }
+    sink.rollback(mark)
+        .map_or(Ok(()), |first| Err(first.without_repair()))
+}
+
+/// Re-scans a number that [`parse_mantissa`] rejected, repairing what it can.
+///
+/// Returns the token, which covers every byte the number consumed, and the position to resume
+/// lexing from.
+#[cold]
+#[inline(never)]
+pub(crate) fn recover_mantissa(
+    input: &str,
+    start: usize,
+    sink: &mut ErrorSink<'_>,
+) -> raw::Result<(TokenWithContext, usize)> {
+    let mark = sink.mark();
+    rescan_mantissa(input, start, start, mark, sink)
+}
+
+fn rescan_mantissa(
+    input: &str,
+    token_start: usize,
+    start: usize,
+    mark: usize,
+    sink: &mut ErrorSink<'_>,
+) -> raw::Result<(TokenWithContext, usize)> {
+    let bytes = input.as_bytes();
+    let mut at = start;
+    let mut state = MantissaState::MinusOrInteger;
+
+    loop {
+        match state.process(bytes.get(at).copied()) {
+            Some(MantissaState::End) => {
+                require_token_end(input, lexeme_end(bytes, at), mark, sink)?;
+                return Ok((TokenWithContext::new(Token::Mantissa, token_start..at), at));
+            }
+            Some(next) => {
+                state = next;
+                at += 1;
+            }
+            None => {
+                let error = mantissa_error(state, input, start, at);
+                match error.repair() {
+                    Some(Repair::Remove {
+                        span,
+                        what: Removal::Dot,
+                    }) => {
+                        sink.push(error);
+                        require_token_end(input, lexeme_end(bytes, span.end), mark, sink)?;
+                        return Ok((
+                            TokenWithContext::new(Token::Mantissa, token_start..span.end),
+                            span.end,
+                        ));
+                    }
+                    Some(Repair::Remove {
+                        span,
+                        what: Removal::LeadingZeros,
+                    }) => {
+                        sink.push(error);
+                        at = span.end;
+                        state = MantissaState::Integer;
+                    }
+                    _ => return Err(error),
+                }
+            }
+        }
+    }
+}
+
+/// Re-scans a number at `start` that begins with a `+` or `.`, which `error` rejected.
+///
+/// Returns the token and the position to resume lexing from.
+#[cold]
+#[inline(never)]
+pub(crate) fn recover_number_prefix(
+    input: &str,
+    start: usize,
+    error: raw::Error,
+    sink: &mut ErrorSink<'_>,
+) -> raw::Result<(TokenWithContext, usize)> {
+    let bytes = input.as_bytes();
+    let glued = start
+        .checked_sub(1)
+        .is_some_and(|prev| matches!(bytes[prev], b'0'..=b'9' | b'.' | b'+' | b'-' | b'e' | b'E'));
+    if glued || !matches!(bytes.get(start + 1), Some(b'0'..=b'9')) {
+        return Err(error);
+    }
+    let mark = sink.mark();
+    if bytes[start] == b'+' {
+        sink.push(error.with_repair(Repair::Remove {
+            span: byte_range(start),
+            what: Removal::Plus,
+        }));
+        return rescan_mantissa(input, start, start + 1, mark, sink);
+    }
+    sink.push(error.with_repair(Repair::InsertLeadingZero { at: start }));
+    let mut end = start + 1;
+    while let Some(b'0'..=b'9') = bytes.get(end) {
+        end += 1;
+    }
+    require_token_end(input, lexeme_end(bytes, end), mark, sink)?;
+    Ok((TokenWithContext::new(Token::Mantissa, start..end), end))
+}
+
+/// Re-scans an exponent at `e_start` that [`parse_exponent`] rejected.
+///
+/// Returns an empty exponent at the end of the dropped text, so the number ends after it.
+#[cold]
+#[inline(never)]
+pub(crate) fn recover_exponent(
+    input: &str,
+    e_start: usize,
+    sink: &mut ErrorSink<'_>,
+) -> raw::Result<TokenWithContext> {
+    let e_range = byte_range(e_start);
+    let after_e = e_range.end;
+    let (span, error) = if let Some(b'+' | b'-') = input.as_bytes().get(after_e) {
+        let span = e_range.start..after_e + 1;
+        let error = raw::Error::from_maybe_json_char_with_context(
+            |c| ErrorKind::ExpectedDigitAfterE {
+                exponent_range: span,
+                maybe_c: c,
+            },
+            char_at(input, span.end),
+            input,
+        );
+        (span, error)
+    } else {
+        let error = raw::Error::from_maybe_json_char_with_context(
+            |c| ErrorKind::ExpectedPlusOrMinusOrDigitAfterE {
+                e_range,
+                maybe_c: c,
+            },
+            char_at(input, after_e),
+            input,
+        );
+        (e_range.start..e_range.end, error)
+    };
+    let after_number = matches!(
+        input.as_bytes()[..span.start].last(),
+        Some(b'0'..=b'9' | b'.')
+    );
+    if !after_number || !ends_token(input.as_bytes().get(span.end).copied()) {
+        return Err(error);
+    }
+    let end = span.end;
+    sink.push(error.with_repair(Repair::Remove {
+        span,
+        what: Removal::Exponent,
+    }));
+    Ok(TokenWithContext::new(Token::Exponent, end..end))
+}
+
 #[cfg(test)]
 mod tests {
     use rstest::rstest;
@@ -346,6 +542,63 @@ mod tests {
             _ => panic!("unexpected token count: {}", tokens.len()),
         };
         assert_eq!(result, (mantissa, exponent));
+    }
+
+    fn recovered_ranges(input: &str) -> Vec<(Token, Range<usize>)> {
+        let mut sink = ErrorSink::new(input);
+        stream::TokenStream::new(input, SyntaxOptions::JSON, &mut sink)
+            .map(|token| {
+                let token = token.unwrap();
+                (token.token, token.range.start..token.range.end)
+            })
+            .collect()
+    }
+
+    #[rstest]
+    #[case("1.", &[(Token::Mantissa, 0..2)])]
+    #[case("1. ", &[(Token::Mantissa, 0..2)])]
+    #[case("1.e5", &[(Token::Mantissa, 0..2), (Token::Exponent, 3..4)])]
+    #[case("01", &[(Token::Mantissa, 0..2)])]
+    #[case("-0012.5", &[(Token::Mantissa, 0..7)])]
+    #[case("+1", &[(Token::Mantissa, 0..2)])]
+    #[case("+01.", &[(Token::Mantissa, 0..4)])]
+    #[case(".5", &[(Token::Mantissa, 0..2)])]
+    #[case("1e", &[(Token::Mantissa, 0..1), (Token::Exponent, 2..2)])]
+    #[case("1e+", &[(Token::Mantissa, 0..1), (Token::Exponent, 3..3)])]
+    #[case("1.e-", &[(Token::Mantissa, 0..2), (Token::Exponent, 4..4)])]
+    fn recovered_numbers_cover_everything_they_consumed(
+        #[case] input: &str,
+        #[case] expected: &[(Token, Range<usize>)],
+    ) {
+        assert_eq!(recovered_ranges(input), expected);
+    }
+
+    #[rstest]
+    #[case("1.-2")]
+    #[case("1.\"a\"")]
+    #[case("1.x")]
+    #[case("1..2")]
+    #[case("1.0.")]
+    #[case("01-1")]
+    #[case("00e1x")]
+    #[case("+1.x")]
+    #[case("+01.-")]
+    #[case("0e+-1")]
+    #[case("1e+x")]
+    #[case("1e-+1")]
+    #[case("1ee2")]
+    #[case("1.e+x")]
+    #[case("+1x")]
+    #[case(".5x")]
+    #[case(".5.")]
+    fn repairs_that_would_glue_the_number_to_what_follows_stay_fatal(#[case] input: &str) {
+        let mut sink = ErrorSink::new(input);
+        let result: raw::Result<Vec<_>> =
+            stream::TokenStream::new(input, SyntaxOptions::JSON, &mut sink).collect();
+
+        let error = result.unwrap_err();
+        assert_eq!(error.repair(), None);
+        assert!(sink.is_empty(), "{sink:?}");
     }
 
     #[test]

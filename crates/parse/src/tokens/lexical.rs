@@ -14,6 +14,13 @@ pub(crate) fn trim_end_whitespace(s: &str) -> &str {
     &s[..end]
 }
 
+/// Whether a token cannot continue into `next`: end of input, whitespace, a structural byte or
+/// the start of a comment
+pub(crate) fn ends_token(next: Option<u8>) -> bool {
+    next.map(JsonByte)
+        .is_none_or(|byte| byte.is_whitespace() || byte.as_token().is_some() || byte.0 == b'/')
+}
+
 #[derive(Debug, PartialEq, Eq, Clone, Copy, PartialOrd, Ord)]
 pub struct JsonChar(pub char);
 
@@ -178,6 +185,28 @@ mod tests {
     use rstest::rstest;
 
     use super::*;
+
+    #[rstest]
+    #[case(None, true)]
+    #[case(Some(b' '), true)]
+    #[case(Some(b'\n'), true)]
+    #[case(Some(b','), true)]
+    #[case(Some(b':'), true)]
+    #[case(Some(b'['), true)]
+    #[case(Some(b']'), true)]
+    #[case(Some(b'{'), true)]
+    #[case(Some(b'}'), true)]
+    #[case(Some(b'/'), true)]
+    #[case(Some(b'-'), false)]
+    #[case(Some(b'+'), false)]
+    #[case(Some(b'.'), false)]
+    #[case(Some(b'e'), false)]
+    #[case(Some(b'5'), false)]
+    #[case(Some(b'"'), false)]
+    #[case(Some(b'x'), false)]
+    fn ends_token_cases(#[case] next: Option<u8>, #[case] expected: bool) {
+        assert_eq!(ends_token(next), expected);
+    }
 
     #[rstest]
     #[case('"', Some(r#"\""#))]
