@@ -786,13 +786,16 @@ backend = "npm:prettier"
 specifiers = ["3.10.2"]
 
 [[tools."npm:renovate"]]
-version = "44.257.9"
-aube = { path = "locks/npm-renovate/44.257.9~aa673d8d", digest = "sha256:c1b90e213ef05ab655a30f6e04c6f15de9671157ce0373c9875a5df203fec229" }
+version = "45.40.3"
+aube = { path = "locks/npm-renovate/45.40.3~aa673d8d", digest = "sha256:7aef32b2c7d98e32db0aa8231fb0955ae92f8226f1be7872b9c0a92d9ed1a7ef" }
 backend = "npm:renovate"
-specifiers = ["44.257.9"]
+specifiers = ["45.40.3"]
 
 [tools."npm:renovate".options]
 trust_policy_excludes = '["@yarnpkg/libzip@3.2.2"]'
+
+[tools."npm:renovate".provenance]
+repository = "github.com/renovatebot/renovate"
 
 [[tools."packslip:github.com/jdx/hk"]]
 version = "2.10.0"
