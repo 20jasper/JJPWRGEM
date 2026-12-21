@@ -36,11 +36,11 @@
     "vsce:publish": "vsce publish --no-dependencies --oidc",
     "ovsx:publish": "ovsx publish --no-dependencies --trusted-publishing"
   },
-  "dependencies": { "vscode-languageclient": "^11.0.0" },
+  "dependencies": { "vscode-languageclient": "^12.0.0" },
   "devDependencies": {
     "@types/mocha": "10.0.10",
     "@types/node": "22.20.8",
-    "@types/vscode": "1.82.0",
+    "@types/vscode": "1.91.0",
     "@vscode/test-cli": "0.0.16",
     "@vscode/test-electron": "4.0.0",
     "@vscode/vsce": "4.1.1",
@@ -106,7 +106,7 @@
   "activationEvents": ["onLanguage:json", "onLanguage:jsonc"],
   "extensionKind": ["workspace"],
   "icon": "axolotl-thumb.png",
-  "engines": { "vscode": "^1.82.0" },
+  "engines": { "vscode": "^1.91.0" },
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false,
