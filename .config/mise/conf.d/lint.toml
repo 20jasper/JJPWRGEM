@@ -40,7 +40,7 @@ run = [
 ]
 
 [tasks.lint.tools]
-jactionlint = "2.7.2"
+jactionlint = "v3.1.0"
 # jactionlint checks workflow run blocks with it when on PATH
 shellcheck = "0.12.0"
 "npm:knip" = "6.56.0"
