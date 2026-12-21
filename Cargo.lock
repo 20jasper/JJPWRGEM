@@ -175,18 +175,18 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
 name = "bon"
-version = "3.10.3"
+version = "3.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a05442cd7005532d0cfedec676b5b9333d2b4c7c3afabe2b1a9ce2742fbe2ee6"
+checksum = "7ed3b5bb051fa6dea4d3c76a53381fc77e0db320d30da832cdd1d5c1257b2206"
 dependencies = [
  "bon-macros",
 ]
 
 [[package]]
 name = "bon-macros"
-version = "3.10.3"
+version = "3.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "93833e97ac7c46ba97045afcf247238c27057538fcf2f06344662ddd5f567be6"
+checksum = "7b8a07831e6b0d9038b116b052b6534bfb96d7a2363c77dcb3a141368bec7b42"
 dependencies = [
  "darling 0.24.1",
  "ident_case",
@@ -1026,9 +1026,9 @@ dependencies = [
 
 [[package]]
 name = "itertools"
-version = "0.15.0"
+version = "0.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8b4baf93f58d4425749ca49a51c50ebab072c5df6994d08fed93541c331481dc"
+checksum = "de7aab33a5f321dcd218eee5771b2b5fab21fcc09c39b40b7e2adb8fd882bfe8"
 dependencies = [
  "either",
 ]
@@ -1049,7 +1049,7 @@ dependencies = [
  "const_format",
  "displaydoc",
  "insta",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "jjpwrgem-lsp",
  "jjpwrgem-parse",
  "jjpwrgem-ui",
@@ -1067,7 +1067,7 @@ name = "jjpwrgem-lsp"
 version = "0.3.1"
 dependencies = [
  "gen-lsp-types",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "jjpwrgem-parse",
  "line-index",
  "rstest",
@@ -2444,7 +2444,7 @@ dependencies = [
  "cargo_metadata",
  "clap",
  "insta",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "jjpwrgem-parse",
  "minijinja",
  "plotters",
