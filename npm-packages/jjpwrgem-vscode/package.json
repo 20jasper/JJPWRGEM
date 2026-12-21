@@ -40,7 +40,7 @@
   "devDependencies": {
     "@types/mocha": "10.0.10",
     "@types/node": "22.20.8",
-    "@types/vscode": "1.82.0",
+    "@types/vscode": "1.91.0",
     "@vscode/test-cli": "0.0.16",
     "@vscode/test-electron": "4.0.0",
     "@vscode/vsce": "4.1.1",
@@ -106,7 +106,7 @@
   "activationEvents": ["onLanguage:json", "onLanguage:jsonc"],
   "extensionKind": ["workspace"],
   "icon": "axolotl-thumb.png",
-  "engines": { "vscode": "^1.82.0" },
+  "engines": { "vscode": "^1.91.0" },
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false,
