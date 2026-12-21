@@ -36,7 +36,7 @@
     "vsce:publish": "vsce publish --no-dependencies --oidc",
     "ovsx:publish": "ovsx publish --no-dependencies --trusted-publishing"
   },
-  "dependencies": { "vscode-languageclient": "^11.0.0" },
+  "dependencies": { "vscode-languageclient": "^12.0.0" },
   "devDependencies": {
     "@types/mocha": "10.0.10",
     "@types/node": "22.20.8",
