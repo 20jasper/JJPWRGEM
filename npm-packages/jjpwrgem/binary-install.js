@@ -86,7 +86,8 @@ function download(urlString, maxRedirects) {
   if (maxRedirects === undefined) maxRedirects = 5;
   return new Promise((resolve, reject) => {
     if (maxRedirects < 0) {
-      return reject(new Error("Too many redirects"));
+      reject(new Error("Too many redirects"));
+      return;
     }
 
     const parsed = new URL(urlString);
@@ -125,11 +126,13 @@ function download(urlString, maxRedirects) {
         ) {
           res.resume();
           const nextUrl = new URL(res.headers.location, urlString).toString();
-          return download(nextUrl, maxRedirects - 1).then(resolve, reject);
+          download(nextUrl, maxRedirects - 1).then(resolve, reject);
+          return;
         }
         if (res.statusCode < 200 || res.statusCode >= 300) {
           res.resume();
-          return reject(new Error(`HTTP ${res.statusCode} from ${urlString}`));
+          reject(new Error(`HTTP ${res.statusCode} from ${urlString}`));
+          return;
         }
         resolve(res);
       });
@@ -238,7 +241,10 @@ class Package {
       .then((res) => {
         return new Promise((resolve, reject) => {
           mkdtemp(`${tmpDir}${sep}`, (err, directory) => {
-            if (err) return reject(err);
+            if (err) {
+              reject(err);
+              return;
+            }
             let tempFile = join(directory, this.filename);
             const sink = res.pipe(createWriteStream(tempFile));
             sink.on("error", reject);
