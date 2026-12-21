@@ -779,10 +779,10 @@ backend = "npm:prettier"
 specifiers = ["3.10.2"]
 
 [[tools."npm:renovate"]]
-version = "45.40.3"
-aube = { path = "locks/npm-renovate/45.40.3~aa673d8d", digest = "sha256:7aef32b2c7d98e32db0aa8231fb0955ae92f8226f1be7872b9c0a92d9ed1a7ef" }
+version = "45.40.4"
+aube = { path = "locks/npm-renovate/45.40.4~aa673d8d", digest = "sha256:a450cde7748f678f4418eb0311dd6f001a7e01e30cae05c6e6bfb48d98f4ea8b" }
 backend = "npm:renovate"
-specifiers = ["45.40.3"]
+specifiers = ["45.40.4"]
 
 [tools."npm:renovate".options]
 trust_policy_excludes = '["@yarnpkg/libzip@3.2.2"]'
