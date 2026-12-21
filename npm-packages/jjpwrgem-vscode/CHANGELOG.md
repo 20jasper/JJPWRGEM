@@ -6,6 +6,12 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+## 0.1.2 — 2026-12-21
+
+### Changed
+
+- [0a17875](https://github.com/20jasper/JJPWRGEM/commit/0a1787597b2cfab8842a216212f0ddf21b097069) update vscode client to v12, requires vscode v1.91.0. — Thanks @20jaspbot[bot]!
+
 ## 0.1.1 — 2026-12-01
 
 ### Added
