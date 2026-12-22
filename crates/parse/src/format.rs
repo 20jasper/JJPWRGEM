@@ -16,6 +16,10 @@ pub use uglify::{uglify_document, uglify_document_into, uglify_str, uglify_str_i
 use crate::{ast::Document, settings::choice_enum};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    variant_size_differences,
+    reason = "built once per call and not perf sensitive"
+)]
 pub enum FormatRequest {
     Json(JsonMode),
     Jsonlines(JsonlinesOptions),

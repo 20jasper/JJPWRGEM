@@ -11,6 +11,10 @@ use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 use super::timings::{Stopwatch, Timings};
 
 #[derive(Debug)]
+#[expect(
+    variant_size_differences,
+    reason = "built once per message and not perf sensitive"
+)]
 pub(super) enum Incoming {
     Message(Message),
     Malformed(io::Error),
