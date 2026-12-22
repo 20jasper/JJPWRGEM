@@ -62,7 +62,7 @@ description = "Trim publishable crate dirs before release"
 run = "cargo diet -q --workspace --ignore-private"
 
 [tasks.diet.tools]
-"github:Byron/cargo-diet" = "1.4.2"
+"github:Byron/cargo-diet" = { version = "1.5.0", version_prefix = "cargo-diet-v" }
 
 [tasks.cargo-shear]
 run = "cargo shear --check-test-targets"
