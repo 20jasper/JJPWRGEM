@@ -275,8 +275,8 @@ packages:
   get-tsconfig@4.14.7:
     resolution: {integrity: sha512-uT5DTS9DxGH3MRSl+tqgUAeHHOG9eiJQQS6U3fWoP3W2o3qeo8EZTGXVy97+/0RGZTykasxCr2coaVs/vGsujA==}
 
-  globster@1.0.1:
-    resolution: {integrity: sha512-vQKXkjX2W/gG5tm4ONpQTQe/7kDnij4Zb7M+QD7px80jVo9xZLwep2jz3UuYvY18WrsJkzKPGafp1nvwshe/0w==}
+  globster@1.0.2:
+    resolution: {integrity: sha512-v8H9jN8c5LfRsefPOHfLctPjjH1+HpsdF+p0GrhuCC7Nnk/Ha51m1+xto9oB172tWyVyQB/1AzucWwVXW7FTwA==}
     engines: {node: ^20.19.0 || >=22.12.0}
 
   jiti@2.7.0:
@@ -322,8 +322,8 @@ packages:
     resolution: {integrity: sha512-ErcwpJBYr8EfX/Br7JauOIGXoRE92w0hVtuS9j92UFgbATxA+WRSIZksSUDzEeItfWB/0QCEprTZT55RSINUHQ==}
     engines: {node: '>=22'}
 
-  tinyexec@1.5.1:
-    resolution: {integrity: sha512-ncVVchJeBcLMSNzA59tp8kx2Z6KYoQxMexzwWxBAA5NctPBN2iJxAlfRAgIGAnnTCevY3MPO0MA2aPE070LYfw==}
+  tinyexec@1.6.0:
+    resolution: {integrity: sha512-0NVlXz0MHQ2c6UkCEgasj3w0M8hMj3KBF1Gy35yH0yJtOowfcoRj3pei9jZYJz5a4Z4MMLL/S7/5d2Tg0fX4Cw==}
     engines: {node: '>=18'}
 
   tslib@2.9.1:
@@ -506,7 +506,7 @@ snapshots:
       fd-package-json: 2.0.0
       package-manager-detector: 1.10.0
       parse-standard-args: 0.3.0
-      tinyexec: 1.5.1
+      tinyexec: 1.6.0
       zod: 4.6.7
     transitivePeerDependencies:
       - '@clack/prompts'
@@ -515,7 +515,7 @@ snapshots:
     dependencies:
       resolve-pkg-maps: 1.0.0
 
-  globster@1.0.1:
+  globster@1.0.2:
     dependencies:
       picomatch: 4.0.7
 
@@ -525,7 +525,7 @@ snapshots:
     dependencies:
       formatly: 0.12.3
       get-tsconfig: 4.14.7
-      globster: 1.0.1
+      globster: 1.0.2
       jiti: 2.7.0
       oxc-parser: 0.162.0
       oxc-resolver: 11.25.0
@@ -597,7 +597,7 @@ snapshots:
 
   strip-json-comments@5.1.0: {}
 
-  tinyexec@1.5.1: {}
+  tinyexec@1.6.0: {}
 
   tslib@2.9.1:
     optional: true
