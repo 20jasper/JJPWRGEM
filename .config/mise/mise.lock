@@ -6,7 +6,6 @@ lockfile_version = 4
 version = "0.22.3"
 backend = "aqua:EmbarkStudios/cargo-deny"
 specifiers = ["0.22.3"]
-unsupported_platforms = ["macos-x64"]
 
 [tools."aqua:EmbarkStudios/cargo-deny"."platforms.linux-arm64"]
 checksum = "sha256:7058ed596d0c395c793f8b9da2a5f9c1701bcf80988bead0e3774b30fc15b68d"
@@ -377,41 +376,54 @@ url_api = "https://api.github.com/repos/Boshen/cargo-shear/releases/assets/74215
 provenance = "github-attestations"
 
 [[tools."github:Byron/cargo-diet"]]
-version = "1.4.2"
+version = "1.5.0"
 backend = "github:Byron/cargo-diet"
-specifiers = ["1.4.2"]
-unsupported_platforms = ["macos-arm64"]
+specifiers = ["1.5.0"]
+
+[tools."github:Byron/cargo-diet".options]
+version_prefix = "cargo-diet-v"
 
 [tools."github:Byron/cargo-diet"."platforms.linux-arm64"]
-checksum = "sha256:1de586656183bf2eeb67616dae3f9767d675fff25840e094d9be1e4b48f0b3b3"
-url = "https://github.com/Byron/cargo-diet/releases/download/v1.4.2/cargo-diet-v1.4.2-arm-unknown-linux-gnueabihf.tar.gz"
-url_api = "https://api.github.com/repos/Byron/cargo-diet/releases/assets/696500855"
+checksum = "sha256:2a1cb3e670c00ad8bd9faba20cdb9bc60187b5f1788b1883f0e7cc46c6735226"
+url = "https://github.com/Byron/cargo-diet/releases/download/cargo-diet-v1.5.0/cargo-diet-v1.5.0-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/Byron/cargo-diet/releases/assets/919064554"
+provenance = "github-attestations"
 
 [tools."github:Byron/cargo-diet"."platforms.linux-arm64-musl"]
-checksum = "sha256:1de586656183bf2eeb67616dae3f9767d675fff25840e094d9be1e4b48f0b3b3"
-url = "https://github.com/Byron/cargo-diet/releases/download/v1.4.2/cargo-diet-v1.4.2-arm-unknown-linux-gnueabihf.tar.gz"
-url_api = "https://api.github.com/repos/Byron/cargo-diet/releases/assets/696500855"
+checksum = "sha256:2a1cb3e670c00ad8bd9faba20cdb9bc60187b5f1788b1883f0e7cc46c6735226"
+url = "https://github.com/Byron/cargo-diet/releases/download/cargo-diet-v1.5.0/cargo-diet-v1.5.0-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/Byron/cargo-diet/releases/assets/919064554"
+provenance = "github-attestations"
 
 [tools."github:Byron/cargo-diet"."platforms.linux-x64"]
-checksum = "sha256:ada1fd02101dbfc9544864a19248a2af8082232ec7f373794168edda816b388d"
-url = "https://github.com/Byron/cargo-diet/releases/download/v1.4.2/cargo-diet-v1.4.2-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/Byron/cargo-diet/releases/assets/696499638"
+checksum = "sha256:491c9b21ca61aa289f677260502dc77a17452d165e98881ffadc2a5b1d2f410b"
+url = "https://github.com/Byron/cargo-diet/releases/download/cargo-diet-v1.5.0/cargo-diet-v1.5.0-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/Byron/cargo-diet/releases/assets/919064648"
+provenance = "github-attestations"
 
 [tools."github:Byron/cargo-diet"."platforms.linux-x64-musl"]
-checksum = "sha256:ada1fd02101dbfc9544864a19248a2af8082232ec7f373794168edda816b388d"
-url = "https://github.com/Byron/cargo-diet/releases/download/v1.4.2/cargo-diet-v1.4.2-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/Byron/cargo-diet/releases/assets/696499638"
+checksum = "sha256:a540b8a7b2c01c358580cee63ed3c74106f91ed8ef0a74d61d874b39e12b3b9a"
+url = "https://github.com/Byron/cargo-diet/releases/download/cargo-diet-v1.5.0/cargo-diet-v1.5.0-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/Byron/cargo-diet/releases/assets/919064665"
+provenance = "github-attestations"
+
+[tools."github:Byron/cargo-diet"."platforms.macos-arm64"]
+checksum = "sha256:c99af77462cfb1b1d2973fcc1dca4b5fe069a1953d149bd635afafaddc4190a9"
+url = "https://github.com/Byron/cargo-diet/releases/download/cargo-diet-v1.5.0/cargo-diet-v1.5.0-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/Byron/cargo-diet/releases/assets/919064557"
+provenance = "github-attestations"
 
 [tools."github:Byron/cargo-diet"."platforms.macos-x64"]
-checksum = "sha256:b066c849cc4ce472237d7b23d8e439c31fa587c8177d690ec3ec2e9cc847445e"
-checksum_source = "mise-versions"
-url = "https://github.com/Byron/cargo-diet/releases/download/v1.4.2/cargo-diet-v1.4.2-x86_64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/Byron/cargo-diet/releases/assets/696498873"
+checksum = "sha256:0f09d22291e5ded9f34808183c29da2a238608028cf03b30c2d42ff76d281e7c"
+url = "https://github.com/Byron/cargo-diet/releases/download/cargo-diet-v1.5.0/cargo-diet-v1.5.0-x86_64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/Byron/cargo-diet/releases/assets/919064616"
+provenance = "github-attestations"
 
 [tools."github:Byron/cargo-diet"."platforms.windows-x64"]
-checksum = "sha256:fcdaeee907950d3dd7091d89c9ea1b9c02307a048146e95f5387d1eec979bf26"
-url = "https://github.com/Byron/cargo-diet/releases/download/v1.4.2/cargo-diet-v1.4.2-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/Byron/cargo-diet/releases/assets/696501828"
+checksum = "sha256:31dc19ab79e84fc1ee5f24559cb5e8459e8c8efbe558fc42bce0cec3292865fa"
+url = "https://github.com/Byron/cargo-diet/releases/download/cargo-diet-v1.5.0/cargo-diet-v1.5.0-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/Byron/cargo-diet/releases/assets/919064634"
+provenance = "github-attestations"
 
 [[tools."github:CodSpeedHQ/codspeed-rust"]]
 version = "6.2.0"
