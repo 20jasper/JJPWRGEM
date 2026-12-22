@@ -165,50 +165,50 @@ url = "https://github.com/mitsuhiko/insta/releases/download/1.49.0/cargo-insta-x
 url_api = "https://api.github.com/repos/mitsuhiko/insta/releases/assets/606859993"
 
 [[tools."aqua:pnpm/pnpm"]]
-version = "12.29.0"
+version = "12.30.1"
 backend = "aqua:pnpm/pnpm"
-specifiers = ["12.29.0"]
+specifiers = ["12.30.1"]
 
 [tools."aqua:pnpm/pnpm"."platforms.linux-arm64"]
-checksum = "sha256:62da1af9a1f23233c9871b5501cfc5ba380d985f9e584018871314d7359780e2"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/857795066"
+checksum = "sha256:678a1e17b3c7e2c47222b6b0c64e461bac9aa5a392c093fe86842591a9c48322"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.30.1/pnpm-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/894790867"
 provenance = "github-attestations"
 
 [tools."aqua:pnpm/pnpm"."platforms.linux-arm64-musl"]
-checksum = "sha256:0743d9881b6fb531ed44c0c92fde9a064e77c0227d9762794e5efe4a5b7bad01"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-linux-arm64-musl.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/857795072"
+checksum = "sha256:b9fb727a2d2c80d114a078b6d9af53b64c789eced10dd948e632128b173cc95b"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.30.1/pnpm-linux-arm64-musl.tar.gz"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/894790873"
 provenance = "github-attestations"
 
 [tools."aqua:pnpm/pnpm"."platforms.linux-x64"]
-checksum = "sha256:a53b536f534d100d1b1d7e7409495910bd52b2014a73156ae1dd463db8b61eaf"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-linux-x64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/857795063"
+checksum = "sha256:49bb526fbc273538be733746d044ac016f20b12c74bf57dd35f5296c433ca2c2"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.30.1/pnpm-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/894790856"
 provenance = "github-attestations"
 
 [tools."aqua:pnpm/pnpm"."platforms.linux-x64-musl"]
-checksum = "sha256:c996895e2487dc6946336576d188f24ac2ed315759f109bea0ef529deeac3b06"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-linux-x64-musl.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/857795069"
+checksum = "sha256:c59267a416546864ad3a7b9497c3d5b012114a7e944570524b15f71a407bd6ff"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.30.1/pnpm-linux-x64-musl.tar.gz"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/894790863"
 provenance = "github-attestations"
 
 [tools."aqua:pnpm/pnpm"."platforms.macos-arm64"]
-checksum = "sha256:4718bb2908ac21ceab16abc4d9d075d9ef4c4998982e95b334846f9386381a52"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/857795071"
+checksum = "sha256:b122680cd2a0c6278567d03318348d4bc7236f59d51b4e875ee433386a6df747"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.30.1/pnpm-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/894790862"
 provenance = "github-attestations"
 
 [tools."aqua:pnpm/pnpm"."platforms.macos-x64"]
-checksum = "sha256:432c7ca3b4b4789a176dd5760d881d45dc87fad1464eed3c838be2654c95dcb9"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-darwin-x64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/857795078"
+checksum = "sha256:5b56f33892e5d6434375d93cab0b010333f169f4379605541867fcaafb79240c"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.30.1/pnpm-darwin-x64.tar.gz"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/894790857"
 provenance = "github-attestations"
 
 [tools."aqua:pnpm/pnpm"."platforms.windows-x64"]
-checksum = "sha256:0b8b9573e705d006127853a4cc4f8214d549e112600ad07d0ac2041e2a197adb"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-win32-x64.zip"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/857795075"
+checksum = "sha256:90e7697be80a6ccc0d34cdd5cf69594060979a920553e4e0f8459edb44cd05ac"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.30.1/pnpm-win32-x64.zip"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/894790860"
 provenance = "github-attestations"
 
 [[tools."aqua:taiki-e/cargo-llvm-cov"]]
@@ -413,43 +413,43 @@ url = "https://github.com/Byron/cargo-diet/releases/download/v1.4.2/cargo-diet-v
 url_api = "https://api.github.com/repos/Byron/cargo-diet/releases/assets/696501828"
 
 [[tools."github:CodSpeedHQ/codspeed-rust"]]
-version = "6.1.0"
+version = "6.2.0"
 backend = "github:CodSpeedHQ/codspeed-rust"
-specifiers = ["v6.1.0"]
+specifiers = ["v6.2.0"]
 unsupported_platforms = [
     "macos-x64",
     "windows-x64",
 ]
 
 [tools."github:CodSpeedHQ/codspeed-rust"."platforms.linux-arm64"]
-checksum = "sha256:9dc4cd6f98a54a64bf07de070fb104c531d9ddb59ab1a38e205b93b0851da0f0"
+checksum = "sha256:20a68ab951b777c8ad3b26abf0e9e2feb7a93ff96f0a958b99ded56381b68d51"
 checksum_source = "mise-versions"
-url = "https://github.com/CodSpeedHQ/codspeed-rust/releases/download/v6.1.0/cargo-codspeed-aarch64-unknown-linux-musl"
-url_api = "https://api.github.com/repos/CodSpeedHQ/codspeed-rust/releases/assets/772612636"
+url = "https://github.com/CodSpeedHQ/codspeed-rust/releases/download/v6.2.0/cargo-codspeed-aarch64-unknown-linux-musl"
+url_api = "https://api.github.com/repos/CodSpeedHQ/codspeed-rust/releases/assets/901194480"
 
 [tools."github:CodSpeedHQ/codspeed-rust"."platforms.linux-arm64-musl"]
-checksum = "sha256:9dc4cd6f98a54a64bf07de070fb104c531d9ddb59ab1a38e205b93b0851da0f0"
+checksum = "sha256:20a68ab951b777c8ad3b26abf0e9e2feb7a93ff96f0a958b99ded56381b68d51"
 checksum_source = "mise-versions"
-url = "https://github.com/CodSpeedHQ/codspeed-rust/releases/download/v6.1.0/cargo-codspeed-aarch64-unknown-linux-musl"
-url_api = "https://api.github.com/repos/CodSpeedHQ/codspeed-rust/releases/assets/772612636"
+url = "https://github.com/CodSpeedHQ/codspeed-rust/releases/download/v6.2.0/cargo-codspeed-aarch64-unknown-linux-musl"
+url_api = "https://api.github.com/repos/CodSpeedHQ/codspeed-rust/releases/assets/901194480"
 
 [tools."github:CodSpeedHQ/codspeed-rust"."platforms.linux-x64"]
-checksum = "sha256:165dd7d694f4d5f776bf2e5ceadd03a4194f960e5d5a87a25645918c19c6692d"
+checksum = "sha256:3b1863f95f05e5285c01e23d078fdc22eee3479e0e39a57e129cd22bdbf26c4f"
 checksum_source = "mise-versions"
-url = "https://github.com/CodSpeedHQ/codspeed-rust/releases/download/v6.1.0/cargo-codspeed-x86_64-unknown-linux-musl"
-url_api = "https://api.github.com/repos/CodSpeedHQ/codspeed-rust/releases/assets/772612697"
+url = "https://github.com/CodSpeedHQ/codspeed-rust/releases/download/v6.2.0/cargo-codspeed-x86_64-unknown-linux-musl"
+url_api = "https://api.github.com/repos/CodSpeedHQ/codspeed-rust/releases/assets/901194336"
 
 [tools."github:CodSpeedHQ/codspeed-rust"."platforms.linux-x64-musl"]
-checksum = "sha256:165dd7d694f4d5f776bf2e5ceadd03a4194f960e5d5a87a25645918c19c6692d"
+checksum = "sha256:3b1863f95f05e5285c01e23d078fdc22eee3479e0e39a57e129cd22bdbf26c4f"
 checksum_source = "mise-versions"
-url = "https://github.com/CodSpeedHQ/codspeed-rust/releases/download/v6.1.0/cargo-codspeed-x86_64-unknown-linux-musl"
-url_api = "https://api.github.com/repos/CodSpeedHQ/codspeed-rust/releases/assets/772612697"
+url = "https://github.com/CodSpeedHQ/codspeed-rust/releases/download/v6.2.0/cargo-codspeed-x86_64-unknown-linux-musl"
+url_api = "https://api.github.com/repos/CodSpeedHQ/codspeed-rust/releases/assets/901194336"
 
 [tools."github:CodSpeedHQ/codspeed-rust"."platforms.macos-arm64"]
-checksum = "sha256:dab87456ef2c5385a559c8ab8a22aa15f17edc39d53094ae39a36d50d9438ef6"
+checksum = "sha256:0c72b78cf137c02a55942f99660a53414d9528fd13a276b00f1764031c333363"
 checksum_source = "mise-versions"
-url = "https://github.com/CodSpeedHQ/codspeed-rust/releases/download/v6.1.0/cargo-codspeed-aarch64-apple-darwin"
-url_api = "https://api.github.com/repos/CodSpeedHQ/codspeed-rust/releases/assets/772612629"
+url = "https://github.com/CodSpeedHQ/codspeed-rust/releases/download/v6.2.0/cargo-codspeed-aarch64-apple-darwin"
+url_api = "https://api.github.com/repos/CodSpeedHQ/codspeed-rust/releases/assets/901194537"
 
 [[tools."github:bearcove/tracey"]]
 version = "1.4.0"
@@ -655,51 +655,51 @@ url = "https://github.com/orium/cargo-rdme/releases/download/v2.2.3/cargo-rdme_v
 url_api = "https://api.github.com/repos/orium/cargo-rdme/releases/assets/577458015"
 
 [[tools."github:rust-cross/cargo-zigbuild"]]
-version = "0.25.0"
+version = "0.25.1"
 backend = "github:rust-cross/cargo-zigbuild"
-specifiers = ["v0.25.0"]
+specifiers = ["v0.25.1"]
 
 [tools."github:rust-cross/cargo-zigbuild"."platforms.linux-arm64"]
-checksum = "sha256:2ac02979554f9ef6ca8506e200294d5cc4eef9c641b56ea0826dd115d5b635f0"
+checksum = "sha256:87ebabb438bd71cc31c1a8602dd9e1d7c227f84aa120f85d57b3477d3bab9c38"
 checksum_source = "mise-versions"
-url = "https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.25.0/cargo-zigbuild-aarch64-unknown-linux-gnu.tar.xz"
-url_api = "https://api.github.com/repos/rust-cross/cargo-zigbuild/releases/assets/873346258"
+url = "https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.25.1/cargo-zigbuild-aarch64-unknown-linux-gnu.tar.xz"
+url_api = "https://api.github.com/repos/rust-cross/cargo-zigbuild/releases/assets/903770429"
 
 [tools."github:rust-cross/cargo-zigbuild"."platforms.linux-arm64-musl"]
-checksum = "sha256:2ac02979554f9ef6ca8506e200294d5cc4eef9c641b56ea0826dd115d5b635f0"
+checksum = "sha256:87ebabb438bd71cc31c1a8602dd9e1d7c227f84aa120f85d57b3477d3bab9c38"
 checksum_source = "mise-versions"
-url = "https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.25.0/cargo-zigbuild-aarch64-unknown-linux-gnu.tar.xz"
-url_api = "https://api.github.com/repos/rust-cross/cargo-zigbuild/releases/assets/873346258"
+url = "https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.25.1/cargo-zigbuild-aarch64-unknown-linux-gnu.tar.xz"
+url_api = "https://api.github.com/repos/rust-cross/cargo-zigbuild/releases/assets/903770429"
 
 [tools."github:rust-cross/cargo-zigbuild"."platforms.linux-x64"]
-checksum = "sha256:83011c374cd2186762f8a032c60f75938ffbcdc8d0ff2a2ccb82e36b2e96a0df"
+checksum = "sha256:58b40e7992d49d967f0f024577d608524ef10dc125ea6edc5aa9ab5828c80ecd"
 checksum_source = "mise-versions"
-url = "https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.25.0/cargo-zigbuild-x86_64-unknown-linux-gnu.tar.xz"
-url_api = "https://api.github.com/repos/rust-cross/cargo-zigbuild/releases/assets/873346320"
+url = "https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.25.1/cargo-zigbuild-x86_64-unknown-linux-gnu.tar.xz"
+url_api = "https://api.github.com/repos/rust-cross/cargo-zigbuild/releases/assets/903770529"
 
 [tools."github:rust-cross/cargo-zigbuild"."platforms.linux-x64-musl"]
-checksum = "sha256:f9cc0d0a3d055ff276f097bf5fe0c879c674f27f1bd815fced4bdb0937264cb8"
+checksum = "sha256:20a4b392889ff06823585df5df214db0ba10d083763efe2aa52f097f3fbb6715"
 checksum_source = "mise-versions"
-url = "https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.25.0/cargo-zigbuild-x86_64-unknown-linux-musl.tar.xz"
-url_api = "https://api.github.com/repos/rust-cross/cargo-zigbuild/releases/assets/873346343"
+url = "https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.25.1/cargo-zigbuild-x86_64-unknown-linux-musl.tar.xz"
+url_api = "https://api.github.com/repos/rust-cross/cargo-zigbuild/releases/assets/903770547"
 
 [tools."github:rust-cross/cargo-zigbuild"."platforms.macos-arm64"]
-checksum = "sha256:26c3350eee726b1c99d70035b709b74b98d0c34d75b74c078972779e5b8a173d"
+checksum = "sha256:3d4840346b8dbb613e8aebc1acaac98ce5f34925d305d3f46f1305e19ad7e3e0"
 checksum_source = "mise-versions"
-url = "https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.25.0/cargo-zigbuild-aarch64-apple-darwin.tar.xz"
-url_api = "https://api.github.com/repos/rust-cross/cargo-zigbuild/releases/assets/873346212"
+url = "https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.25.1/cargo-zigbuild-aarch64-apple-darwin.tar.xz"
+url_api = "https://api.github.com/repos/rust-cross/cargo-zigbuild/releases/assets/903770392"
 
 [tools."github:rust-cross/cargo-zigbuild"."platforms.macos-x64"]
-checksum = "sha256:43b453b50c2e0b977cdc4cd58f3e1c4bb83979e0b623cb7357d22eb7f2dab817"
+checksum = "sha256:5e6c6f33239b0c22ec2ef168067f93b3dfbb37c4235fde44ec8490bc4186971f"
 checksum_source = "mise-versions"
-url = "https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.25.0/cargo-zigbuild-x86_64-apple-darwin.tar.xz"
-url_api = "https://api.github.com/repos/rust-cross/cargo-zigbuild/releases/assets/873346283"
+url = "https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.25.1/cargo-zigbuild-x86_64-apple-darwin.tar.xz"
+url_api = "https://api.github.com/repos/rust-cross/cargo-zigbuild/releases/assets/903770464"
 
 [tools."github:rust-cross/cargo-zigbuild"."platforms.windows-x64"]
-checksum = "sha256:14fbe2081cef92567c09922cbcd7f6c16a72fa65677c1848f88333bf81b0575c"
+checksum = "sha256:41f3d0b3c155c14d601e2c7a599b588de9e5b7a7ba57021a789d6b5164ba255a"
 checksum_source = "mise-versions"
-url = "https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.25.0/cargo-zigbuild-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/rust-cross/cargo-zigbuild/releases/assets/873346307"
+url = "https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.25.1/cargo-zigbuild-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/rust-cross/cargo-zigbuild/releases/assets/903770506"
 
 [[tools.jq]]
 version = "1.8.2"
@@ -758,25 +758,25 @@ specifiers = ["2.0.6"]
 repository = "github.com/T1ckbase/vscode-langservers-extracted"
 
 [[tools."npm:knip"]]
-version = "6.56.0"
-aube = { path = "locks/npm-knip/6.56.0", digest = "sha256:bcda5cf14df0d05a54c0e711ce48cb643935c105a8cc55a6200686453026dd67" }
+version = "6.56.2"
+aube = { path = "locks/npm-knip/6.56.2", digest = "sha256:19abf4f8bd1e0c6030a4ca597f79c8a002fa2d6dbf0637c051a351b5636bdb6a" }
 backend = "npm:knip"
-specifiers = ["6.56.0"]
+specifiers = ["6.56.2"]
 
 [[tools."npm:oxfmt"]]
-version = "0.82.0"
-aube = { path = "locks/npm-oxfmt/0.82.0", digest = "sha256:e6bc909c647bae25cc737d11c27fdde46a28f36a1d1cfa1739a65a851677efcf" }
+version = "0.83.0"
+aube = { path = "locks/npm-oxfmt/0.83.0", digest = "sha256:1bc46e1d5ff8038ba265c18c8160d12397168d4f7ea6411f0ee5db32b7c1d3b9" }
 backend = "npm:oxfmt"
-specifiers = ["0.82.0"]
+specifiers = ["0.83.0"]
 
 [tools."npm:oxfmt".provenance]
 repository = "github.com/oxc-project/oxc"
 
 [[tools."npm:prettier"]]
-version = "3.10.2"
-aube = { path = "locks/npm-prettier/3.10.2", digest = "sha256:209c0e8400414cc9892572f8300eacebc8f0fb37c406e8e664dc523dc6c240b4" }
+version = "3.10.3"
+aube = { path = "locks/npm-prettier/3.10.3", digest = "sha256:60536422fe59a2a25a90be783d6349c55d26a8f0d987d253e639e6470f3efe5a" }
 backend = "npm:prettier"
-specifiers = ["3.10.2"]
+specifiers = ["3.10.3"]
 
 [[tools."npm:renovate"]]
 version = "45.40.4"

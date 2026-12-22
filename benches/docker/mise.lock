@@ -59,44 +59,53 @@ url_api = "https://api.github.com/repos/dprint/dprint/releases/assets/872117677"
 provenance = "github-attestations"
 
 [[tools.bun]]
-version = "1.4.5"
+version = "1.5.0"
 backend = "core:bun"
 
 [tools.bun."platforms.linux-arm64"]
-checksum = "sha256:18656a3bf0ea5641f5796ae4213b75255579a70a0fded2f337933785568cdf84"
-url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-linux-aarch64.zip"
+checksum = "sha256:24f0230bcb70747cf48920197a22ba4e057d67636381a3a764b6a77f7062f159"
+url = "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-linux-aarch64.zip"
+url_api = "https://api.github.com/repos/oven-sh/bun/releases/assets/900958539"
 
 [tools.bun."platforms.linux-arm64-musl"]
-checksum = "sha256:d655765d3a0c0fdf707e27c7aa1a4f2c84f1bbc1f759db7e6e3d3c5be414396c"
-url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-linux-aarch64-musl.zip"
+checksum = "sha256:b5f0ded586b0df8b01e6ed6747c7e34fe3deed2f3e2a5600c5c43172b2af2d43"
+url = "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-linux-aarch64-musl.zip"
+url_api = "https://api.github.com/repos/oven-sh/bun/releases/assets/900959080"
 
 [tools.bun."platforms.linux-x64"]
-checksum = "sha256:94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb"
-url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-linux-x64.zip"
+checksum = "sha256:a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e"
+url = "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-linux-x64.zip"
+url_api = "https://api.github.com/repos/oven-sh/bun/releases/assets/900958804"
 
 [tools.bun."platforms.linux-x64-baseline"]
-checksum = "sha256:dcb23a18a1c2fff12d57bcef696dbbb42eb67fde29f43816ecb595459a24c463"
-url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-linux-x64-baseline.zip"
+checksum = "sha256:95e57eecbe15d4570b0353bad0e9eee33656c8a4e533aee867781adbe2da701d"
+url = "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-linux-x64-baseline.zip"
+url_api = "https://api.github.com/repos/oven-sh/bun/releases/assets/900961103"
 
 [tools.bun."platforms.linux-x64-musl"]
-checksum = "sha256:9b6bdba1fa0914b6adfe48e4438212e2c106d9199b77ba642a9b8a3968a49a59"
-url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-linux-x64-musl.zip"
+checksum = "sha256:f8fbc2b0bdb495733e70306a627e4ea86d82ae6d4193b7f0a1c941a7c33f7d71"
+url = "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-linux-x64-musl.zip"
+url_api = "https://api.github.com/repos/oven-sh/bun/releases/assets/900959252"
 
 [tools.bun."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:96fb94108eed872ff623ed39007d6b5699a83a5d0086fcfba84921c18145e3e6"
-url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-linux-x64-musl-baseline.zip"
+checksum = "sha256:a68553da0160d45be95d8eca6d4a34320877edf6e5b81286d69080cd956bfa74"
+url = "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-linux-x64-musl-baseline.zip"
+url_api = "https://api.github.com/repos/oven-sh/bun/releases/assets/900961582"
 
 [tools.bun."platforms.macos-arm64"]
-checksum = "sha256:b5d6bc2e13caf14e57c89661e89efd073ff16165b41bfe43882616410609cd10"
-url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-darwin-aarch64.zip"
+checksum = "sha256:f194c2c97c18cf3b1e55b5be86bcc6f31d8fb614e196da266986df44027e6e67"
+url = "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-darwin-aarch64.zip"
+url_api = "https://api.github.com/repos/oven-sh/bun/releases/assets/900958532"
 
 [tools.bun."platforms.windows-x64"]
-checksum = "sha256:815ab45ec7f549abf87e6869584b506eab088e24225683957b7e150b47d6de30"
-url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-windows-x64.zip"
+checksum = "sha256:a0d14cdac6a3b97cb232fa0786fd371f2634241067e3e6b7f0ed73dcb3054511"
+url = "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-windows-x64.zip"
+url_api = "https://api.github.com/repos/oven-sh/bun/releases/assets/900960334"
 
 [tools.bun."platforms.windows-x64-baseline"]
-checksum = "sha256:3c081c73865e7a3453a9d514cc2ba3d699880621bcf67bb17241ff5194cb1d4b"
-url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-windows-x64-baseline.zip"
+checksum = "sha256:b6f2774ac46a886adfc51882b1246fb2bc7ea54eda23de045877c09c65990238"
+url = "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-windows-x64-baseline.zip"
+url_api = "https://api.github.com/repos/oven-sh/bun/releases/assets/900962348"
 
 [[tools."cargo:json-pp-rust"]]
 version = "0.1.0"
@@ -372,62 +381,62 @@ url = "https://github.com/tidwall/jj/releases/download/v1.9.2/jj-1.9.2-windows-a
 url_api = "https://api.github.com/repos/tidwall/jj/releases/assets/55628043"
 
 [[tools.gojq]]
-version = "0.12.20"
+version = "0.12.21"
 backend = "aqua:itchyny/gojq"
 
 [tools.gojq."platforms.linux-arm64"]
-checksum = "sha256:14384db99511f57f0dcb35c7b825f8afd5407f9c203631aad4dd163af1856c35"
+checksum = "sha256:5744531e1a09dfad12547c6a828d4e132753a45a97485b9ea61e1caa88743ba0"
 checksum_source = "mise-versions"
-url = "https://github.com/itchyny/gojq/releases/download/v0.12.20/gojq_v0.12.20_linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/itchyny/gojq/releases/assets/698221703"
+url = "https://github.com/itchyny/gojq/releases/download/v0.12.21/gojq_v0.12.21_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/itchyny/gojq/releases/assets/882449432"
 
 [tools.gojq."platforms.linux-arm64-musl"]
-checksum = "sha256:14384db99511f57f0dcb35c7b825f8afd5407f9c203631aad4dd163af1856c35"
+checksum = "sha256:5744531e1a09dfad12547c6a828d4e132753a45a97485b9ea61e1caa88743ba0"
 checksum_source = "mise-versions"
-url = "https://github.com/itchyny/gojq/releases/download/v0.12.20/gojq_v0.12.20_linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/itchyny/gojq/releases/assets/698221703"
+url = "https://github.com/itchyny/gojq/releases/download/v0.12.21/gojq_v0.12.21_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/itchyny/gojq/releases/assets/882449432"
 
 [tools.gojq."platforms.linux-x64"]
-checksum = "sha256:92ce2328ce3099532d2b23abfa25a348ecdc48caa584d821feab563f7df4a856"
+checksum = "sha256:065ba52401a5fdc1f3e475ba392c55783c5752a4779c0a1e8359fc94a7b53e5f"
 checksum_source = "mise-versions"
-url = "https://github.com/itchyny/gojq/releases/download/v0.12.20/gojq_v0.12.20_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/itchyny/gojq/releases/assets/698221710"
+url = "https://github.com/itchyny/gojq/releases/download/v0.12.21/gojq_v0.12.21_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/itchyny/gojq/releases/assets/882449441"
 
 [tools.gojq."platforms.linux-x64-baseline"]
-checksum = "sha256:92ce2328ce3099532d2b23abfa25a348ecdc48caa584d821feab563f7df4a856"
+checksum = "sha256:065ba52401a5fdc1f3e475ba392c55783c5752a4779c0a1e8359fc94a7b53e5f"
 checksum_source = "mise-versions"
-url = "https://github.com/itchyny/gojq/releases/download/v0.12.20/gojq_v0.12.20_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/itchyny/gojq/releases/assets/698221710"
+url = "https://github.com/itchyny/gojq/releases/download/v0.12.21/gojq_v0.12.21_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/itchyny/gojq/releases/assets/882449441"
 
 [tools.gojq."platforms.linux-x64-musl"]
-checksum = "sha256:92ce2328ce3099532d2b23abfa25a348ecdc48caa584d821feab563f7df4a856"
+checksum = "sha256:065ba52401a5fdc1f3e475ba392c55783c5752a4779c0a1e8359fc94a7b53e5f"
 checksum_source = "mise-versions"
-url = "https://github.com/itchyny/gojq/releases/download/v0.12.20/gojq_v0.12.20_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/itchyny/gojq/releases/assets/698221710"
+url = "https://github.com/itchyny/gojq/releases/download/v0.12.21/gojq_v0.12.21_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/itchyny/gojq/releases/assets/882449441"
 
 [tools.gojq."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:92ce2328ce3099532d2b23abfa25a348ecdc48caa584d821feab563f7df4a856"
+checksum = "sha256:065ba52401a5fdc1f3e475ba392c55783c5752a4779c0a1e8359fc94a7b53e5f"
 checksum_source = "mise-versions"
-url = "https://github.com/itchyny/gojq/releases/download/v0.12.20/gojq_v0.12.20_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/itchyny/gojq/releases/assets/698221710"
+url = "https://github.com/itchyny/gojq/releases/download/v0.12.21/gojq_v0.12.21_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/itchyny/gojq/releases/assets/882449441"
 
 [tools.gojq."platforms.macos-arm64"]
-checksum = "sha256:54be17aae49787bb92759bb8662b80f66b9655d42fe3b9e4c39a0c3587962afd"
+checksum = "sha256:9b011774ce2593d8248a19047b54b5f400ba3eb36c6d0eab783594d3ce8f2a29"
 checksum_source = "mise-versions"
-url = "https://github.com/itchyny/gojq/releases/download/v0.12.20/gojq_v0.12.20_darwin_arm64.zip"
-url_api = "https://api.github.com/repos/itchyny/gojq/releases/assets/698221704"
+url = "https://github.com/itchyny/gojq/releases/download/v0.12.21/gojq_v0.12.21_darwin_arm64.zip"
+url_api = "https://api.github.com/repos/itchyny/gojq/releases/assets/882449434"
 
 [tools.gojq."platforms.windows-x64"]
-checksum = "sha256:fa418a4a97422d10e4f65f093ea4c35eab239f9c0957810d4f4fc1c4253fbf7c"
+checksum = "sha256:14526e40c8f35bef513b314c5c48caef855dd968ca835c768e1bbdfb21d7a305"
 checksum_source = "mise-versions"
-url = "https://github.com/itchyny/gojq/releases/download/v0.12.20/gojq_v0.12.20_windows_amd64.zip"
-url_api = "https://api.github.com/repos/itchyny/gojq/releases/assets/698221705"
+url = "https://github.com/itchyny/gojq/releases/download/v0.12.21/gojq_v0.12.21_windows_amd64.zip"
+url_api = "https://api.github.com/repos/itchyny/gojq/releases/assets/882449431"
 
 [tools.gojq."platforms.windows-x64-baseline"]
-checksum = "sha256:fa418a4a97422d10e4f65f093ea4c35eab239f9c0957810d4f4fc1c4253fbf7c"
+checksum = "sha256:14526e40c8f35bef513b314c5c48caef855dd968ca835c768e1bbdfb21d7a305"
 checksum_source = "mise-versions"
-url = "https://github.com/itchyny/gojq/releases/download/v0.12.20/gojq_v0.12.20_windows_amd64.zip"
-url_api = "https://api.github.com/repos/itchyny/gojq/releases/assets/698221705"
+url = "https://github.com/itchyny/gojq/releases/download/v0.12.21/gojq_v0.12.21_windows_amd64.zip"
+url_api = "https://api.github.com/repos/itchyny/gojq/releases/assets/882449431"
 
 [[tools.jaq]]
 version = "3.2.0"
@@ -541,11 +550,11 @@ version = "1.0.0"
 backend = "npm:json-minify"
 
 [[tools."npm:oxfmt"]]
-version = "0.82.0"
+version = "0.83.0"
 backend = "npm:oxfmt"
 
 [[tools."npm:prettier"]]
-version = "3.10.2"
+version = "3.10.3"
 backend = "npm:prettier"
 
 [[tools.python]]
@@ -598,59 +607,59 @@ url = "https://github.com/astral-sh/python-build-standalone/releases/download/20
 provenance = "github-attestations"
 
 [[tools.uv]]
-version = "0.13.15"
+version = "0.14.0"
 backend = "aqua:astral-sh/uv"
 
 [tools.uv."platforms.linux-arm64"]
-checksum = "sha256:9c7ffc5ef480251577f6388ef1c09b5d717a61df5b23bdbd03ebf63ee9102767"
-url = "https://github.com/astral-sh/uv/releases/download/0.13.15/uv-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/869648134"
+checksum = "sha256:8c02faed8eca1fba99194a9ee56c4795ff78d894bb28559cc2898257d7a88fef"
+url = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/898257719"
 provenance = "github-attestations"
 
 [tools.uv."platforms.linux-arm64-musl"]
-checksum = "sha256:eab6756903bfbaf27015064efa62cf673666824af90cae099f5ba309005fd133"
-url = "https://github.com/astral-sh/uv/releases/download/0.13.15/uv-aarch64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/869648154"
+checksum = "sha256:b2e6fd5c9810c7a510850c23d53b673c46c38cbdf88c20c20a4e2f2fcc6c699c"
+url = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/898257758"
 provenance = "github-attestations"
 
 [tools.uv."platforms.linux-x64"]
-checksum = "sha256:0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab"
-url = "https://github.com/astral-sh/uv/releases/download/0.13.15/uv-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/869648597"
+checksum = "sha256:5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9"
+url = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/898258101"
 provenance = "github-attestations"
 
 [tools.uv."platforms.linux-x64-baseline"]
-checksum = "sha256:0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab"
-url = "https://github.com/astral-sh/uv/releases/download/0.13.15/uv-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/869648597"
+checksum = "sha256:5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9"
+url = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/898258101"
 provenance = "github-attestations"
 
 [tools.uv."platforms.linux-x64-musl"]
-checksum = "sha256:9312d81a64fc84137f4dadcd7159dbe5d646abb5d1d409a7f3c5a3ba2f6eed3b"
-url = "https://github.com/astral-sh/uv/releases/download/0.13.15/uv-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/869648617"
+checksum = "sha256:faea6f7a44be208b108a0356a889cad02491e558920276c8622cf8c9d2caca08"
+url = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/898258131"
 provenance = "github-attestations"
 
 [tools.uv."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:9312d81a64fc84137f4dadcd7159dbe5d646abb5d1d409a7f3c5a3ba2f6eed3b"
-url = "https://github.com/astral-sh/uv/releases/download/0.13.15/uv-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/869648617"
+checksum = "sha256:faea6f7a44be208b108a0356a889cad02491e558920276c8622cf8c9d2caca08"
+url = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/898258131"
 provenance = "github-attestations"
 
 [tools.uv."platforms.macos-arm64"]
-checksum = "sha256:fd5de59c5e2bb987ee79ecfc4176973a0ad0befa8a8833e2dbf09a17678a6c21"
-url = "https://github.com/astral-sh/uv/releases/download/0.13.15/uv-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/869648064"
+checksum = "sha256:9f29a3f22aff771cb5695eb5e3f77e359177e6d09ea0278b0aa3928ec6b63fb1"
+url = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/898257654"
 provenance = "github-attestations"
 
 [tools.uv."platforms.windows-x64"]
-checksum = "sha256:acd56d3aa1f34368c52f7f5d3230abdf3e17f43247c396c0096821f5219b5c6c"
-url = "https://github.com/astral-sh/uv/releases/download/0.13.15/uv-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/869648563"
+checksum = "sha256:4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f"
+url = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/898258082"
 provenance = "github-attestations"
 
 [tools.uv."platforms.windows-x64-baseline"]
-checksum = "sha256:acd56d3aa1f34368c52f7f5d3230abdf3e17f43247c396c0096821f5219b5c6c"
-url = "https://github.com/astral-sh/uv/releases/download/0.13.15/uv-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/869648563"
+checksum = "sha256:4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f"
+url = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/898258082"
 provenance = "github-attestations"

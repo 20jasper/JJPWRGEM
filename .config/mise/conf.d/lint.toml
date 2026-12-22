@@ -17,7 +17,7 @@ run = [
 ]
 
 [tasks.format.tools]
-"npm:oxfmt" = "0.82.0"
+"npm:oxfmt" = "0.83.0"
 
 [tasks.format-check]
 run = [
@@ -26,7 +26,7 @@ run = [
 ]
 
 [tasks.format-check.tools]
-"npm:oxfmt" = "0.82.0"
+"npm:oxfmt" = "0.83.0"
 
 [tasks.lint]
 env = { CARGO_BUILD_WARNINGS = "deny" }
@@ -43,7 +43,7 @@ run = [
 arbitre = "3.1.0"
 # arbitre checks workflow run blocks with it when on PATH
 shellcheck = "0.12.0"
-"npm:knip" = "6.56.0"
+"npm:knip" = "6.56.2"
 
 [tasks.vsce-pack-check]
 run = "pnpm --filter jjpwrgem-vscode run vsce:pack"
@@ -52,7 +52,7 @@ run = "pnpm --filter jjpwrgem-vscode run vsce:pack"
 run = "knip --workspace npm-packages/jjpwrgem-vscode"
 
 [tasks.knip.tools]
-"npm:knip" = "6.56.0"
+"npm:knip" = "6.56.2"
 
 [tasks.oxlint]
 run = "pnpm run lint"

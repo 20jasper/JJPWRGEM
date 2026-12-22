@@ -36,4 +36,4 @@ run = [
 
 [tasks.zigbuild.tools]
 zig = "0.17.1"
-"github:rust-cross/cargo-zigbuild" = "v0.25.0"
+"github:rust-cross/cargo-zigbuild" = "v0.25.1"
