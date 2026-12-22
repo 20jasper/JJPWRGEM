@@ -6,6 +6,7 @@ lockfile_version = 4
 version = "0.22.3"
 backend = "aqua:EmbarkStudios/cargo-deny"
 specifiers = ["0.22.3"]
+unsupported_platforms = ["macos-x64"]
 
 [tools."aqua:EmbarkStudios/cargo-deny"."platforms.linux-arm64"]
 checksum = "sha256:7058ed596d0c395c793f8b9da2a5f9c1701bcf80988bead0e3774b30fc15b68d"
@@ -780,7 +781,7 @@ specifiers = ["3.10.3"]
 
 [[tools."npm:renovate"]]
 version = "45.40.4"
-aube = { path = "locks/npm-renovate/45.40.4~aa673d8d", digest = "sha256:a450cde7748f678f4418eb0311dd6f001a7e01e30cae05c6e6bfb48d98f4ea8b" }
+aube = { path = "locks/npm-renovate/45.40.4~aa673d8d", digest = "sha256:1fd3d34b34a605541925e487b4a53590a6dcbdcf116c52dddef2020295774421" }
 backend = "npm:renovate"
 specifiers = ["45.40.4"]
 
