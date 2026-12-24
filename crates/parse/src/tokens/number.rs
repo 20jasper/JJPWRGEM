@@ -155,14 +155,15 @@ fn leading_zero_error(input: &str, start: usize, at: usize) -> raw::Error {
 /// See [RFC 8259 Section 6](https://datatracker.ietf.org/doc/html/rfc8259#section-6)
 pub(crate) fn parse_number(input: &str, start: usize) -> raw::Result<TokenWithContext> {
     let mantissa_end = mantissa_end(input, start)?;
-    let end = match input.as_bytes().get(mantissa_end) {
+    let exponent = match input.as_bytes().get(mantissa_end) {
         Some(b'e' | b'E') => parse_exponent(input, mantissa_end)?,
-        _ => mantissa_end,
+        _ => mantissa_end..mantissa_end,
     };
     Ok(TokenWithContext {
         token: Token::Number,
-        range: start..end,
+        range: start..exponent.end,
         mantissa_end,
+        exponent_start: exponent.start,
     })
 }
 
@@ -182,15 +183,21 @@ fn mantissa_end(input: &str, start: usize) -> raw::Result<usize> {
     }
 }
 
-fn parse_exponent(input: &str, e_at: usize) -> raw::Result<usize> {
+fn parse_exponent(input: &str, e_at: usize) -> raw::Result<Range<usize>> {
     let bytes = input.as_bytes();
     let after_e = e_at + 1;
-    let digits_start = after_e + usize::from(matches!(bytes.get(after_e), Some(b'-' | b'+')));
-    let digits = bytes[digits_start..]
+    let sign = bytes.get(after_e);
+    let digits_start = after_e + usize::from(matches!(sign, Some(b'-' | b'+')));
+    let zeros = bytes[digits_start..]
+        .iter()
+        .take_while(|&&b| b == b'0')
+        .count();
+    let significant = bytes[digits_start + zeros..]
         .iter()
         .take_while(|b| b.is_ascii_digit())
         .count();
-    if digits == 0 {
+    let end = digits_start + zeros + significant;
+    if end == digits_start {
         return Err(exponent_error(
             input,
             e_at,
@@ -198,7 +205,12 @@ fn parse_exponent(input: &str, e_at: usize) -> raw::Result<usize> {
             digits_start,
         ));
     }
-    Ok(digits_start + digits)
+    let kept_start = if significant == 0 {
+        end
+    } else {
+        after_e + usize::from(sign == Some(&b'+'))
+    };
+    Ok(kept_start..end)
 }
 
 #[cold]
@@ -252,6 +264,7 @@ mod tests {
                 token: Token::Number,
                 range: 0..input.len(),
                 mantissa_end: mantissa.len(),
+                exponent_start: input.len() - exponent.map_or(0, str::len),
             }))
         );
         let number = tokens.next_token().unwrap().unwrap();
@@ -259,7 +272,7 @@ mod tests {
         assert_eq!(
             (
                 &input[number.mantissa_range()],
-                number.exponent_range(input).map(|range| &input[range])
+                number.exponent_range().map(|range| &input[range])
             ),
             (mantissa, exponent)
         );

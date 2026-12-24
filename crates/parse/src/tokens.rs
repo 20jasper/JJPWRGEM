@@ -138,6 +138,7 @@ pub struct TokenWithContext {
     pub token: Token,
     pub range: Range<usize>,
     mantissa_end: usize,
+    exponent_start: usize,
 }
 
 impl TokenWithContext {
@@ -147,6 +148,7 @@ impl TokenWithContext {
             token,
             range,
             mantissa_end: range.end,
+            exponent_start: range.end,
         }
     }
 
@@ -164,15 +166,8 @@ impl TokenWithContext {
     }
 
     #[inline]
-    pub(crate) fn exponent_range(&self, source: &str) -> Option<Range<usize>> {
-        if self.mantissa_end == self.range.end {
-            return None;
-        }
-        let end = self.range.end;
-        let exponent = source[self.mantissa_end..end].trim_start_matches(['e', 'E', '+']);
-        exponent
-            .contains(|c| matches!(c, '1'..='9'))
-            .then(|| end - exponent.len()..end)
+    pub(crate) fn exponent_range(&self) -> Option<Range<usize>> {
+        (self.exponent_start != self.range.end).then_some(self.exponent_start..self.range.end)
     }
 }
 
@@ -365,6 +360,6 @@ mod tests {
     #[test]
     fn token_with_context_size() {
         assert_eq!(core::mem::size_of::<Token>(), 1);
-        assert_eq!(core::mem::size_of::<TokenWithContext>(), 32);
+        assert_eq!(core::mem::size_of::<TokenWithContext>(), 40);
     }
 }

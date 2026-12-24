@@ -80,7 +80,7 @@ fn parse_tokens_at_depth<'a>(
             visitor.on_number(NumberParts {
                 source: text,
                 mantissa: peeked.mantissa_range(),
-                exponent: peeked.exponent_range(text),
+                exponent: peeked.exponent_range(),
             });
             peeked.range
         }
