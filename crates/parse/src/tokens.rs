@@ -19,7 +19,6 @@ pub enum Token {
     OpenSquareBracket,
     ClosedSquareBracket,
     String,
-    /// A whole number, exponent included. Read its parts with `TokenStream::next_number()`.
     Number,
     Null,
     True,

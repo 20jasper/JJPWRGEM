@@ -58,13 +58,10 @@ fn block_comment_len(rest: &[u8]) -> Option<usize> {
     memchr::memmem::find(rest, BLOCK_COMMENT_CLOSE).map(|offset| offset + BLOCK_COMMENT_CLOSE.len())
 }
 
-/// A token and, for a number, its parts
 #[derive(Debug, Clone, Copy)]
 struct Lexed {
     token: TokenWithContext,
-    /// Only set for numbers, see [`LexedNumber`]
     mantissa_end: usize,
-    /// The exponent ends where the token does
     exponent_start: Option<NonZeroUsize>,
 }
 
@@ -271,7 +268,6 @@ impl<'source, 'errors> TokenStream<'source, 'errors> {
         self.inner.sink.push(error);
     }
 
-    /// Rewinds to the start of the last token so that it is lexed again
     #[inline]
     pub(crate) fn unread(&mut self, token: TokenWithContext) {
         debug_assert!(self.cached.is_none(), "only the last token can be put back");
@@ -291,8 +287,6 @@ impl<'source, 'errors> TokenStream<'source, 'errors> {
         self.inner.pos
     }
 
-    /// Reads the next number.
-    /// Yields `None`, consuming nothing, when the next token isn't a number
     #[inline]
     pub(crate) fn next_number(&mut self) -> raw::Result<Option<NumberParts<'source>>> {
         self.peek_token()?;

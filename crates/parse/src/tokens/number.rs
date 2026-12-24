@@ -6,18 +6,13 @@ use crate::{
     tokens::{CharWithContext, byte_range},
 };
 
-/// Where a lexed number and its parts are
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct LexedNumber {
-    /// Starts where the number does
     pub(crate) mantissa: Range<usize>,
-    /// Excludes the `e` and any `+`, and is `None` when it is all zeros
     pub(crate) exponent: Option<Range<usize>>,
-    /// Lies after the exponent, even a dropped one
     pub(crate) end: usize,
 }
 
-/// A number as ranges into `source`
 pub struct NumberParts<'a> {
     pub(crate) source: &'a str,
     pub(crate) mantissa: Range<usize>,
@@ -152,8 +147,6 @@ fn leading_zero_error(input: &str, start: usize, at: usize) -> raw::Error {
     )
 }
 
-/// Lexes a whole number in one pass, exponent included
-///
 /// ```abnf
 /// number        = [ minus ] int [ frac ] [ exp ]
 /// decimal-point = %x2E              ; .
@@ -196,8 +189,6 @@ fn mantissa_end(input: &str, start: usize) -> raw::Result<usize> {
     }
 }
 
-/// `e_at` is the `e` or `E` that starts the exponent.
-/// Returns the exponent, see [`LexedNumber::exponent`], and where it ends
 fn parse_exponent(input: &str, e_at: usize) -> raw::Result<(Option<Range<usize>>, usize)> {
     let bytes = input.as_bytes();
     let mut at = e_at + 1;
@@ -227,7 +218,6 @@ fn parse_exponent(input: &str, e_at: usize) -> raw::Result<(Option<Range<usize>>
     Ok((nonzero.then_some(start..at), at))
 }
 
-/// `at` is where the first digit of the exponent should be
 #[cold]
 #[inline(never)]
 fn exponent_error(input: &str, e_at: usize, signed: bool, at: usize) -> raw::Error {
