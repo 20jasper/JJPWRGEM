@@ -96,13 +96,15 @@ impl<'a> Visitor<'a> for UglifyEmitVisitor<'_> {
     }
 
     #[inline]
-    fn on_mantissa(&mut self, _range: Range<usize>, mantissa: &'a str) {
+    fn on_number(
+        &mut self,
+        (_, mantissa): (Range<usize>, &'a str),
+        exponent: Option<(Range<usize>, &'a str)>,
+    ) {
         self.emit_mantissa(mantissa);
-    }
-
-    #[inline]
-    fn on_exponent(&mut self, _range: Range<usize>, exponent: &'a str) {
-        self.emit_exponent(exponent);
+        if let Some((_, exponent)) = exponent {
+            self.emit_exponent(exponent);
+        }
     }
 
     #[inline]

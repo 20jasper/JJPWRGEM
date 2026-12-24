@@ -28,8 +28,11 @@ pub trait Visitor<'a> {
     fn on_array_close(&mut self, close: Close);
     fn on_null(&mut self, range: Range<usize>);
     fn on_string(&mut self, range: Range<usize>, value: &'a str);
-    fn on_mantissa(&mut self, range: Range<usize>, mantissa: &'a str);
-    fn on_exponent(&mut self, range: Range<usize>, exponent: &'a str);
+    fn on_number(
+        &mut self,
+        mantissa: (Range<usize>, &'a str),
+        exponent: Option<(Range<usize>, &'a str)>,
+    );
     fn on_boolean(&mut self, range: Range<usize>, value: bool);
     fn on_item_delim(&mut self);
 }
@@ -87,10 +90,8 @@ fn parse_tokens_at_depth<'a>(
                     visitor.on_string(body, &text[body]);
                 }
                 Token::Mantissa => {
-                    visitor.on_mantissa(range, &text[range]);
-                    if let Some(exponent) = tokens.next_exponent()? {
-                        visitor.on_exponent(exponent.range, &text[exponent.range]);
-                    }
+                    let exponent = tokens.next_exponent()?.map(|e| (e, &text[e]));
+                    visitor.on_number((range, &text[range]), exponent);
                     // include the exponent, even a dropped one, so repairs land after it
                     range.end = tokens.pos();
                 }
@@ -174,10 +175,10 @@ pub(crate) fn visit_value<'a>(
         Value::Null(r) => visitor.on_null(*r),
         Value::String(r) => visitor.on_string(*r, &source[*r]),
         Value::Number { mantissa, exponent } => {
-            visitor.on_mantissa(*mantissa, &source[*mantissa]);
-            if let Some(exponent) = exponent {
-                visitor.on_exponent(*exponent, &source[*exponent]);
-            }
+            visitor.on_number(
+                (*mantissa, &source[*mantissa]),
+                exponent.map(|e| (e, &source[e])),
+            );
         }
         Value::Boolean(r, b) => visitor.on_boolean(*r, *b),
         Value::Object(r, ObjectEntries(items)) => {
@@ -222,8 +223,7 @@ mod tests {
         ArrayClose(Close),
         Null(Range<usize>),
         String(Range<usize>),
-        Mantissa(Range<usize>),
-        Exponent(Range<usize>),
+        Number(Range<usize>, Option<Range<usize>>),
         Boolean(Range<usize>, bool),
         ItemDelim,
     }
@@ -272,12 +272,13 @@ mod tests {
             self.events.push(Event::String(range));
         }
 
-        fn on_mantissa(&mut self, range: Range<usize>, _mantissa: &'a str) {
-            self.events.push(Event::Mantissa(range));
-        }
-
-        fn on_exponent(&mut self, range: Range<usize>, _exponent: &'a str) {
-            self.events.push(Event::Exponent(range));
+        fn on_number(
+            &mut self,
+            (mantissa, _): (Range<usize>, &'a str),
+            exponent: Option<(Range<usize>, &'a str)>,
+        ) {
+            self.events
+                .push(Event::Number(mantissa, exponent.map(|(range, _)| range)));
         }
 
         fn on_boolean(&mut self, range: Range<usize>, value: bool) {
@@ -302,8 +303,7 @@ mod tests {
             Event::ObjectOpen(10..11),
             Event::ObjectKey(12..13),
             Event::ObjectKeyValDelim,
-            Event::Mantissa(15..16),
-            Event::Exponent(17..18),
+            Event::Number(15..16, Some(17..18)),
             Event::ObjectClose(Close::Bracket(18..19)),
             Event::ArrayClose(Close::Bracket(19..20)),
             Event::ItemDelim,

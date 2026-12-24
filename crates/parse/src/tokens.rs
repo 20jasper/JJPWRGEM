@@ -19,7 +19,6 @@ pub enum Token {
     ClosedSquareBracket,
     String,
     Mantissa,
-    Exponent,
     Null,
     True,
     False,
@@ -58,7 +57,6 @@ impl Display for Token {
             Token::ClosedSquareBracket => "]",
             Token::String => "string",
             Token::Mantissa => "mantissa",
-            Token::Exponent => "exponent",
             Token::Null => NULL,
             Token::True => TRUE,
             Token::False => FALSE,
@@ -94,7 +92,6 @@ impl Display for ErrorToken {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.tag {
             Token::String | Token::Mantissa => write!(f, "`{}`", self.content),
-            Token::Exponent => write!(f, "`e{}`", self.content),
             t => write!(f, "{t}"),
         }
     }

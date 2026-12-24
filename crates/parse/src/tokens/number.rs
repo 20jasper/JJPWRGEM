@@ -293,14 +293,14 @@ pub fn parse_exponent(
     input: &str,
     exponent_range: Range<usize>,
     bytes: &mut Peekable<impl Iterator<Item = ByteWithContext>>,
-) -> raw::Result<Option<TokenWithContext>> {
+) -> raw::Result<Option<Range<usize>>> {
     let mut state = ExponentState::MinusOrPlusOrDigit { exponent_range };
 
     loop {
         state = state.process(bytes, input)?;
         match state {
             ExponentState::End(range) => {
-                break Ok(Some(TokenWithContext::new(Token::Exponent, range)));
+                break Ok(Some(range));
             }
             ExponentState::Zero => break Ok(None),
             _ => {}
@@ -332,7 +332,7 @@ mod tests {
         let mut sink = ErrorSink::new(input);
         let mut tokens = stream::TokenStream::new(input, SyntaxOptions::JSON, &mut sink);
         let m = tokens.next_token().unwrap().unwrap().range;
-        let e = tokens.next_exponent().unwrap().map(|e| &input[e.range]);
+        let e = tokens.next_exponent().unwrap().map(|e| &input[e]);
 
         assert_eq!((&input[m], e), (mantissa, exponent));
         assert_eq!(tokens.next_token(), Ok(None));

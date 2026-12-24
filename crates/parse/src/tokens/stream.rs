@@ -281,7 +281,7 @@ impl<'source, 'errors> TokenStream<'source, 'errors> {
     /// Lexes the exponent touching the mantissa that was just consumed.
     /// An all zero exponent is consumed but yields `None`
     #[inline]
-    pub(crate) fn next_exponent(&mut self) -> raw::Result<Option<TokenWithContext>> {
+    pub(crate) fn next_exponent(&mut self) -> raw::Result<Option<Range<usize>>> {
         debug_assert!(self.cached.is_none(), "must directly follow a mantissa");
         let at = self.inner.pos;
         let Some(b'e' | b'E') = self.inner.input.as_bytes().get(at) else {

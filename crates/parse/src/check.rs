@@ -30,9 +30,12 @@ impl<'a> Visitor<'a> for NoopVisitor {
     #[inline]
     fn on_string(&mut self, _range: Range<usize>, _value: &'a str) {}
     #[inline]
-    fn on_mantissa(&mut self, _range: Range<usize>, _mantissa: &'a str) {}
-    #[inline]
-    fn on_exponent(&mut self, _range: Range<usize>, _exponent: &'a str) {}
+    fn on_number(
+        &mut self,
+        _mantissa: (Range<usize>, &'a str),
+        _exponent: Option<(Range<usize>, &'a str)>,
+    ) {
+    }
     #[inline]
     fn on_boolean(&mut self, _range: Range<usize>, _value: bool) {}
     #[inline]
