@@ -137,7 +137,7 @@ impl From<Option<JsonChar>> for JsonCharOption {
 pub struct TokenWithContext {
     pub token: Token,
     pub range: Range<usize>,
-    pub(crate) mantissa_end: usize,
+    mantissa_end: usize,
 }
 
 impl TokenWithContext {
@@ -156,6 +156,22 @@ impl TokenWithContext {
             Token::String => self.range.start + 1..self.range.end - 1,
             _ => self.range,
         }
+    }
+
+    #[inline]
+    pub(crate) fn mantissa_range(&self) -> Range<usize> {
+        self.range.start..self.mantissa_end
+    }
+
+    #[inline]
+    pub(crate) fn exponent_range(&self, source: &str) -> Option<Range<usize>> {
+        let end = self.range.end;
+        (self.mantissa_end != end)
+            .then(|| {
+                let after_e = self.mantissa_end + 1;
+                after_e + usize::from(source.as_bytes()[after_e] == b'+')..end
+            })
+            .filter(|&exponent| source[exponent].bytes().any(|b| matches!(b, b'1'..=b'9')))
     }
 }
 

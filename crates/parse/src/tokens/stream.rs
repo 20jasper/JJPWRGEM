@@ -6,7 +6,7 @@ use crate::{
     tokens::{
         ByteWithContext, FALSE, NULL, TRUE, Token, TokenWithContext,
         lexical::JsonChar,
-        number::{NumberParts, exponent_range, parse_number},
+        number::{NumberParts, parse_number},
         string::parse_string,
     },
 };
@@ -266,8 +266,8 @@ impl<'source, 'errors> TokenStream<'source, 'errors> {
             .take_if(|token| token.token == Token::Number)
             .map(|number| NumberParts {
                 source,
-                mantissa: number.range.start..number.mantissa_end,
-                exponent: exponent_range(source, number),
+                mantissa: number.mantissa_range(),
+                exponent: number.exponent_range(source),
             }))
     }
 

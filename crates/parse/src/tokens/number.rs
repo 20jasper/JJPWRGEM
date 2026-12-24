@@ -24,16 +24,6 @@ impl<'a> NumberParts<'a> {
     }
 }
 
-pub(crate) fn exponent_range(input: &str, number: TokenWithContext) -> Option<Range<usize>> {
-    let end = number.range.end;
-    (number.mantissa_end != end)
-        .then(|| {
-            let after_e = number.mantissa_end + 1;
-            after_e + usize::from(input.as_bytes()[after_e] == b'+')..end
-        })
-        .filter(|&exponent| input[exponent].bytes().any(|b| matches!(b, b'1'..=b'9')))
-}
-
 fn char_at(input: &str, pos: usize) -> Option<CharWithContext> {
     input[pos..].chars().next().map(|c| (pos, c).into())
 }
