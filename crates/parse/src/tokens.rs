@@ -18,7 +18,8 @@ pub enum Token {
     OpenSquareBracket,
     ClosedSquareBracket,
     String,
-    Mantissa,
+    /// Spans only the mantissa. Read the exponent with `TokenStream::next_exponent()`.
+    Number,
     Null,
     True,
     False,
@@ -34,14 +35,14 @@ impl Token {
                 | Token::Null
                 | Token::True
                 | Token::False
-                | Token::Mantissa
+                | Token::Number
         )
     }
 
     pub(crate) fn is_scalar(self) -> bool {
         matches!(
             self,
-            Token::String | Token::Null | Token::True | Token::False | Token::Mantissa
+            Token::String | Token::Null | Token::True | Token::False | Token::Number
         )
     }
 }
@@ -56,7 +57,7 @@ impl Display for Token {
             Token::OpenSquareBracket => "[",
             Token::ClosedSquareBracket => "]",
             Token::String => "string",
-            Token::Mantissa => "mantissa",
+            Token::Number => "number",
             Token::Null => NULL,
             Token::True => TRUE,
             Token::False => FALSE,
@@ -91,7 +92,7 @@ impl ErrorToken {
 impl Display for ErrorToken {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.tag {
-            Token::String | Token::Mantissa => write!(f, "`{}`", self.content),
+            Token::String | Token::Number => write!(f, "`{}`", self.content),
             t => write!(f, "{t}"),
         }
     }

@@ -89,7 +89,7 @@ fn parse_tokens_at_depth<'a>(
                     let body = token_ctx.content_range();
                     visitor.on_string(body, &text[body]);
                 }
-                Token::Mantissa => {
+                Token::Number => {
                     let exponent = tokens.next_exponent()?.map(|e| (e, &text[e]));
                     visitor.on_number((range, &text[range]), exponent);
                     // include the exponent, even a dropped one, so repairs land after it

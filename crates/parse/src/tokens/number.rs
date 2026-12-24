@@ -267,7 +267,7 @@ pub fn parse_mantissa(input: &str, start: usize) -> raw::Result<TokenWithContext
     loop {
         match state.process(bytes.get(at).copied()) {
             Some(MantissaState::End) => {
-                break Ok(TokenWithContext::new(Token::Mantissa, start..at));
+                break Ok(TokenWithContext::new(Token::Number, start..at));
             }
             Some(next) => state = next,
             None => break Err(mantissa_error(state, input, start, at)),
