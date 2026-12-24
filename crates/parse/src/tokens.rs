@@ -6,6 +6,7 @@ pub(crate) mod string;
 use core::{fmt::Display, iter::Peekable, range::Range};
 
 pub use lexical::{JsonByte, JsonChar};
+pub use number::NumberParts;
 pub use stream::TokenStream;
 
 #[repr(u8)]
@@ -18,7 +19,7 @@ pub enum Token {
     OpenSquareBracket,
     ClosedSquareBracket,
     String,
-    /// Spans only the mantissa. Read the exponent with `TokenStream::next_exponent()`.
+    /// Marks a number. Read it with `TokenStream::next_number()`.
     Number,
     Null,
     True,
@@ -36,13 +37,6 @@ impl Token {
                 | Token::True
                 | Token::False
                 | Token::Number
-        )
-    }
-
-    pub(crate) fn is_scalar(self) -> bool {
-        matches!(
-            self,
-            Token::String | Token::Null | Token::True | Token::False | Token::Number
         )
     }
 }

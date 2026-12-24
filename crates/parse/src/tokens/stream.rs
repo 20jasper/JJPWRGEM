@@ -7,7 +7,7 @@ use crate::{
         ByteWithContext, BytesWithContext, FALSE, NULL, TRUE, Token, TokenWithContext, byte_range,
         current_byte_pos,
         lexical::JsonChar,
-        number::{parse_exponent, parse_mantissa},
+        number::{NumberParts, parse_exponent, parse_mantissa},
         string::parse_string,
     },
 };
@@ -278,10 +278,31 @@ impl<'source, 'errors> TokenStream<'source, 'errors> {
         self.inner.pos
     }
 
+    /// Reads the next number, mantissa and any touching exponent together.
+    /// Yields `None`, consuming nothing, when the next token isn't a number.
+    /// An all zero exponent is consumed, so [`Self::pos`] lies after it, but isn't returned
+    #[inline]
+    pub(crate) fn next_number(&mut self) -> raw::Result<Option<NumberParts<'source>>> {
+        let Some(&TokenWithContext {
+            token: Token::Number,
+            range: mantissa,
+        }) = self.peek_token()?
+        else {
+            return Ok(None);
+        };
+        self.cached = None;
+        let exponent = self.next_exponent()?;
+        Ok(Some(NumberParts {
+            source: self.inner.input,
+            mantissa,
+            exponent,
+        }))
+    }
+
     /// Lexes the exponent touching the mantissa that was just consumed.
     /// An all zero exponent is consumed but yields `None`
     #[inline]
-    pub(crate) fn next_exponent(&mut self) -> raw::Result<Option<Range<usize>>> {
+    fn next_exponent(&mut self) -> raw::Result<Option<Range<usize>>> {
         debug_assert!(self.cached.is_none(), "must directly follow a mantissa");
         let at = self.inner.pos;
         let Some(b'e' | b'E') = self.inner.input.as_bytes().get(at) else {

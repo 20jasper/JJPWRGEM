@@ -3,6 +3,7 @@ mod object;
 
 use core::range::Range;
 
+pub use crate::tokens::NumberParts;
 use crate::{
     ErrorKind, SyntaxOptions,
     error::raw::{self, Removal, Repair},
@@ -14,25 +15,6 @@ use crate::{
 pub enum Close {
     Bracket(Range<usize>),
     Missing { at: usize },
-}
-
-/// A number as ranges into `source`
-pub struct NumberParts<'a> {
-    pub(crate) source: &'a str,
-    pub(crate) mantissa: Range<usize>,
-    pub(crate) exponent: Option<Range<usize>>,
-}
-
-impl<'a> NumberParts<'a> {
-    #[inline]
-    pub(crate) fn mantissa_text(&self) -> &'a str {
-        &self.source[self.mantissa]
-    }
-
-    #[inline]
-    pub(crate) fn exponent_text(&self) -> Option<&'a str> {
-        self.exponent.map(|e| &self.source[e])
-    }
 }
 
 pub trait Visitor<'a> {
@@ -93,31 +75,26 @@ fn parse_tokens_at_depth<'a>(
     let range = match peeked.token {
         Token::OpenCurlyBrace => parse_object(tokens, options, text, depth, visitor)?,
         Token::OpenSquareBracket => parse_array(tokens, options, text, depth, visitor)?,
-        t if t.is_scalar() => {
+        Token::Number if let Some(number) = tokens.next_number()? => {
+            visitor.on_number(number);
+            // ends after the exponent, even a dropped one, so repairs land after it
+            peeked.range.start..tokens.pos()
+        }
+        t @ (Token::String | Token::Null | Token::True | Token::False) => {
             let token_ctx = tokens
                 .next_token()?
                 .expect("peek guaranteed a value for scalar token");
-            let mut range = token_ctx.range;
+            let range = token_ctx.range;
 
             match t {
                 Token::String => {
                     let body = token_ctx.content_range();
                     visitor.on_string(body, &text[body]);
                 }
-                Token::Number => {
-                    let exponent = tokens.next_exponent()?;
-                    visitor.on_number(NumberParts {
-                        source: text,
-                        mantissa: range,
-                        exponent,
-                    });
-                    // include the exponent, even a dropped one, so repairs land after it
-                    range.end = tokens.pos();
-                }
                 Token::Null => visitor.on_null(range),
                 Token::True => visitor.on_boolean(range, true),
                 Token::False => visitor.on_boolean(range, false),
-                _ => unreachable!("guard prevents non scalars"),
+                _ => unreachable!("pattern prevents other tokens"),
             }
 
             range

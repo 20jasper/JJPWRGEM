@@ -9,6 +9,25 @@ use crate::{
     },
 };
 
+/// A number as ranges into `source`
+pub struct NumberParts<'a> {
+    pub(crate) source: &'a str,
+    pub(crate) mantissa: Range<usize>,
+    pub(crate) exponent: Option<Range<usize>>,
+}
+
+impl<'a> NumberParts<'a> {
+    #[inline]
+    pub(crate) fn mantissa_text(&self) -> &'a str {
+        &self.source[self.mantissa]
+    }
+
+    #[inline]
+    pub(crate) fn exponent_text(&self) -> Option<&'a str> {
+        self.exponent.map(|e| &self.source[e])
+    }
+}
+
 fn char_at(input: &str, pos: usize) -> Option<CharWithContext> {
     input[pos..].chars().next().map(|c| (pos, c).into())
 }
@@ -331,10 +350,12 @@ mod tests {
     fn number_tokens(#[case] input: &str, #[case] mantissa: &str, #[case] exponent: Option<&str>) {
         let mut sink = ErrorSink::new(input);
         let mut tokens = stream::TokenStream::new(input, SyntaxOptions::JSON, &mut sink);
-        let m = tokens.next_token().unwrap().unwrap().range;
-        let e = tokens.next_exponent().unwrap().map(|e| &input[e]);
+        let number = tokens.next_number().unwrap().unwrap();
 
-        assert_eq!((&input[m], e), (mantissa, exponent));
+        assert_eq!(
+            (number.mantissa_text(), number.exponent_text()),
+            (mantissa, exponent)
+        );
         assert_eq!(tokens.next_token(), Ok(None));
     }
 
