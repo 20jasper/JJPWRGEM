@@ -1,4 +1,4 @@
-use core::{num::NonZeroUsize, range::Range};
+use core::range::Range;
 
 use crate::{
     ErrorKind, SyntaxOptions,
@@ -6,7 +6,7 @@ use crate::{
     tokens::{
         ByteWithContext, FALSE, NULL, TRUE, Token, TokenWithContext,
         lexical::JsonChar,
-        number::{LexedNumber, NumberParts, parse_number},
+        number::{NumberParts, TokenWithParts, parse_number},
         string::parse_string,
     },
 };
@@ -56,35 +56,6 @@ fn line_comment_len(rest: &[u8]) -> usize {
 
 fn block_comment_len(rest: &[u8]) -> Option<usize> {
     memchr::memmem::find(rest, BLOCK_COMMENT_CLOSE).map(|offset| offset + BLOCK_COMMENT_CLOSE.len())
-}
-
-#[derive(Debug, Clone, Copy)]
-struct Lexed {
-    token: TokenWithContext,
-    mantissa_end: usize,
-    exponent_start: Option<NonZeroUsize>,
-}
-
-impl Lexed {
-    #[inline]
-    fn number(number: LexedNumber) -> Self {
-        Self {
-            token: TokenWithContext::new(Token::Number, number.mantissa.start..number.end),
-            mantissa_end: number.mantissa.end,
-            exponent_start: number.exponent.and_then(|e| NonZeroUsize::new(e.start)),
-        }
-    }
-}
-
-impl From<TokenWithContext> for Lexed {
-    #[inline]
-    fn from(token: TokenWithContext) -> Self {
-        Self {
-            token,
-            mantissa_end: 0,
-            exponent_start: None,
-        }
-    }
 }
 
 #[derive(Debug)]
@@ -196,7 +167,7 @@ impl<'source, 'errors> TokenStreamInner<'source, 'errors> {
 }
 
 impl Iterator for TokenStreamInner<'_, '_> {
-    type Item = raw::Result<Lexed>;
+    type Item = raw::Result<TokenWithParts>;
 
     fn next(&mut self) -> Option<Self::Item> {
         loop {
@@ -205,15 +176,13 @@ impl Iterator for TokenStreamInner<'_, '_> {
 
             if let Some(tok) = ctx.as_token_with_context() {
                 self.pos = ctx.range().end;
-                return Some(Ok(Lexed::from(tok)));
+                return Some(Ok(TokenWithParts::from(tok)));
             }
 
             let token = match ctx.as_byte() {
-                b'"' => self.lex_with(parse_string).map(Lexed::from),
-                b'0'..=b'9' | b'-' => parse_number(self.input, self.pos).map(|number| {
-                    self.pos = number.end;
-                    Lexed::number(number)
-                }),
+                b'"' => self.lex_with(parse_string).map(TokenWithParts::from),
+                b'0'..=b'9' | b'-' => parse_number(self.input, self.pos)
+                    .inspect(|number| self.pos = number.token.range.end),
                 b'n' | b't' | b'f' => {
                     let (expected, token) = match ctx.as_byte() {
                         b'n' => (NULL, Token::Null),
@@ -244,7 +213,7 @@ impl Iterator for TokenStreamInner<'_, '_> {
 #[derive(Debug)]
 pub struct TokenStream<'source, 'errors> {
     inner: TokenStreamInner<'source, 'errors>,
-    cached: Option<Lexed>,
+    cached: Option<TokenWithParts>,
 }
 
 impl<'source, 'errors> TokenStream<'source, 'errors> {
@@ -292,7 +261,7 @@ impl<'source, 'errors> TokenStream<'source, 'errors> {
     #[inline]
     pub(crate) fn next_number(&mut self) -> raw::Result<Option<NumberParts<'source>>> {
         self.peek_token()?;
-        let Some(Lexed {
+        let Some(TokenWithParts {
             token:
                 TokenWithContext {
                     token: Token::Number,
@@ -316,19 +285,19 @@ impl<'source, 'errors> TokenStream<'source, 'errors> {
     pub fn peek_token(&mut self) -> raw::Result<Option<&TokenWithContext>> {
         if self.cached.is_none() {
             match self.inner.next() {
-                Some(Ok(lexed)) => self.cached = Some(lexed),
+                Some(Ok(token)) => self.cached = Some(token),
                 Some(Err(err)) => return Err(err),
                 None => return Ok(None),
             }
         }
 
-        Ok(self.cached.as_ref().map(|lexed| &lexed.token))
+        Ok(self.cached.as_ref().map(|cached| &cached.token))
     }
 
     #[inline]
     pub fn next_token(&mut self) -> raw::Result<Option<TokenWithContext>> {
-        if let Some(lexed) = self.cached.take() {
-            Ok(Some(lexed.token))
+        if let Some(cached) = self.cached.take() {
+            Ok(Some(cached.token))
         } else {
             self.next().transpose()
         }
@@ -341,6 +310,6 @@ impl Iterator for TokenStream<'_, '_> {
     fn next(&mut self) -> Option<Self::Item> {
         self.inner
             .next()
-            .map(|lexed| lexed.map(|lexed| lexed.token))
+            .map(|result| result.map(|parts| parts.token))
     }
 }

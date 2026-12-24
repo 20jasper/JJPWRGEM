@@ -1,16 +1,27 @@
-use core::range::Range;
+use core::{num::NonZeroUsize, range::Range};
 
 use crate::{
     ErrorKind,
     error::raw,
-    tokens::{CharWithContext, byte_range},
+    tokens::{CharWithContext, Token, TokenWithContext, byte_range},
 };
 
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct LexedNumber {
-    pub(crate) mantissa: Range<usize>,
-    pub(crate) exponent: Option<Range<usize>>,
-    pub(crate) end: usize,
+pub(crate) struct TokenWithParts {
+    pub(crate) token: TokenWithContext,
+    pub(crate) mantissa_end: usize,
+    pub(crate) exponent_start: Option<NonZeroUsize>,
+}
+
+impl From<TokenWithContext> for TokenWithParts {
+    #[inline]
+    fn from(token: TokenWithContext) -> Self {
+        Self {
+            token,
+            mantissa_end: 0,
+            exponent_start: None,
+        }
+    }
 }
 
 pub struct NumberParts<'a> {
@@ -160,16 +171,16 @@ fn leading_zero_error(input: &str, start: usize, at: usize) -> raw::Error {
 /// zero          = %x30              ; 0
 /// ```
 /// See [RFC 8259 Section 6](https://datatracker.ietf.org/doc/html/rfc8259#section-6)
-pub(crate) fn parse_number(input: &str, start: usize) -> raw::Result<LexedNumber> {
+pub(crate) fn parse_number(input: &str, start: usize) -> raw::Result<TokenWithParts> {
     let mantissa_end = mantissa_end(input, start)?;
     let (exponent, end) = match input.as_bytes().get(mantissa_end) {
         Some(b'e' | b'E') => parse_exponent(input, mantissa_end)?,
         _ => (None, mantissa_end),
     };
-    Ok(LexedNumber {
-        mantissa: start..mantissa_end,
-        exponent,
-        end,
+    Ok(TokenWithParts {
+        token: TokenWithContext::new(Token::Number, start..end),
+        mantissa_end,
+        exponent_start: exponent.and_then(|e| NonZeroUsize::new(e.start)),
     })
 }
 
@@ -239,11 +250,7 @@ mod tests {
     use rstest::rstest;
 
     use super::*;
-    use crate::{
-        SyntaxOptions,
-        error::ErrorSink,
-        tokens::{Token, TokenWithContext, stream},
-    };
+    use crate::{SyntaxOptions, error::ErrorSink, tokens::stream};
 
     #[rstest]
     #[case("12", "12", None)]
@@ -278,14 +285,14 @@ mod tests {
     fn number_stops_at_the_first_byte_that_is_not_part_of_it() {
         let number = parse_number("-12.34x", 0).unwrap();
 
-        assert_eq!(number.end, 6);
+        assert_eq!(number.token.range.end, 6);
     }
 
     #[test]
     fn number_keeps_utf8_boundary() {
         let number = parse_number("1é", 0).unwrap();
 
-        assert_eq!(number.end, 1);
+        assert_eq!(number.token.range.end, 1);
     }
 
     #[test]
