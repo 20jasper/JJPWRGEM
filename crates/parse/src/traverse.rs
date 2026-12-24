@@ -16,6 +16,25 @@ pub enum Close {
     Missing { at: usize },
 }
 
+/// A number as ranges into `source`
+pub struct NumberParts<'a> {
+    pub(crate) source: &'a str,
+    pub(crate) mantissa: Range<usize>,
+    pub(crate) exponent: Option<Range<usize>>,
+}
+
+impl<'a> NumberParts<'a> {
+    #[inline]
+    pub(crate) fn mantissa_text(&self) -> &'a str {
+        &self.source[self.mantissa]
+    }
+
+    #[inline]
+    pub(crate) fn exponent_text(&self) -> Option<&'a str> {
+        self.exponent.map(|e| &self.source[e])
+    }
+}
+
 pub trait Visitor<'a> {
     type Output;
 
@@ -28,11 +47,7 @@ pub trait Visitor<'a> {
     fn on_array_close(&mut self, close: Close);
     fn on_null(&mut self, range: Range<usize>);
     fn on_string(&mut self, range: Range<usize>, value: &'a str);
-    fn on_number(
-        &mut self,
-        mantissa: (Range<usize>, &'a str),
-        exponent: Option<(Range<usize>, &'a str)>,
-    );
+    fn on_number(&mut self, number: NumberParts<'a>);
     fn on_boolean(&mut self, range: Range<usize>, value: bool);
     fn on_item_delim(&mut self);
 }
@@ -90,8 +105,12 @@ fn parse_tokens_at_depth<'a>(
                     visitor.on_string(body, &text[body]);
                 }
                 Token::Number => {
-                    let exponent = tokens.next_exponent()?.map(|e| (e, &text[e]));
-                    visitor.on_number((range, &text[range]), exponent);
+                    let exponent = tokens.next_exponent()?;
+                    visitor.on_number(NumberParts {
+                        source: text,
+                        mantissa: range,
+                        exponent,
+                    });
                     // include the exponent, even a dropped one, so repairs land after it
                     range.end = tokens.pos();
                 }
@@ -175,10 +194,11 @@ pub(crate) fn visit_value<'a>(
         Value::Null(r) => visitor.on_null(*r),
         Value::String(r) => visitor.on_string(*r, &source[*r]),
         Value::Number { mantissa, exponent } => {
-            visitor.on_number(
-                (*mantissa, &source[*mantissa]),
-                exponent.map(|e| (e, &source[e])),
-            );
+            visitor.on_number(NumberParts {
+                source,
+                mantissa: *mantissa,
+                exponent: *exponent,
+            });
         }
         Value::Boolean(r, b) => visitor.on_boolean(*r, *b),
         Value::Object(r, ObjectEntries(items)) => {
@@ -272,13 +292,9 @@ mod tests {
             self.events.push(Event::String(range));
         }
 
-        fn on_number(
-            &mut self,
-            (mantissa, _): (Range<usize>, &'a str),
-            exponent: Option<(Range<usize>, &'a str)>,
-        ) {
+        fn on_number(&mut self, number: NumberParts<'a>) {
             self.events
-                .push(Event::Number(mantissa, exponent.map(|(range, _)| range)));
+                .push(Event::Number(number.mantissa, number.exponent));
         }
 
         fn on_boolean(&mut self, range: Range<usize>, value: bool) {

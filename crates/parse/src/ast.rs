@@ -229,7 +229,7 @@ pub(crate) mod visitor {
 
     use crate::{
         ast::{ObjectEntries, Value},
-        traverse::{Close, Visitor},
+        traverse::{Close, NumberParts, Visitor},
     };
 
     #[derive(Debug, Default)]
@@ -380,14 +380,10 @@ pub(crate) mod visitor {
         }
 
         #[inline]
-        fn on_number(
-            &mut self,
-            (mantissa, _): (Range<usize>, &'a str),
-            exponent: Option<(Range<usize>, &'a str)>,
-        ) {
+        fn on_number(&mut self, number: NumberParts<'a>) {
             self.emit_value(Value::Number {
-                mantissa,
-                exponent: exponent.map(|(range, _)| range),
+                mantissa: number.mantissa,
+                exponent: number.exponent,
             });
         }
 

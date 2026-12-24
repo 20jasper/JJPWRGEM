@@ -4,7 +4,7 @@ use crate::{
     Result, SyntaxOptions,
     error::ErrorSink,
     tokens::TokenStream,
-    traverse::{Close, Visitor, parse_tokens},
+    traverse::{Close, NumberParts, Visitor, parse_tokens},
 };
 
 #[derive(Debug)]
@@ -30,12 +30,7 @@ impl<'a> Visitor<'a> for NoopVisitor {
     #[inline]
     fn on_string(&mut self, _range: Range<usize>, _value: &'a str) {}
     #[inline]
-    fn on_number(
-        &mut self,
-        _mantissa: (Range<usize>, &'a str),
-        _exponent: Option<(Range<usize>, &'a str)>,
-    ) {
-    }
+    fn on_number(&mut self, _number: NumberParts<'a>) {}
     #[inline]
     fn on_boolean(&mut self, _range: Range<usize>, _value: bool) {}
     #[inline]
