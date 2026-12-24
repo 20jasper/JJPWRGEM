@@ -195,8 +195,10 @@ impl<'source, 'errors> TokenStreamInner<'source, 'errors> {
     }
 }
 
-impl TokenStreamInner<'_, '_> {
-    fn lex(&mut self) -> Option<raw::Result<Lexed>> {
+impl Iterator for TokenStreamInner<'_, '_> {
+    type Item = raw::Result<Lexed>;
+
+    fn next(&mut self) -> Option<Self::Item> {
         loop {
             self.consume_whitespace();
             let ctx = self.peek_byte_with_context()?;
@@ -313,7 +315,7 @@ impl<'source, 'errors> TokenStream<'source, 'errors> {
     #[inline]
     pub fn peek_token(&mut self) -> raw::Result<Option<&TokenWithContext>> {
         if self.cached.is_none() {
-            match self.inner.lex() {
+            match self.inner.next() {
                 Some(Ok(lexed)) => self.cached = Some(lexed),
                 Some(Err(err)) => return Err(err),
                 None => return Ok(None),
@@ -337,6 +339,8 @@ impl Iterator for TokenStream<'_, '_> {
     type Item = raw::Result<TokenWithContext>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.inner.lex().map(|lexed| lexed.map(|lexed| lexed.token))
+        self.inner
+            .next()
+            .map(|lexed| lexed.map(|lexed| lexed.token))
     }
 }
