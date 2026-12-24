@@ -315,10 +315,6 @@ mod tests {
     use super::*;
     use crate::{SyntaxOptions, error::ErrorSink, tokens::stream};
 
-    fn str_to_tokens(s: &str) -> raw::Result<Vec<TokenWithContext>> {
-        stream::TokenStream::new(s, SyntaxOptions::JSON, &mut ErrorSink::new(s)).collect()
-    }
-
     #[rstest]
     #[case("12", "12", None)]
     #[case("12e12", "12", Some("12"))]
@@ -333,19 +329,13 @@ mod tests {
     #[case("1e-000015", "1", Some("-000015"))]
     #[case("1e-15", "1", Some("-15"))]
     fn number_tokens(#[case] input: &str, #[case] mantissa: &str, #[case] exponent: Option<&str>) {
-        let tokens = str_to_tokens(input).unwrap();
-        let result = match tokens.as_slice() {
-            [m] => {
-                let mr = m.range;
-                (&input[mr.start..mr.end], None)
-            }
-            [m, e] => (
-                &input[m.range.start..m.range.end],
-                Some(&input[e.range.start..e.range.end]),
-            ),
-            _ => panic!("unexpected token count: {}", tokens.len()),
-        };
-        assert_eq!(result, (mantissa, exponent));
+        let mut sink = ErrorSink::new(input);
+        let mut tokens = stream::TokenStream::new(input, SyntaxOptions::JSON, &mut sink);
+        let m = tokens.next_token().unwrap().unwrap().range;
+        let e = tokens.next_exponent().unwrap().map(|e| &input[e.range]);
+
+        assert_eq!((&input[m], e), (mantissa, exponent));
+        assert_eq!(tokens.next_token(), Ok(None));
     }
 
     #[test]

@@ -174,6 +174,9 @@ fn nested_unclosed_containers_end_together() {
 #[case::separators_and_extra_closer(r#"[{"a" 1 "b":2,, "c":[1 2,]} 3,]]"#)]
 #[case::missing_closes(r#"{"a" 1 "b":[1 2,{"c" null"#)]
 #[case::leading_comma(r#"{,"a":[,1,2]}"#)]
+#[case::missing_comma_after_exponent("[1e5 2]")]
+#[case::missing_comma_after_zero_exponent("[1e0 2]")]
+#[case::missing_close_after_zero_exponent(r#"{"a":1e0"#)]
 fn applying_every_first_safe_patch_yields_valid_json(#[case] source: &str) {
     let errors = jjpwrgem_parse::validate_str(source, SyntaxOptions::JSON).unwrap_err();
     let mut patches: Vec<_> = errors

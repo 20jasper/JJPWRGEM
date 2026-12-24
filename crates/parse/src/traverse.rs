@@ -79,7 +79,7 @@ fn parse_tokens_at_depth<'a>(
             let token_ctx = tokens
                 .next_token()?
                 .expect("peek guaranteed a value for scalar token");
-            let range = token_ctx.range;
+            let mut range = token_ctx.range;
 
             match t {
                 Token::String => {
@@ -88,18 +88,11 @@ fn parse_tokens_at_depth<'a>(
                 }
                 Token::Mantissa => {
                     visitor.on_mantissa(range, &text[range]);
-                    if let Some(TokenWithContext {
-                        token: Token::Exponent,
-                        range: er,
-                    }) = tokens.peek_token()?.copied()
-                    {
-                        let exp_ctx = tokens.next_token()?.expect("peek guaranteed");
-                        debug_assert_eq!(
-                            exp_ctx.range, er,
-                            "peeked exponent range must match the consumed token"
-                        );
-                        visitor.on_exponent(er, &text[er]);
+                    if let Some(exponent) = tokens.next_exponent()? {
+                        visitor.on_exponent(exponent.range, &text[exponent.range]);
                     }
+                    // include the exponent, even a dropped one, so repairs land after it
+                    range.end = tokens.pos();
                 }
                 Token::Null => visitor.on_null(range),
                 Token::True => visitor.on_boolean(range, true),

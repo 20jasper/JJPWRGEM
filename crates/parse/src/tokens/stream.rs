@@ -4,7 +4,7 @@ use crate::{
     ErrorKind, SyntaxOptions,
     error::{ErrorSink, raw},
     tokens::{
-        ByteWithContext, BytesWithContext, FALSE, NULL, TRUE, Token, TokenWithContext,
+        ByteWithContext, BytesWithContext, FALSE, NULL, TRUE, Token, TokenWithContext, byte_range,
         current_byte_pos,
         lexical::JsonChar,
         number::{parse_exponent, parse_mantissa},
@@ -203,16 +203,6 @@ impl Iterator for TokenStreamInner<'_, '_> {
             let token = match ctx.as_byte() {
                 b'"' => self.lex_with(parse_string),
                 b'0'..=b'9' | b'-' => self.lex_with(parse_mantissa),
-                b'e' | b'E' => {
-                    match self.parse_with_bytes(|input, bytes| {
-                        bytes.next();
-                        parse_exponent(input, ctx.range(), bytes)
-                    }) {
-                        Ok(Some(tok)) => Ok(tok),
-                        Ok(None) => continue,
-                        Err(err) => Err(err),
-                    }
-                }
                 b'n' | b't' | b'f' => {
                     let (expected, token) = match ctx.as_byte() {
                         b'n' => (NULL, Token::Null),
@@ -286,6 +276,21 @@ impl<'source, 'errors> TokenStream<'source, 'errors> {
     #[inline]
     pub(crate) fn pos(&self) -> usize {
         self.inner.pos
+    }
+
+    /// Lexes the exponent touching the mantissa that was just consumed.
+    /// An all zero exponent is consumed but yields `None`
+    #[inline]
+    pub(crate) fn next_exponent(&mut self) -> raw::Result<Option<TokenWithContext>> {
+        debug_assert!(self.cached.is_none(), "must directly follow a mantissa");
+        let at = self.inner.pos;
+        let Some(b'e' | b'E') = self.inner.input.as_bytes().get(at) else {
+            return Ok(None);
+        };
+        self.inner.parse_with_bytes(|input, bytes| {
+            bytes.next();
+            parse_exponent(input, byte_range(at), bytes)
+        })
     }
 
     #[inline]
