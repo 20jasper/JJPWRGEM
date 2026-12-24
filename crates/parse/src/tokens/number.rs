@@ -191,31 +191,25 @@ fn mantissa_end(input: &str, start: usize) -> raw::Result<usize> {
 
 fn parse_exponent(input: &str, e_at: usize) -> raw::Result<(Option<Range<usize>>, usize)> {
     let bytes = input.as_bytes();
-    let mut at = e_at + 1;
-    let sign = match bytes.get(at) {
-        Some(&sign @ (b'+' | b'-')) => Some(sign),
-        _ => None,
+    let after_e = e_at + 1;
+    let (start, digits_start) = match bytes.get(after_e) {
+        Some(b'-') => (after_e, after_e + 1),
+        Some(b'+') => (after_e + 1, after_e + 1),
+        _ => (after_e, after_e),
     };
-    if sign.is_some() {
-        at += 1;
+    let rest = &bytes[digits_start..];
+    let digits = &rest[..rest.iter().take_while(|b| b.is_ascii_digit()).count()];
+    if digits.is_empty() {
+        return Err(exponent_error(
+            input,
+            e_at,
+            digits_start > after_e,
+            digits_start,
+        ));
     }
-
-    let digits = at;
-    let mut nonzero = false;
-    while let Some(&digit @ b'0'..=b'9') = bytes.get(at) {
-        nonzero |= digit != b'0';
-        at += 1;
-    }
-    if at == digits {
-        return Err(exponent_error(input, e_at, sign.is_some(), at));
-    }
-
-    let start = if sign == Some(b'-') {
-        digits - 1
-    } else {
-        digits
-    };
-    Ok((nonzero.then_some(start..at), at))
+    let end = digits_start + digits.len();
+    let nonzero = digits.iter().any(|&digit| digit != b'0');
+    Ok((nonzero.then_some(start..end), end))
 }
 
 #[cold]
