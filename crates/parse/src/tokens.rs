@@ -3,7 +3,7 @@ mod number;
 mod stream;
 pub(crate) mod string;
 
-use core::{fmt::Display, iter::Peekable, range::Range};
+use core::{fmt::Display, range::Range};
 
 pub use lexical::{JsonByte, JsonChar};
 pub use number::NumberParts;
@@ -19,7 +19,7 @@ pub enum Token {
     OpenSquareBracket,
     ClosedSquareBracket,
     String,
-    /// Marks a number. Read it with `TokenStream::next_number()`.
+    /// A whole number, exponent included. Read its parts with `TokenStream::next_number()`.
     Number,
     Null,
     True,
@@ -200,40 +200,6 @@ impl ByteWithContext {
     pub(crate) fn as_byte(&self) -> u8 {
         self.1.0
     }
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct BytesWithContext<'a> {
-    input: &'a str,
-    pos: usize,
-}
-
-impl<'a> BytesWithContext<'a> {
-    #[inline]
-    pub(crate) fn new(input: &'a str, pos: usize) -> Self {
-        Self { input, pos }
-    }
-}
-
-impl Iterator for BytesWithContext<'_> {
-    type Item = ByteWithContext;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        self.input.as_bytes().get(self.pos).copied().map(|byte| {
-            let start = self.pos;
-            self.pos += 1;
-            (start, byte).into()
-        })
-    }
-}
-
-pub(crate) fn current_byte_pos(
-    bytes: &mut Peekable<impl Iterator<Item = ByteWithContext>>,
-    input: &str,
-) -> usize {
-    bytes
-        .peek()
-        .map_or(input.len(), |ByteWithContext(start, _)| *start)
 }
 
 impl From<bool> for Token {

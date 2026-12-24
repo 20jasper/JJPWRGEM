@@ -77,8 +77,7 @@ fn parse_tokens_at_depth<'a>(
         Token::OpenSquareBracket => parse_array(tokens, options, text, depth, visitor)?,
         Token::Number if let Some(number) = tokens.next_number()? => {
             visitor.on_number(number);
-            // ends after the exponent, even a dropped one, so repairs land after it
-            peeked.range.start..tokens.pos()
+            peeked.range
         }
         t @ (Token::String | Token::Null | Token::True | Token::False) => {
             let token_ctx = tokens

@@ -1,13 +1,12 @@
-use core::{iter::Peekable, range::Range};
+use core::{num::NonZeroUsize, range::Range};
 
 use crate::{
     ErrorKind, SyntaxOptions,
     error::{ErrorSink, raw},
     tokens::{
-        ByteWithContext, BytesWithContext, FALSE, NULL, TRUE, Token, TokenWithContext, byte_range,
-        current_byte_pos,
+        ByteWithContext, FALSE, NULL, TRUE, Token, TokenWithContext,
         lexical::JsonChar,
-        number::{NumberParts, parse_exponent, parse_mantissa},
+        number::{LexedNumber, NumberParts, parse_number},
         string::parse_string,
     },
 };
@@ -59,6 +58,38 @@ fn block_comment_len(rest: &[u8]) -> Option<usize> {
     memchr::memmem::find(rest, BLOCK_COMMENT_CLOSE).map(|offset| offset + BLOCK_COMMENT_CLOSE.len())
 }
 
+/// A token and, for a number, its parts
+#[derive(Debug, Clone, Copy)]
+struct Lexed {
+    token: TokenWithContext,
+    /// Only set for numbers, see [`LexedNumber`]
+    mantissa_end: usize,
+    /// The exponent ends where the token does
+    exponent_start: Option<NonZeroUsize>,
+}
+
+impl Lexed {
+    #[inline]
+    fn number(number: LexedNumber) -> Self {
+        Self {
+            token: TokenWithContext::new(Token::Number, number.mantissa.start..number.end),
+            mantissa_end: number.mantissa.end,
+            exponent_start: number.exponent.and_then(|e| NonZeroUsize::new(e.start)),
+        }
+    }
+}
+
+impl From<TokenWithContext> for Lexed {
+    #[inline]
+    fn from(token: TokenWithContext) -> Self {
+        Self {
+            token,
+            mantissa_end: 0,
+            exponent_start: None,
+        }
+    }
+}
+
 #[derive(Debug)]
 struct TokenStreamInner<'source, 'errors> {
     input: &'source str,
@@ -89,26 +120,6 @@ impl<'source, 'errors> TokenStreamInner<'source, 'errors> {
             .get(self.pos)
             .copied()
             .map(|byte| (self.pos, byte).into())
-    }
-
-    fn bytes_from_pos(&self) -> Peekable<BytesWithContext<'source>> {
-        BytesWithContext::new(self.input, self.pos).peekable()
-    }
-
-    fn parse_with_bytes<T>(
-        &mut self,
-        f: impl FnOnce(&'source str, &mut Peekable<BytesWithContext<'source>>) -> raw::Result<T>,
-    ) -> raw::Result<T> {
-        let mut bytes = self.bytes_from_pos();
-        let result = f(self.input, &mut bytes);
-        if result.is_ok() {
-            self.update_pos_from_bytes(&mut bytes);
-        }
-        result
-    }
-
-    fn update_pos_from_bytes(&mut self, bytes: &mut Peekable<BytesWithContext<'source>>) {
-        self.pos = current_byte_pos(bytes, self.input);
     }
 
     #[inline]
@@ -187,22 +198,23 @@ impl<'source, 'errors> TokenStreamInner<'source, 'errors> {
     }
 }
 
-impl Iterator for TokenStreamInner<'_, '_> {
-    type Item = raw::Result<TokenWithContext>;
-
-    fn next(&mut self) -> Option<Self::Item> {
+impl TokenStreamInner<'_, '_> {
+    fn lex(&mut self) -> Option<raw::Result<Lexed>> {
         loop {
             self.consume_whitespace();
             let ctx = self.peek_byte_with_context()?;
 
             if let Some(tok) = ctx.as_token_with_context() {
                 self.pos = ctx.range().end;
-                return Some(Ok(tok));
+                return Some(Ok(Lexed::from(tok)));
             }
 
             let token = match ctx.as_byte() {
-                b'"' => self.lex_with(parse_string),
-                b'0'..=b'9' | b'-' => self.lex_with(parse_mantissa),
+                b'"' => self.lex_with(parse_string).map(Lexed::from),
+                b'0'..=b'9' | b'-' => parse_number(self.input, self.pos).map(|number| {
+                    self.pos = number.end;
+                    Lexed::number(number)
+                }),
                 b'n' | b't' | b'f' => {
                     let (expected, token) = match ctx.as_byte() {
                         b'n' => (NULL, Token::Null),
@@ -213,7 +225,7 @@ impl Iterator for TokenStreamInner<'_, '_> {
                     let end = self.pos + expected.len();
                     if self.input.as_bytes().get(self.pos..end) == Some(expected.as_bytes()) {
                         self.pos = end;
-                        Ok(TokenWithContext::new(token, ctx.0..end))
+                        Ok(TokenWithContext::new(token, ctx.0..end).into())
                     } else {
                         self.unexpected_character()
                     }
@@ -233,7 +245,7 @@ impl Iterator for TokenStreamInner<'_, '_> {
 #[derive(Debug)]
 pub struct TokenStream<'source, 'errors> {
     inner: TokenStreamInner<'source, 'errors>,
-    cached: Option<TokenWithContext>,
+    cached: Option<Lexed>,
 }
 
 impl<'source, 'errors> TokenStream<'source, 'errors> {
@@ -259,10 +271,11 @@ impl<'source, 'errors> TokenStream<'source, 'errors> {
         self.inner.sink.push(error);
     }
 
+    /// Rewinds to the start of the last token so that it is lexed again
     #[inline]
     pub(crate) fn unread(&mut self, token: TokenWithContext) {
         debug_assert!(self.cached.is_none(), "only the last token can be put back");
-        self.cached = Some(token);
+        self.inner.pos = token.range.start;
     }
 
     pub fn new(
@@ -278,59 +291,48 @@ impl<'source, 'errors> TokenStream<'source, 'errors> {
         self.inner.pos
     }
 
-    /// Reads the next number, mantissa and any touching exponent together.
-    /// Yields `None`, consuming nothing, when the next token isn't a number.
-    /// An all zero exponent is consumed, so [`Self::pos`] lies after it, but isn't returned
+    /// Reads the next number.
+    /// Yields `None`, consuming nothing, when the next token isn't a number
     #[inline]
     pub(crate) fn next_number(&mut self) -> raw::Result<Option<NumberParts<'source>>> {
-        let Some(&TokenWithContext {
-            token: Token::Number,
-            range: mantissa,
-        }) = self.peek_token()?
+        self.peek_token()?;
+        let Some(Lexed {
+            token:
+                TokenWithContext {
+                    token: Token::Number,
+                    range,
+                },
+            mantissa_end,
+            exponent_start,
+        }) = self.cached
         else {
             return Ok(None);
         };
         self.cached = None;
-        let exponent = self.next_exponent()?;
         Ok(Some(NumberParts {
             source: self.inner.input,
-            mantissa,
-            exponent,
+            mantissa: range.start..mantissa_end,
+            exponent: exponent_start.map(|start| start.get()..range.end),
         }))
-    }
-
-    /// Lexes the exponent touching the mantissa that was just consumed.
-    /// An all zero exponent is consumed but yields `None`
-    #[inline]
-    fn next_exponent(&mut self) -> raw::Result<Option<Range<usize>>> {
-        debug_assert!(self.cached.is_none(), "must directly follow a mantissa");
-        let at = self.inner.pos;
-        let Some(b'e' | b'E') = self.inner.input.as_bytes().get(at) else {
-            return Ok(None);
-        };
-        self.inner.parse_with_bytes(|input, bytes| {
-            bytes.next();
-            parse_exponent(input, byte_range(at), bytes)
-        })
     }
 
     #[inline]
     pub fn peek_token(&mut self) -> raw::Result<Option<&TokenWithContext>> {
         if self.cached.is_none() {
-            match self.inner.next() {
-                Some(Ok(token)) => self.cached = Some(token),
+            match self.inner.lex() {
+                Some(Ok(lexed)) => self.cached = Some(lexed),
                 Some(Err(err)) => return Err(err),
                 None => return Ok(None),
             }
         }
 
-        Ok(self.cached.as_ref())
+        Ok(self.cached.as_ref().map(|lexed| &lexed.token))
     }
 
     #[inline]
     pub fn next_token(&mut self) -> raw::Result<Option<TokenWithContext>> {
-        if let Some(token) = self.cached.take() {
-            Ok(Some(token))
+        if let Some(lexed) = self.cached.take() {
+            Ok(Some(lexed.token))
         } else {
             self.next().transpose()
         }
@@ -341,6 +343,6 @@ impl Iterator for TokenStream<'_, '_> {
     type Item = raw::Result<TokenWithContext>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.inner.next()
+        self.inner.lex().map(|lexed| lexed.map(|lexed| lexed.token))
     }
 }
