@@ -165,13 +165,14 @@ impl TokenWithContext {
 
     #[inline]
     pub(crate) fn exponent_range(&self, source: &str) -> Option<Range<usize>> {
+        if self.mantissa_end == self.range.end {
+            return None;
+        }
         let end = self.range.end;
-        (self.mantissa_end != end)
-            .then(|| {
-                let after_e = self.mantissa_end + 1;
-                after_e + usize::from(source.as_bytes()[after_e] == b'+')..end
-            })
-            .filter(|&exponent| source[exponent].bytes().any(|b| matches!(b, b'1'..=b'9')))
+        let exponent = source[self.mantissa_end..end].trim_start_matches(['e', 'E', '+']);
+        exponent
+            .contains(|c| matches!(c, '1'..='9'))
+            .then(|| end - exponent.len()..end)
     }
 }
 
