@@ -4,10 +4,8 @@ use crate::{
     ErrorKind, SyntaxOptions,
     error::{ErrorSink, raw},
     tokens::{
-        ByteWithContext, FALSE, NULL, TRUE, Token, TokenWithContext,
-        lexical::JsonChar,
-        number::{NumberParts, parse_number},
-        string::parse_string,
+        ByteWithContext, FALSE, NULL, TRUE, Token, TokenWithContext, lexical::JsonChar,
+        number::parse_number, string::parse_string,
     },
 };
 
@@ -255,20 +253,6 @@ impl<'source, 'errors> TokenStream<'source, 'errors> {
     #[inline]
     pub(crate) fn pos(&self) -> usize {
         self.inner.pos
-    }
-
-    #[inline]
-    pub(crate) fn next_number(&mut self) -> raw::Result<Option<NumberParts<'source>>> {
-        self.peek_token()?;
-        let source = self.inner.input;
-        Ok(self
-            .cached
-            .take_if(|token| token.token == Token::Number)
-            .map(|number| NumberParts {
-                source,
-                mantissa: number.mantissa_range(),
-                exponent: number.exponent_range(source),
-            }))
     }
 
     #[inline]

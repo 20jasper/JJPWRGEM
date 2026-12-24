@@ -75,8 +75,13 @@ fn parse_tokens_at_depth<'a>(
     let range = match peeked.token {
         Token::OpenCurlyBrace => parse_object(tokens, options, text, depth, visitor)?,
         Token::OpenSquareBracket => parse_array(tokens, options, text, depth, visitor)?,
-        Token::Number if let Some(number) = tokens.next_number()? => {
-            visitor.on_number(number);
+        Token::Number => {
+            tokens.next_token()?;
+            visitor.on_number(NumberParts {
+                source: text,
+                mantissa: peeked.mantissa_range(),
+                exponent: peeked.exponent_range(text),
+            });
             peeked.range
         }
         t @ (Token::String | Token::Null | Token::True | Token::False) => {

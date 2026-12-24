@@ -254,10 +254,13 @@ mod tests {
                 mantissa_end: mantissa.len(),
             }))
         );
-        let number = tokens.next_number().unwrap().unwrap();
+        let number = tokens.next_token().unwrap().unwrap();
 
         assert_eq!(
-            (number.mantissa_text(), number.exponent_text()),
+            (
+                &input[number.mantissa_range()],
+                number.exponent_range(input).map(|range| &input[range])
+            ),
             (mantissa, exponent)
         );
         assert_eq!(tokens.next_token(), Ok(None));
