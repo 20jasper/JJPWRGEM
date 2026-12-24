@@ -137,12 +137,17 @@ impl From<Option<JsonChar>> for JsonCharOption {
 pub struct TokenWithContext {
     pub token: Token,
     pub range: Range<usize>,
+    pub(crate) mantissa_end: usize,
 }
 
 impl TokenWithContext {
     #[inline]
     pub(crate) fn new(token: Token, range: Range<usize>) -> Self {
-        Self { token, range }
+        Self {
+            token,
+            range,
+            mantissa_end: range.end,
+        }
     }
 
     #[inline]
@@ -343,6 +348,6 @@ mod tests {
     #[test]
     fn token_with_context_size() {
         assert_eq!(core::mem::size_of::<Token>(), 1);
-        assert_eq!(core::mem::size_of::<TokenWithContext>(), 24);
+        assert_eq!(core::mem::size_of::<TokenWithContext>(), 32);
     }
 }

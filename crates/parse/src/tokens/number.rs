@@ -1,28 +1,10 @@
-use core::{num::NonZeroUsize, range::Range};
+use core::range::Range;
 
 use crate::{
     ErrorKind,
     error::raw,
     tokens::{CharWithContext, Token, TokenWithContext, byte_range},
 };
-
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct TokenWithParts {
-    pub(crate) token: TokenWithContext,
-    pub(crate) mantissa_end: usize,
-    pub(crate) exponent_start: Option<NonZeroUsize>,
-}
-
-impl From<TokenWithContext> for TokenWithParts {
-    #[inline]
-    fn from(token: TokenWithContext) -> Self {
-        Self {
-            token,
-            mantissa_end: 0,
-            exponent_start: None,
-        }
-    }
-}
 
 pub struct NumberParts<'a> {
     pub(crate) source: &'a str,
@@ -40,6 +22,16 @@ impl<'a> NumberParts<'a> {
     pub(crate) fn exponent_text(&self) -> Option<&'a str> {
         self.exponent.map(|e| &self.source[e])
     }
+}
+
+pub(crate) fn exponent_range(input: &str, number: TokenWithContext) -> Option<Range<usize>> {
+    let end = number.range.end;
+    (number.mantissa_end != end)
+        .then(|| {
+            let after_e = number.mantissa_end + 1;
+            after_e + usize::from(input.as_bytes()[after_e] == b'+')..end
+        })
+        .filter(|&exponent| input[exponent].bytes().any(|b| matches!(b, b'1'..=b'9')))
 }
 
 fn char_at(input: &str, pos: usize) -> Option<CharWithContext> {
@@ -171,16 +163,16 @@ fn leading_zero_error(input: &str, start: usize, at: usize) -> raw::Error {
 /// zero          = %x30              ; 0
 /// ```
 /// See [RFC 8259 Section 6](https://datatracker.ietf.org/doc/html/rfc8259#section-6)
-pub(crate) fn parse_number(input: &str, start: usize) -> raw::Result<TokenWithParts> {
+pub(crate) fn parse_number(input: &str, start: usize) -> raw::Result<TokenWithContext> {
     let mantissa_end = mantissa_end(input, start)?;
-    let (exponent, end) = match input.as_bytes().get(mantissa_end) {
+    let end = match input.as_bytes().get(mantissa_end) {
         Some(b'e' | b'E') => parse_exponent(input, mantissa_end)?,
-        _ => (None, mantissa_end),
+        _ => mantissa_end,
     };
-    Ok(TokenWithParts {
-        token: TokenWithContext::new(Token::Number, start..end),
+    Ok(TokenWithContext {
+        token: Token::Number,
+        range: start..end,
         mantissa_end,
-        exponent_start: exponent.and_then(|e| NonZeroUsize::new(e.start)),
     })
 }
 
@@ -200,17 +192,15 @@ fn mantissa_end(input: &str, start: usize) -> raw::Result<usize> {
     }
 }
 
-fn parse_exponent(input: &str, e_at: usize) -> raw::Result<(Option<Range<usize>>, usize)> {
+fn parse_exponent(input: &str, e_at: usize) -> raw::Result<usize> {
     let bytes = input.as_bytes();
     let after_e = e_at + 1;
-    let (start, digits_start) = match bytes.get(after_e) {
-        Some(b'-') => (after_e, after_e + 1),
-        Some(b'+') => (after_e + 1, after_e + 1),
-        _ => (after_e, after_e),
-    };
-    let rest = &bytes[digits_start..];
-    let digits = &rest[..rest.iter().take_while(|b| b.is_ascii_digit()).count()];
-    if digits.is_empty() {
+    let digits_start = after_e + usize::from(matches!(bytes.get(after_e), Some(b'-' | b'+')));
+    let digits = bytes[digits_start..]
+        .iter()
+        .take_while(|b| b.is_ascii_digit())
+        .count();
+    if digits == 0 {
         return Err(exponent_error(
             input,
             e_at,
@@ -218,9 +208,7 @@ fn parse_exponent(input: &str, e_at: usize) -> raw::Result<(Option<Range<usize>>
             digits_start,
         ));
     }
-    let end = digits_start + digits.len();
-    let nonzero = digits.iter().any(|&digit| digit != b'0');
-    Ok((nonzero.then_some(start..end), end))
+    Ok(digits_start + digits)
 }
 
 #[cold]
@@ -270,7 +258,11 @@ mod tests {
         let mut tokens = stream::TokenStream::new(input, SyntaxOptions::JSON, &mut sink);
         assert_eq!(
             tokens.peek_token(),
-            Ok(Some(&TokenWithContext::new(Token::Number, 0..input.len())))
+            Ok(Some(&TokenWithContext {
+                token: Token::Number,
+                range: 0..input.len(),
+                mantissa_end: mantissa.len(),
+            }))
         );
         let number = tokens.next_number().unwrap().unwrap();
 
@@ -285,14 +277,14 @@ mod tests {
     fn number_stops_at_the_first_byte_that_is_not_part_of_it() {
         let number = parse_number("-12.34x", 0).unwrap();
 
-        assert_eq!(number.token.range.end, 6);
+        assert_eq!(number.range.end, 6);
     }
 
     #[test]
     fn number_keeps_utf8_boundary() {
         let number = parse_number("1é", 0).unwrap();
 
-        assert_eq!(number.token.range.end, 1);
+        assert_eq!(number.range.end, 1);
     }
 
     #[test]

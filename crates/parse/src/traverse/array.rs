@@ -288,6 +288,7 @@ pub fn parse_array<'a>(
     let Some(TokenWithContext {
         token: Token::OpenSquareBracket,
         range: open_range,
+        ..
     }) = maybe_token
     else {
         return Err(raw::Error::from_maybe_token_with_context(
