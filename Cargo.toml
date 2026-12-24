@@ -107,6 +107,11 @@ codegen-units = 1
 panic = "abort"
 strip = true
 
+# only run at startup and when rendering errors, so favor size over speed
+[profile.dist.package]
+clap_builder.opt-level = "s"
+annotate-snippets.opt-level = "s"
+
 # benches measure the binary we ship
 [profile.bench]
 inherits = "dist"
