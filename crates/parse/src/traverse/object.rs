@@ -310,7 +310,6 @@ pub fn parse_object<'a>(
     let Some(TokenWithContext {
         token: Token::OpenCurlyBrace,
         range: open_range,
-        ..
     }) = tokens.next_token()?
     else {
         unreachable!("callers only parse an object after seeing its `{{`");

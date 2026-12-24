@@ -6,7 +6,7 @@ pub(crate) mod string;
 use core::{fmt::Display, range::Range};
 
 pub use lexical::{JsonByte, JsonChar};
-pub use number::NumberParts;
+pub(crate) use number::split_number;
 pub use stream::TokenStream;
 
 #[repr(u8)]
@@ -36,6 +36,13 @@ impl Token {
                 | Token::True
                 | Token::False
                 | Token::Number
+        )
+    }
+
+    pub(crate) fn is_scalar(self) -> bool {
+        matches!(
+            self,
+            Token::String | Token::Null | Token::True | Token::False | Token::Number
         )
     }
 }
@@ -137,19 +144,12 @@ impl From<Option<JsonChar>> for JsonCharOption {
 pub struct TokenWithContext {
     pub token: Token,
     pub range: Range<usize>,
-    mantissa_end: usize,
-    exponent_start: usize,
 }
 
 impl TokenWithContext {
     #[inline]
     pub(crate) fn new(token: Token, range: Range<usize>) -> Self {
-        Self {
-            token,
-            range,
-            mantissa_end: range.end,
-            exponent_start: range.end,
-        }
+        Self { token, range }
     }
 
     #[inline]
@@ -158,16 +158,6 @@ impl TokenWithContext {
             Token::String => self.range.start + 1..self.range.end - 1,
             _ => self.range,
         }
-    }
-
-    #[inline]
-    pub(crate) fn mantissa_range(&self) -> Range<usize> {
-        self.range.start..self.mantissa_end
-    }
-
-    #[inline]
-    pub(crate) fn exponent_range(&self) -> Option<Range<usize>> {
-        (self.exponent_start != self.range.end).then_some(self.exponent_start..self.range.end)
     }
 }
 
@@ -360,6 +350,6 @@ mod tests {
     #[test]
     fn token_with_context_size() {
         assert_eq!(core::mem::size_of::<Token>(), 1);
-        assert_eq!(core::mem::size_of::<TokenWithContext>(), 40);
+        assert_eq!(core::mem::size_of::<TokenWithContext>(), 24);
     }
 }

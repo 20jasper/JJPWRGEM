@@ -1,27 +1,20 @@
-use core::range::Range;
-
 use crate::{
     ErrorKind,
     error::raw,
     tokens::{CharWithContext, Token, TokenWithContext, byte_range},
 };
 
-pub struct NumberParts<'a> {
-    pub(crate) source: &'a str,
-    pub(crate) mantissa: Range<usize>,
-    pub(crate) exponent: Option<Range<usize>>,
-}
-
-impl<'a> NumberParts<'a> {
-    #[inline]
-    pub(crate) fn mantissa_text(&self) -> &'a str {
-        &self.source[self.mantissa]
-    }
-
-    #[inline]
-    pub(crate) fn exponent_text(&self) -> Option<&'a str> {
-        self.exponent.map(|e| &self.source[e])
-    }
+// i wonder what a cleaner way of splitting numbers is. a double parse with the same work
+// seems wasteful, but most numbers don't have exponents anyways so it's fine
+#[inline]
+pub(crate) fn split_number(number: &str) -> (&str, Option<&str>) {
+    let Some(e_at) = memchr::memchr2(b'e', b'E', number.as_bytes()) else {
+        return (number, None);
+    };
+    let exponent = &number[e_at + 1..];
+    let exponent = exponent.strip_prefix('+').unwrap_or(exponent);
+    let nonzero = exponent.bytes().any(|b| matches!(b, b'1'..=b'9'));
+    (&number[..e_at], nonzero.then_some(exponent))
 }
 
 fn char_at(input: &str, pos: usize) -> Option<CharWithContext> {
@@ -155,16 +148,11 @@ fn leading_zero_error(input: &str, start: usize, at: usize) -> raw::Error {
 /// See [RFC 8259 Section 6](https://datatracker.ietf.org/doc/html/rfc8259#section-6)
 pub(crate) fn parse_number(input: &str, start: usize) -> raw::Result<TokenWithContext> {
     let mantissa_end = mantissa_end(input, start)?;
-    let exponent = match input.as_bytes().get(mantissa_end) {
+    let end = match input.as_bytes().get(mantissa_end) {
         Some(b'e' | b'E') => parse_exponent(input, mantissa_end)?,
-        _ => mantissa_end..mantissa_end,
+        _ => mantissa_end,
     };
-    Ok(TokenWithContext {
-        token: Token::Number,
-        range: start..exponent.end,
-        mantissa_end,
-        exponent_start: exponent.start,
-    })
+    Ok(TokenWithContext::new(Token::Number, start..end))
 }
 
 #[inline]
@@ -183,21 +171,28 @@ fn mantissa_end(input: &str, start: usize) -> raw::Result<usize> {
     }
 }
 
-fn parse_exponent(input: &str, e_at: usize) -> raw::Result<Range<usize>> {
+/// ```abnf
+/// number        = [ minus ] int [ frac ] [ exp ]
+/// decimal-point = %x2E              ; .
+/// digit1-9      = %x31-39           ; 1-9
+/// e             = %x65 / %x45       ; e E
+/// exp           = e [ minus / plus ] 1*DIGIT
+/// frac          = decimal-point 1*DIGIT
+/// int           = zero / ( digit1-9 *DIGIT )
+/// minus         = %x2D              ; -
+/// plus          = %x2B              ; +
+/// zero          = %x30              ; 0
+/// ```
+/// See [RFC 8259 Section 6](https://datatracker.ietf.org/doc/html/rfc8259#section-6)
+fn parse_exponent(input: &str, e_at: usize) -> raw::Result<usize> {
     let bytes = input.as_bytes();
     let after_e = e_at + 1;
-    let sign = bytes.get(after_e);
-    let digits_start = after_e + usize::from(matches!(sign, Some(b'-' | b'+')));
-    let zeros = bytes[digits_start..]
-        .iter()
-        .take_while(|&&b| b == b'0')
-        .count();
-    let significant = bytes[digits_start + zeros..]
+    let digits_start = after_e + usize::from(matches!(bytes.get(after_e), Some(b'-' | b'+')));
+    let digits = bytes[digits_start..]
         .iter()
         .take_while(|b| b.is_ascii_digit())
         .count();
-    let end = digits_start + zeros + significant;
-    if end == digits_start {
+    if digits == 0 {
         return Err(exponent_error(
             input,
             e_at,
@@ -205,12 +200,7 @@ fn parse_exponent(input: &str, e_at: usize) -> raw::Result<Range<usize>> {
             digits_start,
         ));
     }
-    let kept_start = if significant == 0 {
-        end
-    } else {
-        after_e + usize::from(sign == Some(&b'+'))
-    };
-    Ok(kept_start..end)
+    Ok(digits_start + digits)
 }
 
 #[cold]
@@ -244,6 +234,7 @@ mod tests {
 
     #[rstest]
     #[case("12", "12", None)]
+    #[case("12E12", "12", Some("12"))]
     #[case("12e12", "12", Some("12"))]
     #[case("12e+12", "12", Some("12"))]
     #[case("12e-12", "12", Some("-12"))]
@@ -260,22 +251,11 @@ mod tests {
         let mut tokens = stream::TokenStream::new(input, SyntaxOptions::JSON, &mut sink);
         assert_eq!(
             tokens.peek_token(),
-            Ok(Some(&TokenWithContext {
-                token: Token::Number,
-                range: 0..input.len(),
-                mantissa_end: mantissa.len(),
-                exponent_start: input.len() - exponent.map_or(0, str::len),
-            }))
+            Ok(Some(&TokenWithContext::new(Token::Number, 0..input.len())))
         );
-        let number = tokens.next_token().unwrap().unwrap();
+        tokens.next_token().unwrap();
 
-        assert_eq!(
-            (
-                &input[number.mantissa_range()],
-                number.exponent_range().map(|range| &input[range])
-            ),
-            (mantissa, exponent)
-        );
+        assert_eq!(split_number(input), (mantissa, exponent));
         assert_eq!(tokens.next_token(), Ok(None));
     }
 

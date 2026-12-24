@@ -3,7 +3,6 @@ mod object;
 
 use core::range::Range;
 
-pub use crate::tokens::NumberParts;
 use crate::{
     ErrorKind, SyntaxOptions,
     error::raw::{self, Removal, Repair},
@@ -29,7 +28,7 @@ pub trait Visitor<'a> {
     fn on_array_close(&mut self, close: Close);
     fn on_null(&mut self, range: Range<usize>);
     fn on_string(&mut self, range: Range<usize>, value: &'a str);
-    fn on_number(&mut self, number: NumberParts<'a>);
+    fn on_number(&mut self, range: Range<usize>, number: &'a str);
     fn on_boolean(&mut self, range: Range<usize>, value: bool);
     fn on_item_delim(&mut self);
 }
@@ -75,16 +74,7 @@ fn parse_tokens_at_depth<'a>(
     let range = match peeked.token {
         Token::OpenCurlyBrace => parse_object(tokens, options, text, depth, visitor)?,
         Token::OpenSquareBracket => parse_array(tokens, options, text, depth, visitor)?,
-        Token::Number => {
-            tokens.next_token()?;
-            visitor.on_number(NumberParts {
-                source: text,
-                mantissa: peeked.mantissa_range(),
-                exponent: peeked.exponent_range(),
-            });
-            peeked.range
-        }
-        t @ (Token::String | Token::Null | Token::True | Token::False) => {
+        t if t.is_scalar() => {
             let token_ctx = tokens
                 .next_token()?
                 .expect("peek guaranteed a value for scalar token");
@@ -95,10 +85,11 @@ fn parse_tokens_at_depth<'a>(
                     let body = token_ctx.content_range();
                     visitor.on_string(body, &text[body]);
                 }
+                Token::Number => visitor.on_number(range, &text[range]),
                 Token::Null => visitor.on_null(range),
                 Token::True => visitor.on_boolean(range, true),
                 Token::False => visitor.on_boolean(range, false),
-                _ => unreachable!("pattern prevents other tokens"),
+                _ => unreachable!("guard prevents non scalars"),
             }
 
             range
@@ -174,13 +165,7 @@ pub(crate) fn visit_value<'a>(
     match val {
         Value::Null(r) => visitor.on_null(*r),
         Value::String(r) => visitor.on_string(*r, &source[*r]),
-        Value::Number { mantissa, exponent } => {
-            visitor.on_number(NumberParts {
-                source,
-                mantissa: *mantissa,
-                exponent: *exponent,
-            });
-        }
+        Value::Number(r) => visitor.on_number(*r, &source[*r]),
         Value::Boolean(r, b) => visitor.on_boolean(*r, *b),
         Value::Object(r, ObjectEntries(items)) => {
             visitor.on_object_open(r.start..r.start + 1);
@@ -224,7 +209,7 @@ mod tests {
         ArrayClose(Close),
         Null(Range<usize>),
         String(Range<usize>),
-        Number(Range<usize>, Option<Range<usize>>),
+        Number(Range<usize>),
         Boolean(Range<usize>, bool),
         ItemDelim,
     }
@@ -273,9 +258,8 @@ mod tests {
             self.events.push(Event::String(range));
         }
 
-        fn on_number(&mut self, number: NumberParts<'a>) {
-            self.events
-                .push(Event::Number(number.mantissa, number.exponent));
+        fn on_number(&mut self, range: Range<usize>, _number: &'a str) {
+            self.events.push(Event::Number(range));
         }
 
         fn on_boolean(&mut self, range: Range<usize>, value: bool) {
@@ -300,7 +284,7 @@ mod tests {
             Event::ObjectOpen(10..11),
             Event::ObjectKey(12..13),
             Event::ObjectKeyValDelim,
-            Event::Number(15..16, Some(17..18)),
+            Event::Number(15..18),
             Event::ObjectClose(Close::Bracket(18..19)),
             Event::ArrayClose(Close::Bracket(19..20)),
             Event::ItemDelim,

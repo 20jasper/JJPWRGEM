@@ -6,7 +6,7 @@ use crate::{
     Result, SyntaxOptions,
     ast::{Document, QUOTE_LEN, Value},
     format::LineEnding,
-    tokens::{FALSE, NULL, TRUE},
+    tokens::{FALSE, NULL, TRUE, split_number},
 };
 
 const QUOTE_PAIR_LEN: usize = QUOTE_LEN * 2;
@@ -139,18 +139,9 @@ pub(crate) fn format_str(
 
 use super::join_into;
 
-#[inline]
-fn range_len(range: Range<usize>) -> usize {
-    range.end - range.start
-}
-
-fn number_len(mantissa: Range<usize>, exponent: Option<Range<usize>>) -> usize {
-    range_len(mantissa)
-        + if let Some(exponent) = exponent {
-            EXPONENT_MARKER_LEN + range_len(exponent)
-        } else {
-            0
-        }
+fn number_len(number: &str) -> usize {
+    let (mantissa, exponent) = split_number(number);
+    mantissa.len() + exponent.map_or(0, |exponent| EXPONENT_MARKER_LEN + exponent.len())
 }
 
 fn format_document_value_into<S: AsRef<str>>(
@@ -162,11 +153,12 @@ fn format_document_value_into<S: AsRef<str>>(
     match val {
         Value::Null(_) => buf.push_str(NULL),
         Value::String(r) => buf.push_quoted(doc.slice(*r)),
-        Value::Number { mantissa, exponent } => {
-            buf.push_str(doc.slice(*mantissa));
+        Value::Number(r) => {
+            let (mantissa, exponent) = split_number(doc.slice(*r));
+            buf.push_str(mantissa);
             if let Some(exponent) = exponent {
                 buf.push('e');
-                buf.push_str(doc.slice(*exponent));
+                buf.push_str(exponent);
             }
         }
         Value::Object(_, entries) if entries.0.is_empty() => buf.push_str("{}"),
@@ -181,7 +173,7 @@ fn format_document_value_into<S: AsRef<str>>(
         Value::Array(_, items) => {
             if !len::should_expand(doc, val, buf.available_bytes(), buf.delimiter_len()) {
                 compact_format_arr_into(buf, doc, items, depth);
-            } else if items.iter().all(|v| matches!(v, Value::Number { .. })) {
+            } else if items.iter().all(|v| matches!(v, Value::Number(_))) {
                 fill_format_arr_into(buf, doc, items, depth);
             } else {
                 expanded_format_arr_into(buf, doc, items, depth);
@@ -251,10 +243,10 @@ fn fill_format_arr_into<S: AsRef<str>>(
     buf.write_eol();
     buf.write_indent(depth + 1);
     for (i, item) in items.iter().enumerate() {
-        let Value::Number { mantissa, exponent } = item else {
+        let Value::Number(range) = item else {
             unreachable!("fill_format_arr_into called with non-Number item");
         };
-        let item_len = number_len(*mantissa, *exponent);
+        let item_len = number_len(doc.slice(*range));
         if i > 0 {
             buf.push(',');
             let trailing_comma_len = usize::from(i + 1 < items.len());
@@ -405,7 +397,7 @@ mod len {
         let len = match val {
             Value::Null(_) => NULL.len(),
             Value::String(r) => quoted_len(doc.slice(*r)),
-            Value::Number { mantissa, exponent } => number_len(*mantissa, *exponent),
+            Value::Number(r) => number_len(doc.slice(*r)),
             Value::Object(_, entries) => {
                 if entries.is_empty() {
                     BRACE_PAIR_LEN
