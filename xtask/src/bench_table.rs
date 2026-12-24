@@ -1,6 +1,7 @@
 use std::{
+    cmp::Reverse,
     collections::BTreeMap,
-    io::{self, BufRead as _},
+    io::{self, BufRead},
 };
 
 use crate::{
@@ -36,13 +37,20 @@ fn format_throughput(bytes_per_iter: f64, ns: f64) -> String {
 }
 
 // group -> param -> bench -> (time_ns, bytes_per_iter)
-type Data = BTreeMap<String, BTreeMap<String, BTreeMap<String, (f64, Option<f64>)>>>;
+type Benches = BTreeMap<String, (f64, Option<f64>)>;
+type Params = BTreeMap<String, Benches>;
+type Data = BTreeMap<String, Params>;
 
 pub fn write_bench_table() -> anyhow::Result<()> {
+    let data = parse_data(io::stdin().lock())?;
+    print!("{}", render(&data));
+    Ok(())
+}
+
+fn parse_data(input: impl BufRead) -> io::Result<Data> {
     let mut data: Data = BTreeMap::new();
 
-    let stdin = io::stdin();
-    for line in stdin.lock().lines() {
+    for line in input.lines() {
         let line = line?;
         let Ok(msg) = serde_json::from_str::<Message>(&line) else {
             continue;
@@ -66,68 +74,132 @@ pub fn write_bench_table() -> anyhow::Result<()> {
             .insert(bench.to_owned(), (typical.estimate, bytes));
     }
 
-    for (group, params) in &data {
-        println!("\n## {group}");
+    Ok(data)
+}
 
-        // collect bench names sorted slowest -> fastest by mean time across params
-        let mut bench_names: Vec<String> = params
-            .values()
-            .next()
-            .map(|m| m.keys().cloned().collect())
-            .unwrap_or_default();
-        bench_names.sort_by(|a, b| {
-            let mean = |name: &str| {
-                let (sum, count) = params
-                    .values()
-                    .filter_map(|benches| benches.get(name).map(|&(ns, _)| ns))
-                    .fold((0.0, 0usize), |(s, n), ns| (s + ns, n + 1));
-                if count == 0 { 0.0 } else { sum / count as f64 }
-            };
-            mean(b)
-                .partial_cmp(&mean(a))
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
+fn render(data: &Data) -> String {
+    let mut out = String::new();
 
-        let mut header = vec![String::new()];
-        let mut separator = vec![":--"];
-        for bench in &bench_names {
-            header.push(format!("`{bench}`"));
-            separator.push(":--:");
+    for (group, params) in data {
+        out.push_str(&format!("\n## {group}\n"));
+        for table in split_by_benches(params) {
+            out.push_str(&format!("\n{}\n", render_table(&table)));
         }
-
-        let has_throughput = params
-            .values()
-            .flat_map(|benches| benches.values())
-            .any(|&(_, bytes)| bytes.is_some());
-
-        let mut rows = Vec::new();
-        for (param, benches) in params {
-            let size = format_size(param);
-            let mut time_row = vec![format!("time ({size})")];
-            let mut throughput_row = vec![format!("throughput ({size})")];
-            for bench in &bench_names {
-                if let Some(&(ns, bytes)) = benches.get(bench) {
-                    time_row.push(format_time(ns, 2, " ", true));
-                    throughput_row.push(match bytes {
-                        Some(bytes) => format_throughput(bytes, ns),
-                        None => "—".to_owned(),
-                    });
-                } else {
-                    time_row.push("—".to_owned());
-                    throughput_row.push("—".to_owned());
-                }
-            }
-            rows.push(time_row);
-            if has_throughput {
-                rows.push(throughput_row);
-            }
-        }
-
-        println!(
-            "\n{}",
-            markdown_table(&header, &separator, &rows).trim_end()
-        );
     }
 
-    Ok(())
+    out
+}
+
+fn split_by_benches(params: &Params) -> Vec<Vec<(&String, &Benches)>> {
+    let mut tables: Vec<Vec<(&String, &Benches)>> = Vec::new();
+    for (param, benches) in params {
+        match tables
+            .iter_mut()
+            .find(|table| table[0].1.keys().eq(benches.keys()))
+        {
+            Some(table) => table.push((param, benches)),
+            None => tables.push(vec![(param, benches)]),
+        }
+    }
+    tables.sort_by_key(|table| Reverse(table[0].1.len()));
+    tables
+}
+
+fn render_table(params: &[(&String, &Benches)]) -> String {
+    // collect bench names sorted slowest -> fastest by mean time across params
+    let mut bench_names: Vec<String> = params[0].1.keys().cloned().collect();
+    bench_names.sort_by(|a, b| {
+        let mean = |name: &str| {
+            let (sum, count) = params
+                .iter()
+                .filter_map(|(_, benches)| benches.get(name).map(|&(ns, _)| ns))
+                .fold((0.0, 0usize), |(s, n), ns| (s + ns, n + 1));
+            if count == 0 { 0.0 } else { sum / count as f64 }
+        };
+        mean(b)
+            .partial_cmp(&mean(a))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+
+    let mut header = vec![String::new()];
+    let mut separator = vec![":--"];
+    for bench in &bench_names {
+        header.push(format!("`{bench}`"));
+        separator.push(":--:");
+    }
+
+    let has_throughput = params
+        .iter()
+        .flat_map(|(_, benches)| benches.values())
+        .any(|&(_, bytes)| bytes.is_some());
+
+    let mut rows = Vec::new();
+    for (param, benches) in params {
+        let size = format_size(param);
+        let mut time_row = vec![format!("time ({size})")];
+        let mut throughput_row = vec![format!("throughput ({size})")];
+        for bench in &bench_names {
+            if let Some(&(ns, bytes)) = benches.get(bench) {
+                time_row.push(format_time(ns, 2, " ", true));
+                throughput_row.push(match bytes {
+                    Some(bytes) => format_throughput(bytes, ns),
+                    None => "—".to_owned(),
+                });
+            } else {
+                time_row.push("—".to_owned());
+                throughput_row.push("—".to_owned());
+            }
+        }
+        rows.push(time_row);
+        if has_throughput {
+            rows.push(throughput_row);
+        }
+    }
+
+    markdown_table(&header, &separator, &rows)
+        .trim_end()
+        .to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn complete(id: &str, ns: f64) -> String {
+        format!(r#"{{"reason":"benchmark-complete","id":"{id}","typical":{{"estimate":{ns}}}}}"#)
+    }
+
+    #[test]
+    fn inputs_run_by_other_benches_get_their_own_table() {
+        let input = [
+            complete("deser/fast/canada", 1000.0),
+            complete("deser/slow/canada", 2000.0),
+            complete("deser/jsonc_b/commented", 3000.0),
+            complete("deser/jsonc_a/commented", 4000.0),
+            complete("deser/jsonc_b/tsconfig", 5000.0),
+            complete("deser/jsonc_a/tsconfig", 6000.0),
+            complete("deser/fast/twitter", 1000.0),
+            complete("deser/slow/twitter", 2000.0),
+        ]
+        .join("\n");
+
+        let out = render(&parse_data(input.as_bytes()).unwrap());
+
+        assert_eq!(
+            out,
+            "
+## deser
+
+| | `slow` | `fast` |
+|:--|:--:|:--:|
+| time (canada) | 2.00 µs | 1.00 µs |
+| time (twitter) | 2.00 µs | 1.00 µs |
+
+| | `jsonc_a` | `jsonc_b` |
+|:--|:--:|:--:|
+| time (commented) | 4.00 µs | 3.00 µs |
+| time (tsconfig) | 6.00 µs | 5.00 µs |
+"
+        );
+    }
 }
