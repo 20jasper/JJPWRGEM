@@ -163,6 +163,19 @@
       "matchPackageNames": ["/wasm-bindgen/"],
       "groupName": "wasm-bindgen",
       "automerge": false
+    },
+    {
+      "description": "Review major updates of these tools by hand",
+      "matchPackageNames": [
+        "insta",
+        "mitsuhiko/insta",
+        "pnpm/pnpm",
+        "CodSpeedHQ/codspeed-rust",
+        "cargo-criterion",
+        "cargo-fuzz"
+      ],
+      "matchUpdateTypes": ["major"],
+      "automerge": false
     }
   ],
   "ignorePaths": ["npm-packages/jjpwrgem/package.json"],
