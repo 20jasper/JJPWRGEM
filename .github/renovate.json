@@ -13,12 +13,7 @@
     },
     {
       "matchManagers": ["dockerfile", "cargo"],
-      "matchFileNames": [
-        "xtask/bench/**",
-        "benches/**",
-        "fuzz/**",
-        "Dockerfile"
-      ],
+      "matchFileNames": ["benches/**", "fuzz/**", "Dockerfile"],
       "rangeStrategy": "pin"
     },
     {
@@ -113,17 +108,17 @@
       "minimumReleaseAge": "3 days"
     },
     {
-      "matchPackageNames": ["libfuzzer-sys", "cargo:cargo-fuzz"],
+      "matchPackageNames": ["libfuzzer-sys", "cargo-fuzz"],
       "groupName": "cargo-fuzz",
       "automerge": true
     },
     {
-      "matchPackageNames": ["cargo-insta", "cargo:cargo-insta"],
-      "groupName": "cargo-insta",
+      "matchPackageNames": ["insta", "mitsuhiko/insta"],
+      "groupName": "insta",
       "automerge": true
     },
     {
-      "matchPackageNames": ["jdx/hk", "aqua:jdx/hk"],
+      "matchPackageNames": ["jdx/hk"],
       "groupName": "hk",
       "automerge": true,
       "minimumReleaseAge": "3 days"
@@ -131,19 +126,14 @@
     {
       "matchPackageNames": [
         "codspeed-criterion-compat",
-        "cargo:cargo-codspeed",
-        "cargo:cargo-criterion"
+        "CodSpeedHQ/codspeed-rust",
+        "cargo-criterion"
       ],
       "groupName": "cargo-codspeed",
       "automerge": true
     },
     {
-      "matchPackageNames": [
-        "gungraun",
-        "cargo:gungraun-runner",
-        "gungraun/gungraun",
-        "github:gungraun/gungraun"
-      ],
+      "matchPackageNames": ["gungraun", "gungraun/gungraun"],
       "groupName": "gungraun",
       "automerge": true
     },
@@ -153,26 +143,38 @@
         ".config/mise/config.toml",
         ".config/mise/conf.d/*.toml"
       ],
-      "matchPackageNames": ["bruits/sampo", "github:bruits/sampo"],
+      "matchPackageNames": ["bruits/sampo"],
       "groupName": "mise release tools",
       "dependencyDashboardApproval": true
     },
     {
-      "matchPackageNames": ["pnpm", "aqua:pnpm/pnpm"],
+      "matchPackageNames": ["pnpm", "pnpm/pnpm"],
       "groupName": "pnpm",
       "automerge": true
     },
     {
-      "matchPackageNames": [
-        "ghcr.io/renovatebot/renovate",
-        "renovate",
-        "npm:renovate"
-      ],
-      "groupName": "renovate tooling"
+      "description": "Renovate releases several times a day, so take one update a week, including on already open PRs",
+      "matchPackageNames": ["ghcr.io/renovatebot/renovate", "renovate"],
+      "groupName": "renovate tooling",
+      "schedule": ["before 3am on tuesday"],
+      "updateNotScheduled": false
     },
     {
       "matchPackageNames": ["/wasm-bindgen/"],
       "groupName": "wasm-bindgen",
+      "automerge": false
+    },
+    {
+      "description": "Review major updates of these tools by hand",
+      "matchPackageNames": [
+        "insta",
+        "mitsuhiko/insta",
+        "pnpm/pnpm",
+        "CodSpeedHQ/codspeed-rust",
+        "cargo-criterion",
+        "cargo-fuzz"
+      ],
+      "matchUpdateTypes": ["major"],
       "automerge": false
     }
   ],
