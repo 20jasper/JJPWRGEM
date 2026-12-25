@@ -1,5 +1,5 @@
 ---
-cargo/jjpwrgem-parse: patch (Changed)
+cargo/jjpwrgem-parse: minor (Changed)
 cargo/jjpwrgem: patch (Fixed)
 cargo/jjpwrgem-lsp: patch (Fixed)
 ---
