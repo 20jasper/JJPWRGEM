@@ -785,12 +785,6 @@ specifiers = ["0.83.0"]
 [tools."npm:oxfmt".provenance]
 repository = "github.com/oxc-project/oxc"
 
-[[tools."npm:prettier"]]
-version = "3.10.3"
-aube = { path = "locks/npm-prettier/3.10.3", digest = "sha256:60536422fe59a2a25a90be783d6349c55d26a8f0d987d253e639e6470f3efe5a" }
-backend = "npm:prettier"
-specifiers = ["3.10.3"]
-
 [[tools."npm:renovate"]]
 version = "45.40.4"
 aube = { path = "locks/npm-renovate/45.40.4~aa673d8d", digest = "sha256:1fd3d34b34a605541925e487b4a53590a6dcbdcf116c52dddef2020295774421" }

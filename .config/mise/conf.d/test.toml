@@ -5,9 +5,9 @@
 test_flags = "--all-features --workspace -q"
 
 [tasks.test]
-description = "Run tests excluding benchmarks, prettier conformance, and slow property tests"
+description = "Run tests excluding benchmarks"
 run = [
-  'cargo test {{vars.test_flags}} --tests --lib --bins --examples "$@" -- --skip prop_ --skip matches_prettier --skip prettier_conformance > {{get_env(name="TEST_OUTPUT", default="/dev/null")}}',
+  'cargo test {{vars.test_flags}} --tests --lib --bins --examples "$@" > {{get_env(name="TEST_OUTPUT", default="/dev/null")}}',
   "echo 'tests passed!'",
 ]
 
@@ -15,37 +15,19 @@ run = [
 "aqua:mitsuhiko/insta" = "1.49"
 
 [tasks.test-all]
-description = "Run full test suite including snapshots and large prettier props"
-depends_post = ["test-snapshot", "test-prettier-large", "test-wasm"]
+description = "Run full test suite including snapshots"
+depends_post = ["test-snapshot", "test-wasm"]
 run = [
-  'cargo test {{vars.test_flags}} --tests --lib --bins --examples "$@" -- --skip matches_prettier > /dev/null',
+  'cargo test {{vars.test_flags}} --tests --lib --bins --examples "$@" > /dev/null',
   "echo 'tests passed!'",
 ]
 
 [tasks.test-all.tools]
 "aqua:mitsuhiko/insta" = "1.49"
-"npm:prettier" = "3.10.3"
-
-[tasks.test-prettier-prop]
-description = "Run all prettier property tests with full case count (slow)"
-env = { PROPTEST_CASES = "256" }
-run = "cargo test --test integration {{vars.test_flags}} -- prop_"
-
-[tasks.test-prettier-prop.tools]
-"npm:prettier" = "3.10.3"
-
-[tasks.test-prettier-large]
-description = "Run slow prettier property tests on large objects"
-env = { PROPTEST_CASES = "256" }
-run = "cargo test --test integration {{vars.test_flags}} -- --include-ignored prop_large_object_expanded"
-
-[tasks.test-prettier-large.tools]
-"npm:prettier" = "3.10.3"
 
 [tasks.test-cov]
 description = "Compute and write line-coverage percentage to benches/output/coverage.txt"
 run = '''cargo llvm-cov --exclude xtask {{vars.test_flags}} --json --summary-only "$@" \
-  -- --skip prop_ --skip matches_prettier \
   | jq -r '(.data[0].totals.lines.percent * 10 | round) / 10' > benches/output/coverage.txt'''
 
 [tasks.test-cov.tools]

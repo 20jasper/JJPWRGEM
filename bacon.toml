@@ -19,11 +19,6 @@ command = [
   "--lib",
   "--bins",
   "--examples",
-  "--",
-  "--skip",
-  "prop_",
-  "--skip",
-  "matches_prettier",
 ]
 need_stdout = true
 
