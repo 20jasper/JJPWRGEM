@@ -48,7 +48,7 @@ run = [
 run = "arbitre"
 
 [tasks.arbitre.tools]
-arbitre = "3.1.0"
+"github:jdx/arbitre" = "3.1.0"
 # arbitre checks workflow run blocks with it when on PATH
 shellcheck = "0.12.0"
 
