@@ -18,6 +18,9 @@ local fix_steps = new Mapping<String, Step> {
   }
 }
 
+// Files that change what the npm steps see.
+local npm_config = List("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml")
+
 // Read-only steps. Run on pre-push and `hk check`.
 local check_steps = new Mapping<String, Step> {
   ["renovate-check"] {
@@ -29,7 +32,7 @@ local check_steps = new Mapping<String, Step> {
   }
   ["lint"] {
     glob = List("**/*.rs")
-    check = "mise run lint"
+    check = "mise run lint-rust"
   }
   ["package-check"] {
     glob = List("**/*.rs", "**/Cargo.toml", "axolotl.txt", "tests/integration/snapshots/*.snap")
@@ -58,20 +61,24 @@ local check_steps = new Mapping<String, Step> {
     glob = List("**/*.rs")
     check = "mise run test"
   }
+  ["arbitre"] {
+    glob = List(".github/workflows/**", "**/action.yml", "**/action.yaml", ".github/dependabot.yml", ".github/dependabot.yaml", ".github/arbitre.yaml")
+    check = "mise run arbitre"
+  }
   ["check-types"] {
-    glob = List("**/*.ts")
+    glob = npm_config + List("npm-packages/jjpwrgem-vscode/**/*.{ts,mjs,json}")
     check = "pnpm --filter jjpwrgem-vscode run check-types"
   }
   ["oxlint"] {
-    glob = List("**/*.ts")
+    glob = npm_config + List("npm-packages/**/*.{ts,js,mjs,cjs}", "npm-packages/jjpwrgem-vscode/tsconfig.json", ".oxlintrc.json")
     check = "mise run oxlint"
   }
   ["knip"] {
-    glob = List("npm-packages/jjpwrgem-vscode/**")
+    glob = npm_config + List("npm-packages/jjpwrgem-vscode/**", "knip.json")
     check = "mise run knip"
   }
   ["vsce-pack-check"] {
-    glob = List("npm-packages/jjpwrgem-vscode/**")
+    glob = npm_config + List("npm-packages/jjpwrgem-vscode/**")
     check = "mise run vsce-pack-check"
   }
 }
