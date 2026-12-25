@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## 0.3.3 — 2026-12-25
+
+### Fixed
+
+- [1e5517a](https://github.com/20jasper/JJPWRGEM/commit/1e5517a331661c571f3a57fc3cf37f4079083685) point trailing comma errors at the comma instead of the closing bracket, and suggest quoting numbers, `true`, `false` and `null` found where a key was expected. — Thanks @MarinBarac for your first contribution 🎉!
+- [3cd0eda](https://github.com/20jasper/JJPWRGEM/commit/3cd0eda731d238cef66d999e14ba3871ee4c02fe) reject stray zero exponents, such as `[e0]`, instead of silently dropping them. reject whitespace between the mantissa and exponent, such as `[1 e5]`.
+
 ## 0.3.2 — 2026-12-21
 
 ### Performance

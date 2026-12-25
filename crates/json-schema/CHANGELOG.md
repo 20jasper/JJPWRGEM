@@ -1,5 +1,9 @@
 # jjpwrgem-schema
 
+## 0.2.1 — 2026-12-25
+
+Version bump only, to follow other packages.
+
 ## 0.2.0 — 2026-12-01
 
 ### Fixed
