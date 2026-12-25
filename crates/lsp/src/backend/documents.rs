@@ -2,13 +2,16 @@ use gen_lsp_types::*;
 use jjpwrgem_parse::{
     SyntaxOptions,
     ast::{Document, Parsed},
-    format::FormatSettings,
 };
 use line_index::LineIndex;
 use serde_json::Value;
 
 use crate::{
-    backend::{Backend, OpenDocument, diagnostics::diagnostics_for, settings::format_settings},
+    backend::{
+        Backend, OpenDocument,
+        diagnostics::diagnostics_for,
+        settings::{Settings, parse_settings},
+    },
     range::{PositionEncoding, Positions},
     transport::Sink,
 };
@@ -92,17 +95,36 @@ impl<S: Sink> Backend<S> {
     }
 
     pub(super) fn did_change_configuration(&mut self, params: DidChangeConfigurationParams) {
-        self.update_format_settings(params.settings);
+        let previous = self.check.clone();
+        self.update_settings(params.settings);
+        if !self.client_pulls_diagnostics && self.check != previous {
+            let updates: Vec<_> = self
+                .documents
+                .iter()
+                .map(|(uri, open)| {
+                    let positions = open.positions(self.position_encoding);
+                    (
+                        uri.clone(),
+                        diagnostics_for(uri, &open.parsed, &positions, &self.check),
+                    )
+                })
+                .collect();
+            for (uri, diagnostics) in updates {
+                self.publish_diagnostics(uri, diagnostics);
+            }
+        }
     }
 
-    pub(super) fn update_format_settings(&mut self, value: Value) {
-        self.format = match format_settings(value) {
+    pub(super) fn update_settings(&mut self, value: Value) {
+        let settings = match parse_settings(value) {
             Ok(settings) => settings,
             Err(error) => {
-                self.show_warning(&format!("invalid format settings, using defaults: {error}"));
-                FormatSettings::default()
+                self.show_warning(&format!("invalid settings, using defaults: {error}"));
+                Settings::default()
             }
         };
+        self.format = settings.format;
+        self.check = settings.check;
     }
 
     fn parse_document(
@@ -115,7 +137,7 @@ impl<S: Sink> Backend<S> {
         let lines = LineIndex::new(parsed.source());
         if !self.client_pulls_diagnostics {
             let positions = Positions::new(parsed.source(), &lines, self.position_encoding);
-            let diagnostics = diagnostics_for(uri, &parsed, &positions);
+            let diagnostics = diagnostics_for(uri, &parsed, &positions, &self.check);
             self.publish_diagnostics(uri.clone(), diagnostics);
         }
         (parsed, lines)

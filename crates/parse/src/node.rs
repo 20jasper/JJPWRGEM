@@ -250,6 +250,10 @@ impl<S: AsRef<str>> Document<S> {
 }
 
 impl<'a> Node<'a> {
+    pub(crate) fn new(source: &'a str, value: &'a Value) -> Self {
+        Self { source, value }
+    }
+
     pub fn span(self) -> Range<usize> {
         self.value.span()
     }

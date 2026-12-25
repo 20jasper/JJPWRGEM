@@ -108,3 +108,52 @@ fn json_rejects_comments() {
         false
     );
 }
+
+#[rstest]
+#[case("duplicate_key_simple", r#"{"a": 1, "a": 2}"#)]
+#[case(
+    "duplicate_key_multiline",
+    "{\n  \"name\": \"first\",\n  \"other\": 1,\n  \"name\": \"second\"\n}"
+)]
+#[case("duplicate_key_unicode_escape", r#"{"a": 1, "\u0061": 2}"#)]
+#[case("duplicate_key_surrogate_pair", r#"{"😀": 1, "\uD83D\uDE00": 2}"#)]
+#[case("duplicate_key_triple", r#"{"a": 1, "a": 2, "a": 3}"#)]
+#[case(
+    "duplicate_key_nested_and_outer",
+    "{\n  \"outer\": {\n    \"a\": 1,\n    \"a\": 2\n  },\n  \"outer\": 3\n}"
+)]
+fn duplicate_keys_reject(#[case] name: &str, #[case] input: &str) {
+    assert_cli_snapshot!(name, ["check"], Some(input.as_bytes()), false);
+}
+
+#[test]
+fn duplicate_keys_allow_flag_accepts_duplicates() {
+    assert_cli_snapshot!(
+        "duplicate_key_allow",
+        ["check", "--duplicate-keys", "allow"],
+        Some(br#"{"a": 1, "\u0061": 2}"#),
+        true
+    );
+}
+
+#[test]
+fn duplicate_keys_jsonc() {
+    let input = "{\n  // comment\n  \"a\": 1,\n  \"\\u0061\": 2,\n}";
+    assert_cli_snapshot!(
+        "duplicate_key_jsonc",
+        ["check", "--parser", "jsonc"],
+        Some(input.as_bytes()),
+        false
+    );
+}
+
+#[test]
+fn duplicate_keys_jsonlines() {
+    let input = "{\"a\": 1}\n{\"a\": 2, \"a\": 3}\n";
+    assert_cli_snapshot!(
+        "duplicate_key_jsonlines",
+        ["check", "--parser", "jsonlines"],
+        Some(input.as_bytes()),
+        false
+    );
+}

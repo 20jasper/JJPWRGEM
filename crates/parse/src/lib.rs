@@ -1,6 +1,6 @@
 #![feature(portable_simd, new_range)]
 pub mod ast;
-mod check;
+pub mod check;
 pub mod diagnostics;
 pub mod error;
 pub mod format;
@@ -10,7 +10,7 @@ pub mod settings;
 mod tokens;
 mod traverse;
 
-pub use check::validate_str;
+pub use check::{check_str, duplicate_keys, validate_str};
 pub use node::{Array, Items, Kind, Member, Members, Node, Number, Object, Str};
 
 pub use crate::error::{Error, ErrorKind, Result};

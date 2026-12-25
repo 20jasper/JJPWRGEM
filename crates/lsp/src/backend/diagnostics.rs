@@ -4,6 +4,7 @@ use gen_lsp_types::*;
 use jjpwrgem_parse::{
     Error,
     ast::Parsed,
+    check::{CheckSettings, DuplicateKeys, duplicate_keys},
     diagnostics::{Applicability, Context, Patch},
 };
 
@@ -85,9 +86,22 @@ pub(super) fn diagnostics_for(
     uri: &Uri,
     parsed: &Parsed<impl AsRef<str>>,
     positions: &Positions<'_>,
+    check: &CheckSettings,
 ) -> Vec<Diagnostic> {
-    parsed
-        .errors()
+    let dupes = match (check.duplicate_keys, parsed.document()) {
+        (DuplicateKeys::Error, Some(document)) => duplicate_keys(document),
+        _ => Vec::new(),
+    };
+    if dupes.is_empty() {
+        return parsed
+            .errors()
+            .flat_map(|error| diagnostics_from_error(uri, positions, error))
+            .collect();
+    }
+    let mut errors: Vec<&Error> = parsed.errors().chain(dupes.iter()).collect();
+    errors.sort_by_key(|error| error.range().start);
+    errors
+        .into_iter()
         .flat_map(|error| diagnostics_from_error(uri, positions, error))
         .collect()
 }
@@ -100,7 +114,7 @@ impl<S: Sink> Backend<S> {
         let uri = &params.text_document.uri;
         let items = self.documents.get(uri).map_or_else(Vec::new, |open| {
             let positions = open.positions(self.position_encoding);
-            diagnostics_for(uri, &open.parsed, &positions)
+            diagnostics_for(uri, &open.parsed, &positions, &self.check)
         });
         DocumentDiagnosticReport::RelatedFullDocumentDiagnosticReport(
             RelatedFullDocumentDiagnosticReport {
@@ -145,9 +159,13 @@ mod tests {
     }
 
     fn diagnostics(text: &str) -> Vec<Diagnostic> {
+        diagnostics_with(text, &CheckSettings::default())
+    }
+
+    fn diagnostics_with(text: &str, check: &CheckSettings) -> Vec<Diagnostic> {
         let index = LineIndex::new(text);
         let positions = Positions::new(text, &index, PositionEncoding::Utf16);
-        diagnostics_for(&dummy_uri(), &parse(text), &positions)
+        diagnostics_for(&dummy_uri(), &parse(text), &positions, check)
     }
 
     fn actions(text: &str, requested: Range) -> Vec<CodeActionResponse> {
@@ -181,6 +199,33 @@ mod tests {
         let text = r#"{"a": 1 "b": 2,, "c": 3,}"#;
         let diagnostics = diagnostics(text);
         assert_eq!(diagnostics.len(), 3);
+    }
+
+    #[test]
+    fn duplicate_key_produces_diagnostic_with_related_first_key() {
+        let text = r#"{"a": 1, "\u0061": 2}"#;
+        let diagnostics = diagnostics(text);
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].message, r#"duplicate key `"a"`"#.into());
+        assert_eq!(
+            diagnostics[0].range,
+            Range::new(Position::new(0, 9), Position::new(0, 17))
+        );
+        let related = diagnostics[0]
+            .related_information
+            .as_deref()
+            .expect("duplicate key should point to first key");
+        assert_eq!(related.len(), 1);
+        assert_eq!(related[0].message, "first key found here");
+        assert_eq!(
+            related[0].location.range,
+            Range::new(Position::new(0, 1), Position::new(0, 4))
+        );
+
+        let allow = CheckSettings {
+            duplicate_keys: DuplicateKeys::Allow,
+        };
+        assert_eq!(diagnostics_with(text, &allow), Vec::new());
     }
 
     #[test]
