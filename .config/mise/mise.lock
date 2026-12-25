@@ -786,10 +786,10 @@ specifiers = ["0.83.0"]
 repository = "github.com/oxc-project/oxc"
 
 [[tools."npm:renovate"]]
-version = "45.40.4"
-aube = { path = "locks/npm-renovate/45.40.4~aa673d8d", digest = "sha256:1fd3d34b34a605541925e487b4a53590a6dcbdcf116c52dddef2020295774421" }
+version = "45.47.3"
+aube = { path = "locks/npm-renovate/45.47.3~aa673d8d", digest = "sha256:6fbcfb39e64f0c61c07e37d72680cec664aa38fb754717f87e2246b5ea25cab6" }
 backend = "npm:renovate"
-specifiers = ["45.40.4"]
+specifiers = ["45.47.3"]
 
 [tools."npm:renovate".options]
 trust_policy_excludes = '["@yarnpkg/libzip@3.2.2"]'
