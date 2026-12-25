@@ -1,4 +1,5 @@
-# cargo-fuzz must be installed from source with stable (mise installs incorrect musl build).
+# cargo-fuzz must be built from source with stable (binstall picks a broken musl build).
+# cargo install, not mise, so that `cargo fuzz` finds it without a lockfile entry or shim.
 # The version is pinned below and tracked by renovate via customManagers in renovate.json.
 [tasks.install-fuzz]
-run = "RUSTUP_TOOLCHAIN=stable mise install 'cargo:cargo-fuzz@0.13.1'"
+run = "RUSTUP_TOOLCHAIN=stable cargo install --locked cargo-fuzz@0.13.1"
