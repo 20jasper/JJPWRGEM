@@ -1,10 +1,21 @@
 ## deser
 
-|                           | `serde_json` |  `jjpwrgem`  | `simd_json`  |  `sonic_rs`   |
-| :------------------------ | :----------: | :----------: | :----------: | :-----------: |
-| time (canada)             |   9.44 ms    |   7.48 ms    |   4.39 ms    |    2.85 ms    |
-| throughput (canada)       | 307.08 MiB/s | 387.59 MiB/s | 659.92 MiB/s | 1016.92 MiB/s |
-| time (citm_catalog)       |   2.73 ms    |   2.24 ms    |   1.53 ms    |   872.68 µs   |
-| throughput (citm_catalog) | 398.10 MiB/s | 486.20 MiB/s | 709.44 MiB/s |  1.22 GiB/s   |
-| time (twitter)            |   1.78 ms    |  871.99 µs   |  735.07 µs   |   420.20 µs   |
-| throughput (twitter)      | 334.01 MiB/s | 682.99 MiB/s | 810.21 MiB/s |  1.38 GiB/s   |
+|                           | `serde_json` |  `jjpwrgem`  | `simd_json`  | `sonic_rs` |
+| :------------------------ | :----------: | :----------: | :----------: | :--------: |
+| time (canada)             |   4.89 ms    |   4.56 ms    |   2.98 ms    |  2.10 ms   |
+| throughput (canada)       | 592.63 MiB/s | 635.28 MiB/s | 974.35 MiB/s | 1.35 GiB/s |
+| time (citm_catalog)       |   1.72 ms    |   1.47 ms    |   1.02 ms    | 576.78 µs  |
+| throughput (citm_catalog) | 630.84 MiB/s | 741.22 MiB/s |  1.04 GiB/s  | 1.84 GiB/s |
+| time (twitter)            |  929.58 µs   |  564.06 µs   |  521.72 µs   | 260.48 µs  |
+| throughput (twitter)      | 640.68 MiB/s |  1.03 GiB/s  |  1.11 GiB/s  | 2.23 GiB/s |
+
+|                                     | `jjpwrgem_jsonc` |
+| :---------------------------------- | :--------------: |
+| time (citm_catalog_commented)       |     1.87 ms      |
+| throughput (citm_catalog_commented) |   854.50 MiB/s   |
+| time (huge_comment)                 |     7.07 µs      |
+| throughput (huge_comment)           |   131.82 GiB/s   |
+| time (long_comments)                |     1.36 µs      |
+| throughput (long_comments)          |   68.71 GiB/s    |
+| time (tsconfig)                     |     1.26 µs      |
+| throughput (tsconfig)               |   712.61 MiB/s   |
