@@ -1,13 +1,12 @@
-use core::{iter::Peekable, range::Range};
+use core::range::Range;
 
 use crate::{
     ErrorKind, SyntaxOptions,
     error::{ErrorSink, raw},
     tokens::{
-        ByteWithContext, BytesWithContext, FALSE, NULL, TRUE, Token, TokenWithContext,
-        current_byte_pos,
+        ByteWithContext, FALSE, NULL, TRUE, Token, TokenWithContext,
         lexical::JsonChar,
-        number::{parse_exponent, parse_mantissa},
+        number::{NumberParts, NumberSplit, parse_number},
         string::parse_string,
     },
 };
@@ -65,6 +64,7 @@ struct TokenStreamInner<'source, 'errors> {
     pos: usize,
     comments: Comments,
     sink: &'errors mut ErrorSink<'source>,
+    number: NumberSplit,
 }
 
 impl<'source, 'errors> TokenStreamInner<'source, 'errors> {
@@ -79,6 +79,7 @@ impl<'source, 'errors> TokenStreamInner<'source, 'errors> {
             pos: range.start,
             comments,
             sink,
+            number: NumberSplit::default(),
         }
     }
 
@@ -91,26 +92,6 @@ impl<'source, 'errors> TokenStreamInner<'source, 'errors> {
             .map(|byte| (self.pos, byte).into())
     }
 
-    fn bytes_from_pos(&self) -> Peekable<BytesWithContext<'source>> {
-        BytesWithContext::new(self.input, self.pos).peekable()
-    }
-
-    fn parse_with_bytes<T>(
-        &mut self,
-        f: impl FnOnce(&'source str, &mut Peekable<BytesWithContext<'source>>) -> raw::Result<T>,
-    ) -> raw::Result<T> {
-        let mut bytes = self.bytes_from_pos();
-        let result = f(self.input, &mut bytes);
-        if result.is_ok() {
-            self.update_pos_from_bytes(&mut bytes);
-        }
-        result
-    }
-
-    fn update_pos_from_bytes(&mut self, bytes: &mut Peekable<BytesWithContext<'source>>) {
-        self.pos = current_byte_pos(bytes, self.input);
-    }
-
     #[inline]
     fn lex_with(
         &mut self,
@@ -118,6 +99,14 @@ impl<'source, 'errors> TokenStreamInner<'source, 'errors> {
     ) -> raw::Result<TokenWithContext> {
         let token = lex(self.input, self.pos)?;
         self.pos = token.range.end;
+        Ok(token)
+    }
+
+    #[inline]
+    fn lex_number(&mut self) -> raw::Result<TokenWithContext> {
+        let (token, number) = parse_number(self.input, self.pos)?;
+        self.pos = token.range.end;
+        self.number = number;
         Ok(token)
     }
 
@@ -202,17 +191,7 @@ impl Iterator for TokenStreamInner<'_, '_> {
 
             let token = match ctx.as_byte() {
                 b'"' => self.lex_with(parse_string),
-                b'0'..=b'9' | b'-' => self.lex_with(parse_mantissa),
-                b'e' | b'E' => {
-                    match self.parse_with_bytes(|input, bytes| {
-                        bytes.next();
-                        parse_exponent(input, ctx.range(), bytes)
-                    }) {
-                        Ok(Some(tok)) => Ok(tok),
-                        Ok(None) => continue,
-                        Err(err) => Err(err),
-                    }
-                }
+                b'0'..=b'9' | b'-' => self.lex_number(),
                 b'n' | b't' | b'f' => {
                     let (expected, token) = match ctx.as_byte() {
                         b'n' => (NULL, Token::Null),
@@ -306,7 +285,22 @@ impl<'source, 'errors> TokenStream<'source, 'errors> {
         if let Some(token) = self.cached.take() {
             Ok(Some(token))
         } else {
-            self.next().transpose()
+            self.inner.next().transpose()
+        }
+    }
+
+    #[inline]
+    pub(crate) fn next_number(&mut self) -> NumberParts<'source> {
+        let peeked = self.cached.take();
+        debug_assert_eq!(
+            peeked.map(|token| token.range.start),
+            Some(self.inner.number.mantissa.start),
+            "only a peeked number can be taken"
+        );
+        NumberParts {
+            source: self.inner.input,
+            mantissa: self.inner.number.mantissa,
+            exponent: self.inner.number.exponent,
         }
     }
 }
@@ -315,6 +309,6 @@ impl Iterator for TokenStream<'_, '_> {
     type Item = raw::Result<TokenWithContext>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.inner.next()
+        self.next_token().transpose()
     }
 }

@@ -1,26 +1,42 @@
-use core::{iter::Peekable, range::Range};
+use core::range::Range;
 
 use crate::{
     ErrorKind,
     error::raw,
-    tokens::{
-        ByteWithContext, CharWithContext, Token, TokenWithContext, byte_range, current_byte_pos,
-        lexical::JsonByte,
-    },
+    tokens::{CharWithContext, Token, TokenWithContext, byte_range},
 };
+
+pub struct NumberParts<'a> {
+    pub(crate) source: &'a str,
+    pub(crate) mantissa: Range<usize>,
+    pub(crate) exponent: Option<Range<usize>>,
+}
+
+impl<'a> NumberParts<'a> {
+    #[inline]
+    pub(crate) fn mantissa_text(&self) -> &'a str {
+        &self.source[self.mantissa]
+    }
+
+    #[inline]
+    pub(crate) fn exponent_text(&self) -> Option<&'a str> {
+        self.exponent.map(|e| &self.source[e])
+    }
+}
+
+// i wonder what a cleaner way of splitting numbers is. a double parse with the same work
+// seems wasteful, so the stream remembers the last split
+#[derive(Debug, Default, Clone, Copy)]
+pub(crate) struct NumberSplit {
+    pub(crate) mantissa: Range<usize>,
+    pub(crate) exponent: Option<Range<usize>>,
+}
 
 fn char_at(input: &str, pos: usize) -> Option<CharWithContext> {
     input[pos..].chars().next().map(|c| (pos, c).into())
 }
 
-fn current_char_with_context(
-    input: &str,
-    bytes: &mut Peekable<impl Iterator<Item = ByteWithContext>>,
-) -> Option<CharWithContext> {
-    char_at(input, current_byte_pos(bytes, input))
-}
-
-/// Where [`parse_mantissa`] is in the number grammar, without data so it stays one byte
+/// Where [`mantissa_end`] is in the number grammar, without data so it stays one byte
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 #[repr(u8)]
 enum MantissaState {
@@ -132,120 +148,6 @@ fn leading_zero_error(input: &str, start: usize, at: usize) -> raw::Error {
     )
 }
 
-#[derive(Debug, PartialEq, Eq, Clone)]
-enum ExponentState {
-    MinusOrPlusOrDigit {
-        exponent_range: Range<usize>,
-    },
-    AfterSign {
-        exponent_range: Range<usize>,
-        sign_end: usize,
-        exp_start: Option<usize>,
-    },
-    Digits {
-        exp_start: usize,
-        has_nonzero: bool,
-        exp_end: usize,
-    },
-    Zero,
-    End(Range<usize>),
-}
-
-impl ExponentState {
-    fn process(
-        self,
-        bytes: &mut Peekable<impl Iterator<Item = ByteWithContext>>,
-        input: &str,
-    ) -> raw::Result<Self> {
-        let res = match self {
-            ExponentState::MinusOrPlusOrDigit { exponent_range } => match bytes.peek().copied() {
-                Some(byte @ ByteWithContext(_, JsonByte(b'+'))) => {
-                    bytes.next();
-                    ExponentState::AfterSign {
-                        exponent_range,
-                        sign_end: byte.range().end,
-                        exp_start: None,
-                    }
-                }
-                Some(byte @ ByteWithContext(_, JsonByte(b'-'))) => {
-                    bytes.next();
-                    ExponentState::AfterSign {
-                        exponent_range,
-                        sign_end: byte.range().end,
-                        exp_start: Some(byte.range().start),
-                    }
-                }
-                Some(byte @ ByteWithContext(_, JsonByte(d @ b'0'..=b'9'))) => {
-                    bytes.next();
-                    ExponentState::Digits {
-                        exp_start: byte.range().start,
-                        has_nonzero: d != b'0',
-                        exp_end: byte.range().end,
-                    }
-                }
-                _ => {
-                    return Err(raw::Error::from_maybe_json_char_with_context(
-                        |c| ErrorKind::ExpectedPlusOrMinusOrDigitAfterE {
-                            e_range: exponent_range,
-                            maybe_c: c,
-                        },
-                        current_char_with_context(input, bytes),
-                        input,
-                    ));
-                }
-            },
-            ExponentState::AfterSign {
-                exponent_range,
-                sign_end,
-                exp_start,
-            } => match bytes.peek().copied() {
-                Some(byte @ ByteWithContext(_, JsonByte(d @ b'0'..=b'9'))) => {
-                    bytes.next();
-                    ExponentState::Digits {
-                        exp_start: exp_start.unwrap_or(byte.range().start),
-                        has_nonzero: d != b'0',
-                        exp_end: byte.range().end,
-                    }
-                }
-                _ => {
-                    return Err(raw::Error::from_maybe_json_char_with_context(
-                        |c| ErrorKind::ExpectedDigitAfterE {
-                            exponent_range: exponent_range.start..sign_end,
-                            maybe_c: c,
-                        },
-                        current_char_with_context(input, bytes),
-                        input,
-                    ));
-                }
-            },
-            ExponentState::Digits {
-                exp_start,
-                has_nonzero,
-                exp_end,
-            } => match bytes.peek().copied() {
-                Some(byte @ ByteWithContext(_, JsonByte(d @ b'0'..=b'9'))) => {
-                    bytes.next();
-                    ExponentState::Digits {
-                        exp_start,
-                        has_nonzero: has_nonzero || d != b'0',
-                        exp_end: byte.range().end,
-                    }
-                }
-                _ => {
-                    if has_nonzero {
-                        ExponentState::End(exp_start..exp_end)
-                    } else {
-                        ExponentState::Zero
-                    }
-                }
-            },
-            ExponentState::Zero | ExponentState::End(_) => self,
-        };
-
-        Ok(res)
-    }
-}
-
 /// ```abnf
 /// number        = [ minus ] int [ frac ] [ exp ]
 /// decimal-point = %x2E              ; .
@@ -259,16 +161,34 @@ impl ExponentState {
 /// zero          = %x30              ; 0
 /// ```
 /// See [RFC 8259 Section 6](https://datatracker.ietf.org/doc/html/rfc8259#section-6)
-pub fn parse_mantissa(input: &str, start: usize) -> raw::Result<TokenWithContext> {
+pub(crate) fn parse_number(
+    input: &str,
+    start: usize,
+) -> raw::Result<(TokenWithContext, NumberSplit)> {
+    let mantissa_end = mantissa_end(input, start)?;
+    let exponent = match input.as_bytes().get(mantissa_end) {
+        Some(b'e' | b'E') => parse_exponent(input, mantissa_end)?,
+        _ => mantissa_end..mantissa_end,
+    };
+    let split = NumberSplit {
+        mantissa: start..mantissa_end,
+        exponent: (exponent.start != exponent.end).then_some(exponent),
+    };
+    Ok((
+        TokenWithContext::new(Token::Number, start..exponent.end),
+        split,
+    ))
+}
+
+#[inline]
+fn mantissa_end(input: &str, start: usize) -> raw::Result<usize> {
     let bytes = input.as_bytes();
     let mut at = start;
     let mut state = MantissaState::MinusOrInteger;
 
     loop {
         match state.process(bytes.get(at).copied()) {
-            Some(MantissaState::End) => {
-                break Ok(TokenWithContext::new(Token::Mantissa, start..at));
-            }
+            Some(MantissaState::End) => break Ok(at),
             Some(next) => state = next,
             None => break Err(mantissa_error(state, input, start, at)),
         }
@@ -289,23 +209,56 @@ pub fn parse_mantissa(input: &str, start: usize) -> raw::Result<TokenWithContext
 /// zero          = %x30              ; 0
 /// ```
 /// See [RFC 8259 Section 6](https://datatracker.ietf.org/doc/html/rfc8259#section-6)
-pub fn parse_exponent(
-    input: &str,
-    exponent_range: Range<usize>,
-    bytes: &mut Peekable<impl Iterator<Item = ByteWithContext>>,
-) -> raw::Result<Option<TokenWithContext>> {
-    let mut state = ExponentState::MinusOrPlusOrDigit { exponent_range };
-
-    loop {
-        state = state.process(bytes, input)?;
-        match state {
-            ExponentState::End(range) => {
-                break Ok(Some(TokenWithContext::new(Token::Exponent, range)));
-            }
-            ExponentState::Zero => break Ok(None),
-            _ => {}
-        }
+fn parse_exponent(input: &str, e_at: usize) -> raw::Result<Range<usize>> {
+    let bytes = input.as_bytes();
+    let after_e = e_at + 1;
+    let sign = bytes.get(after_e);
+    let digits_start = after_e + usize::from(matches!(sign, Some(b'-' | b'+')));
+    let zeros = bytes[digits_start..]
+        .iter()
+        .take_while(|&&b| b == b'0')
+        .count();
+    let significant = bytes[digits_start + zeros..]
+        .iter()
+        .take_while(|b| b.is_ascii_digit())
+        .count();
+    let end = digits_start + zeros + significant;
+    if end == digits_start {
+        return Err(exponent_error(
+            input,
+            e_at,
+            digits_start > after_e,
+            digits_start,
+        ));
     }
+    let kept_start = if significant == 0 {
+        end
+    } else {
+        after_e + usize::from(sign == Some(&b'+'))
+    };
+    Ok(kept_start..end)
+}
+
+#[cold]
+#[inline(never)]
+fn exponent_error(input: &str, e_at: usize, signed: bool, at: usize) -> raw::Error {
+    raw::Error::from_maybe_json_char_with_context(
+        |maybe_c| {
+            if signed {
+                ErrorKind::ExpectedDigitAfterE {
+                    exponent_range: e_at..at,
+                    maybe_c,
+                }
+            } else {
+                ErrorKind::ExpectedPlusOrMinusOrDigitAfterE {
+                    e_range: byte_range(e_at),
+                    maybe_c,
+                }
+            }
+        },
+        char_at(input, at),
+        input,
+    )
 }
 
 #[cfg(test)]
@@ -315,13 +268,10 @@ mod tests {
     use super::*;
     use crate::{SyntaxOptions, error::ErrorSink, tokens::stream};
 
-    fn str_to_tokens(s: &str) -> raw::Result<Vec<TokenWithContext>> {
-        stream::TokenStream::new(s, SyntaxOptions::JSON, &mut ErrorSink::new(s)).collect()
-    }
-
     #[rstest]
     #[case("12", "12", None)]
     #[case("12e12", "12", Some("12"))]
+    #[case("12E12", "12", Some("12"))]
     #[case("12e+12", "12", Some("12"))]
     #[case("12e-12", "12", Some("-12"))]
     #[case("1e-0000", "1", None)]
@@ -333,37 +283,37 @@ mod tests {
     #[case("1e-000015", "1", Some("-000015"))]
     #[case("1e-15", "1", Some("-15"))]
     fn number_tokens(#[case] input: &str, #[case] mantissa: &str, #[case] exponent: Option<&str>) {
-        let tokens = str_to_tokens(input).unwrap();
-        let result = match tokens.as_slice() {
-            [m] => {
-                let mr = m.range;
-                (&input[mr.start..mr.end], None)
-            }
-            [m, e] => (
-                &input[m.range.start..m.range.end],
-                Some(&input[e.range.start..e.range.end]),
-            ),
-            _ => panic!("unexpected token count: {}", tokens.len()),
-        };
-        assert_eq!(result, (mantissa, exponent));
+        let mut sink = ErrorSink::new(input);
+        let mut tokens = stream::TokenStream::new(input, SyntaxOptions::JSON, &mut sink);
+        assert_eq!(
+            tokens.peek_token(),
+            Ok(Some(&TokenWithContext::new(Token::Number, 0..input.len())))
+        );
+        let number = tokens.next_number();
+
+        assert_eq!(
+            (number.mantissa_text(), number.exponent_text()),
+            (mantissa, exponent)
+        );
+        assert_eq!(tokens.next_token(), Ok(None));
     }
 
     #[test]
-    fn mantissa_stops_at_the_first_byte_that_is_not_part_of_it() {
-        let token = parse_mantissa("-12.34x", 0).unwrap();
+    fn number_stops_at_the_first_byte_that_is_not_part_of_it() {
+        let number = parse_number("-12.34x", 0).unwrap().0;
 
-        assert_eq!(token.range, 0..6);
+        assert_eq!(number.range.end, 6);
     }
 
     #[test]
-    fn mantissa_keeps_utf8_boundary() {
-        let token = parse_mantissa("1é", 0).unwrap();
+    fn number_keeps_utf8_boundary() {
+        let number = parse_number("1é", 0).unwrap().0;
 
-        assert_eq!(token.range, 0..1);
+        assert_eq!(number.range.end, 1);
     }
 
     #[test]
-    fn mantissa_error_on_a_multibyte_char_does_not_split_it() {
-        assert!(parse_mantissa("-é", 0).is_err());
+    fn number_error_on_a_multibyte_char_does_not_split_it() {
+        assert!(parse_number("-é", 0).is_err());
     }
 }

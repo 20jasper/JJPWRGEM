@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/jdx/arbitre/main/schema/arbitre-config.json
+rules:
+  missing-timeout:
+    default-minutes: 60
+  excessive-permissions:
+    require-workflow-permissions: true
+  fail-fast-action-inputs: error
+  insufficient-permissions:
+    pedantic: true

@@ -3,9 +3,10 @@ mod number;
 mod stream;
 pub(crate) mod string;
 
-use core::{fmt::Display, iter::Peekable, range::Range};
+use core::{fmt::Display, range::Range};
 
 pub use lexical::{JsonByte, JsonChar};
+pub use number::NumberParts;
 pub use stream::TokenStream;
 
 #[repr(u8)]
@@ -18,8 +19,7 @@ pub enum Token {
     OpenSquareBracket,
     ClosedSquareBracket,
     String,
-    Mantissa,
-    Exponent,
+    Number,
     Null,
     True,
     False,
@@ -35,14 +35,7 @@ impl Token {
                 | Token::Null
                 | Token::True
                 | Token::False
-                | Token::Mantissa
-        )
-    }
-
-    pub(crate) fn is_scalar(self) -> bool {
-        matches!(
-            self,
-            Token::String | Token::Null | Token::True | Token::False | Token::Mantissa
+                | Token::Number
         )
     }
 }
@@ -57,8 +50,7 @@ impl Display for Token {
             Token::OpenSquareBracket => "[",
             Token::ClosedSquareBracket => "]",
             Token::String => "string",
-            Token::Mantissa => "mantissa",
-            Token::Exponent => "exponent",
+            Token::Number => "number",
             Token::Null => NULL,
             Token::True => TRUE,
             Token::False => FALSE,
@@ -93,8 +85,7 @@ impl ErrorToken {
 impl Display for ErrorToken {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.tag {
-            Token::String | Token::Mantissa => write!(f, "`{}`", self.content),
-            Token::Exponent => write!(f, "`e{}`", self.content),
+            Token::String | Token::Number => write!(f, "`{}`", self.content),
             t => write!(f, "{t}"),
         }
     }
@@ -208,40 +199,6 @@ impl ByteWithContext {
     pub(crate) fn as_byte(&self) -> u8 {
         self.1.0
     }
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct BytesWithContext<'a> {
-    input: &'a str,
-    pos: usize,
-}
-
-impl<'a> BytesWithContext<'a> {
-    #[inline]
-    pub(crate) fn new(input: &'a str, pos: usize) -> Self {
-        Self { input, pos }
-    }
-}
-
-impl Iterator for BytesWithContext<'_> {
-    type Item = ByteWithContext;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        self.input.as_bytes().get(self.pos).copied().map(|byte| {
-            let start = self.pos;
-            self.pos += 1;
-            (start, byte).into()
-        })
-    }
-}
-
-pub(crate) fn current_byte_pos(
-    bytes: &mut Peekable<impl Iterator<Item = ByteWithContext>>,
-    input: &str,
-) -> usize {
-    bytes
-        .peek()
-        .map_or(input.len(), |ByteWithContext(start, _)| *start)
 }
 
 impl From<bool> for Token {

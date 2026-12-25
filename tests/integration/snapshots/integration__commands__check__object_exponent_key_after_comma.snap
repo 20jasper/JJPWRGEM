@@ -10,11 +10,11 @@ stdin ---
 stdout ---
 
 stderr ---
-error: expected key, found `1`
+error: expected key, found `1e5`
  --> stdin:1:14
   |
 1 | {"hi": null, 1e5: 1}
-  |            - ^
+  |            - ^^^
   |            |
   |            expected due to `,`
   |

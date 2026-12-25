@@ -1,6 +1,6 @@
 ARG APP_NAME=jjp
 
-FROM docker.io/rustlang/rust:nightly-slim@sha256:50275513b20b504a77b309c43c8da36317f1d7f1cba93e47a88a1f1eb37d761b AS build
+FROM docker.io/rustlang/rust:nightly-slim@sha256:2b8ac0b8aa76a5bd7478c6cf75609c2f23175da8ea0a4ebc61a777962d6b3cf4 AS build
 ARG APP_NAME
 WORKDIR /app
 

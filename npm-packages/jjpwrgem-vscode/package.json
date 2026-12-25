@@ -1,7 +1,7 @@
 {
   "name": "jjpwrgem-vscode",
   "displayName": "JJPWRGEM",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "JSON language server with rich error messages",
   "categories": ["Formatters", "Linters"],
@@ -36,18 +36,18 @@
     "vsce:publish": "vsce publish --no-dependencies --oidc",
     "ovsx:publish": "ovsx publish --no-dependencies --trusted-publishing"
   },
-  "dependencies": { "vscode-languageclient": "^11.0.0" },
+  "dependencies": { "vscode-languageclient": "^12.0.0" },
   "devDependencies": {
     "@types/mocha": "10.0.10",
-    "@types/node": "22.20.7",
-    "@types/vscode": "1.82.0",
-    "@vscode/test-cli": "0.0.15",
-    "@vscode/test-electron": "3.1.0",
+    "@types/node": "22.20.8",
+    "@types/vscode": "1.91.0",
+    "@vscode/test-cli": "0.0.16",
+    "@vscode/test-electron": "4.0.0",
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
     "npm-run-all2": "9.1.0",
-    "ovsx": "1.4.0",
-    "typescript": "7.0.2"
+    "ovsx": "1.5.0",
+    "typescript": "7.1.2"
   },
   "contributes": {
     "configuration": {
@@ -106,7 +106,7 @@
   "activationEvents": ["onLanguage:json", "onLanguage:jsonc"],
   "extensionKind": ["workspace"],
   "icon": "axolotl-thumb.png",
-  "engines": { "vscode": "^1.82.0" },
+  "engines": { "vscode": "^1.91.0" },
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false,

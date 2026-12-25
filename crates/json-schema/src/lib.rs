@@ -71,6 +71,10 @@ fn validate_items(array: Array<'_>, items: &Items) -> Result<()> {
 }
 
 #[derive(Debug, PartialEq, Eq)]
+#[expect(
+    variant_size_differences,
+    reason = "schemas are built once per call and not perf sensitive"
+)]
 pub enum Schema {
     Bool(bool),
     Object(ObjectSchema),

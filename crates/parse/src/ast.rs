@@ -229,7 +229,7 @@ pub(crate) mod visitor {
 
     use crate::{
         ast::{ObjectEntries, Value},
-        traverse::{Close, Visitor},
+        traverse::{Close, NumberParts, Visitor},
     };
 
     #[derive(Debug, Default)]
@@ -266,14 +266,6 @@ pub(crate) mod visitor {
     }
 
     impl AstVisitor {
-        fn last_emitted_mut(&mut self) -> Option<&mut Value> {
-            match self.stack.last() {
-                None => self.result.as_mut(),
-                Some(AstFrame::Array { .. }) => self.items.last_mut(),
-                Some(AstFrame::Object { .. }) => self.entries.last_mut().map(|(_, value)| value),
-            }
-        }
-
         fn emit_value(&mut self, value: Value) {
             match self.stack.last_mut() {
                 None => {
@@ -388,19 +380,11 @@ pub(crate) mod visitor {
         }
 
         #[inline]
-        fn on_mantissa(&mut self, range: Range<usize>, _mantissa: &'a str) {
+        fn on_number(&mut self, number: NumberParts<'a>) {
             self.emit_value(Value::Number {
-                mantissa: range,
-                exponent: None,
+                mantissa: number.mantissa,
+                exponent: number.exponent,
             });
-        }
-
-        #[inline]
-        fn on_exponent(&mut self, range: Range<usize>, _exponent: &'a str) {
-            let Some(Value::Number { exponent, .. }) = self.last_emitted_mut() else {
-                unreachable!("exponent must follow mantissa")
-            };
-            *exponent = Some(range);
         }
 
         #[inline]

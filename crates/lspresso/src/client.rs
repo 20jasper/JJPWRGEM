@@ -449,6 +449,10 @@ impl Protocol for Client {
     }
 }
 
+#[expect(
+    variant_size_differences,
+    reason = "built once per receive and not perf sensitive"
+)]
 enum RecvOutcome {
     Resolved(Result<serde_json::Value>),
     Closed(CloseReason),

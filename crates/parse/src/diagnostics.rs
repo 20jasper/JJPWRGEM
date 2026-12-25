@@ -364,23 +364,14 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
             ErrorKind::ExpectedKey(
                 _,
                 TokenOption(Some(ErrorToken {
-                    tag: Token::Mantissa | Token::True | Token::False | Token::Null,
+                    tag: Token::Number | Token::True | Token::False | Token::Null,
                     ..
                 })),
             ) => {
-                // a number's exponent is a separate token, so extend over it
-                let end = error.range.end
-                    + error.source_text[error.range.end..]
-                        .bytes()
-                        .take_while(|b| {
-                            b.is_ascii_digit() || matches!(b, b'e' | b'E' | b'+' | b'-')
-                        })
-                        .count();
-                let span = error.range.start..end;
-                let value = &error.source_text[span];
+                let value = &error.source_text[error.range];
                 vec![Patch::new(
                     format!("is `{value}` a key? consider wrapping it in quotes"),
-                    span,
+                    error.range,
                     source,
                     format!("\"{value}\""),
                 )]
