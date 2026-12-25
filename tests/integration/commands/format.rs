@@ -23,6 +23,33 @@ fn reports_every_error() {
     );
 }
 
+#[rstest::rstest]
+#[case(crate::common::fixture_tuple!(STRAY_EXPONENT_IN_ARRAY))]
+#[case(crate::common::fixture_tuple!(STRAY_EXPONENT_AS_OBJECT_VALUE))]
+#[case(crate::common::fixture_tuple!(STRAY_EXPONENT_AFTER_SPACE))]
+#[case(crate::common::fixture_tuple!(STRAY_ZERO_EXPONENT_AFTER_SPACE))]
+#[case(crate::common::fixture_tuple!(EXPONENT_TWICE))]
+#[case(crate::common::fixture_tuple!(STRAY_EXPONENT_STANDALONE))]
+#[case(crate::common::fixture_tuple!(STRAY_EXPONENT_AFTER_VALUE))]
+fn rejects_stray_exponent(#[case] (name, input): (&str, &str)) {
+    assert_cli_snapshot!(
+        format!("format_{}", name.to_ascii_lowercase()),
+        ["format"],
+        Some(input.as_bytes()),
+        false
+    );
+}
+
+#[test]
+fn drops_only_zero_exponents() {
+    let mut cmd = cli();
+    cmd.arg("format");
+
+    let output = exec_cmd(&mut cmd, Some(b"[1e0, 1e5]".to_vec()));
+    assert!(output.status.success(), "{}", output.snapshot_display());
+    assert_eq!("[1, 1e5]", output.stdout.trim_end());
+}
+
 #[rstest_reuse::apply(format_template)]
 fn prettify(#[case] (name, input): (&str, &str)) {
     assert_cli_snapshot!(name.to_string(), ["format"], Some(input.as_bytes()), true);

@@ -40,6 +40,13 @@ use crate::{
 #[case(crate::common::fixture_tuple!(MISSING_FRACTION))]
 #[case(crate::common::fixture_tuple!(EXPONENT_MISSING_TRAILING_DIGITS))]
 #[case(crate::common::fixture_tuple!(EXPONENT_MISSING_DIGITS_AFTER_SIGN))]
+#[case(crate::common::fixture_tuple!(STRAY_EXPONENT_IN_ARRAY))]
+#[case(crate::common::fixture_tuple!(STRAY_EXPONENT_AS_OBJECT_VALUE))]
+#[case(crate::common::fixture_tuple!(STRAY_EXPONENT_AFTER_SPACE))]
+#[case(crate::common::fixture_tuple!(STRAY_ZERO_EXPONENT_AFTER_SPACE))]
+#[case(crate::common::fixture_tuple!(EXPONENT_TWICE))]
+#[case(crate::common::fixture_tuple!(STRAY_EXPONENT_STANDALONE))]
+#[case(crate::common::fixture_tuple!(STRAY_EXPONENT_AFTER_VALUE))]
 #[case(crate::common::fixture_tuple!(ARRAY_OPEN))]
 #[case(crate::common::fixture_tuple!(ARRAY_OPEN_WITH_VALUE))]
 #[case(crate::common::fixture_tuple!(ARRAY_MISSING_VALUE))]
@@ -88,6 +95,11 @@ fn docs(#[case] input: &str, #[case] postfix: &str) {
 #[case(
     "jsonc_rejects_unclosed_block_comment",
     OBJECT_UNCLOSED_BLOCK_COMMENT,
+    false
+)]
+#[case(
+    "jsonc_rejects_comment_before_exponent",
+    STRAY_EXPONENT_AFTER_COMMENT,
     false
 )]
 fn jsonc(#[case] name: &str, #[case] input: &str, #[case] success: bool) {
