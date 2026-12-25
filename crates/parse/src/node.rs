@@ -141,7 +141,7 @@ impl<'a> Number<'a> {
     }
 
     pub fn integer(self) -> &'a str {
-        let unsigned = self.mantissa().trim_start_matches('-');
+        let unsigned = self.mantissa().trim_start_matches(['-', '+']);
         unsigned.split_once('.').map_or(unsigned, |(int, _)| int)
     }
 

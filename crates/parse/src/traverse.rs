@@ -79,7 +79,7 @@ fn parse_tokens_at_depth<'a>(
             let token_ctx = tokens
                 .next_token()?
                 .expect("peek guaranteed a value for scalar token");
-            let range = token_ctx.range;
+            let mut range = token_ctx.range;
 
             match t {
                 Token::String => {
@@ -99,6 +99,7 @@ fn parse_tokens_at_depth<'a>(
                             "peeked exponent range must match the consumed token"
                         );
                         visitor.on_exponent(er, &text[er]);
+                        range.end = er.end;
                     }
                 }
                 Token::Null => visitor.on_null(range),
