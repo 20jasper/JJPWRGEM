@@ -1,9 +1,6 @@
 use core::range::Range;
 
-use crate::{
-    ast::{Document, ObjectEntries, Value, quoted},
-    tokens::split_number,
-};
+use crate::ast::{Document, ObjectEntries, Value, quoted};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Node<'a> {
@@ -130,15 +127,17 @@ impl<'a> Object<'a> {
 #[derive(Debug, Clone, Copy)]
 pub struct Number<'a> {
     node: Node<'a>,
+    mantissa: Range<usize>,
+    exponent: Option<Range<usize>>,
 }
 
 impl<'a> Number<'a> {
     pub fn mantissa(self) -> &'a str {
-        split_number(self.node.text()).0
+        &self.node.source[self.mantissa]
     }
 
     pub fn exponent(self) -> Option<&'a str> {
-        split_number(self.node.text()).1
+        self.exponent.map(|e| &self.node.source[e])
     }
 
     pub fn integer(self) -> &'a str {
@@ -261,7 +260,11 @@ impl<'a> Node<'a> {
             Value::Null(_) => Kind::Null,
             Value::Boolean(_, b) => Kind::Bool(*b),
             Value::String(range) => Kind::String(Str::new(source, *range)),
-            Value::Number(_) => Kind::Number(Number { node: self }),
+            Value::Number { mantissa, exponent } => Kind::Number(Number {
+                node: self,
+                mantissa: *mantissa,
+                exponent: *exponent,
+            }),
             Value::Array(_, items) => Kind::Array(Array { node: self, items }),
             Value::Object(_, entries) => Kind::Object(Object {
                 node: self,

@@ -72,7 +72,7 @@ pub fn format_document<S: AsRef<str>>(doc: &Document<S>, mode: &JsonMode) -> Str
     }
 }
 
-use crate::tokens::{FALSE, NULL, TRUE, split_number};
+use crate::tokens::{FALSE, NULL, TRUE};
 
 pub(crate) fn join_into<T, B>(
     buf: &mut B,
@@ -130,13 +130,13 @@ pub(crate) trait Emitter {
         self.push_quoted(s);
     }
     #[inline]
-    fn emit_number(&mut self, n: &str) {
-        let (mantissa, exponent) = split_number(n);
-        self.push_str(mantissa);
-        if let Some(exponent) = exponent {
-            self.push('e');
-            self.push_str(exponent);
-        }
+    fn emit_mantissa(&mut self, n: &str) {
+        self.push_str(n);
+    }
+    #[inline]
+    fn emit_exponent(&mut self, e: &str) {
+        self.push('e');
+        self.push_str(e);
     }
     #[inline]
     fn emit_boolean(&mut self, b: bool) {

@@ -6,7 +6,7 @@ pub(crate) mod string;
 use core::{fmt::Display, range::Range};
 
 pub use lexical::{JsonByte, JsonChar};
-pub(crate) use number::split_number;
+pub use number::NumberParts;
 pub use stream::TokenStream;
 
 #[repr(u8)]
@@ -36,13 +36,6 @@ impl Token {
                 | Token::True
                 | Token::False
                 | Token::Number
-        )
-    }
-
-    pub(crate) fn is_scalar(self) -> bool {
-        matches!(
-            self,
-            Token::String | Token::Null | Token::True | Token::False | Token::Number
         )
     }
 }

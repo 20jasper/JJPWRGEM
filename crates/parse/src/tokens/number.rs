@@ -1,20 +1,35 @@
+use core::range::Range;
+
 use crate::{
     ErrorKind,
     error::raw,
     tokens::{CharWithContext, Token, TokenWithContext, byte_range},
 };
 
+pub struct NumberParts<'a> {
+    pub(crate) source: &'a str,
+    pub(crate) mantissa: Range<usize>,
+    pub(crate) exponent: Option<Range<usize>>,
+}
+
+impl<'a> NumberParts<'a> {
+    #[inline]
+    pub(crate) fn mantissa_text(&self) -> &'a str {
+        &self.source[self.mantissa]
+    }
+
+    #[inline]
+    pub(crate) fn exponent_text(&self) -> Option<&'a str> {
+        self.exponent.map(|e| &self.source[e])
+    }
+}
+
 // i wonder what a cleaner way of splitting numbers is. a double parse with the same work
-// seems wasteful, but most numbers don't have exponents anyways so it's fine
-#[inline]
-pub(crate) fn split_number(number: &str) -> (&str, Option<&str>) {
-    let Some(e_at) = memchr::memchr2(b'e', b'E', number.as_bytes()) else {
-        return (number, None);
-    };
-    let exponent = &number[e_at + 1..];
-    let exponent = exponent.strip_prefix('+').unwrap_or(exponent);
-    let nonzero = exponent.bytes().any(|b| matches!(b, b'1'..=b'9'));
-    (&number[..e_at], nonzero.then_some(exponent))
+// seems wasteful, so the stream remembers the last split
+#[derive(Debug, Default, Clone, Copy)]
+pub(crate) struct NumberSplit {
+    pub(crate) mantissa: Range<usize>,
+    pub(crate) exponent: Option<Range<usize>>,
 }
 
 fn char_at(input: &str, pos: usize) -> Option<CharWithContext> {
@@ -146,13 +161,23 @@ fn leading_zero_error(input: &str, start: usize, at: usize) -> raw::Error {
 /// zero          = %x30              ; 0
 /// ```
 /// See [RFC 8259 Section 6](https://datatracker.ietf.org/doc/html/rfc8259#section-6)
-pub(crate) fn parse_number(input: &str, start: usize) -> raw::Result<TokenWithContext> {
+pub(crate) fn parse_number(
+    input: &str,
+    start: usize,
+) -> raw::Result<(TokenWithContext, NumberSplit)> {
     let mantissa_end = mantissa_end(input, start)?;
-    let end = match input.as_bytes().get(mantissa_end) {
+    let exponent = match input.as_bytes().get(mantissa_end) {
         Some(b'e' | b'E') => parse_exponent(input, mantissa_end)?,
-        _ => mantissa_end,
+        _ => mantissa_end..mantissa_end,
     };
-    Ok(TokenWithContext::new(Token::Number, start..end))
+    let split = NumberSplit {
+        mantissa: start..mantissa_end,
+        exponent: (exponent.start != exponent.end).then_some(exponent),
+    };
+    Ok((
+        TokenWithContext::new(Token::Number, start..exponent.end),
+        split,
+    ))
 }
 
 #[inline]
@@ -184,15 +209,21 @@ fn mantissa_end(input: &str, start: usize) -> raw::Result<usize> {
 /// zero          = %x30              ; 0
 /// ```
 /// See [RFC 8259 Section 6](https://datatracker.ietf.org/doc/html/rfc8259#section-6)
-fn parse_exponent(input: &str, e_at: usize) -> raw::Result<usize> {
+fn parse_exponent(input: &str, e_at: usize) -> raw::Result<Range<usize>> {
     let bytes = input.as_bytes();
     let after_e = e_at + 1;
-    let digits_start = after_e + usize::from(matches!(bytes.get(after_e), Some(b'-' | b'+')));
-    let digits = bytes[digits_start..]
+    let sign = bytes.get(after_e);
+    let digits_start = after_e + usize::from(matches!(sign, Some(b'-' | b'+')));
+    let zeros = bytes[digits_start..]
+        .iter()
+        .take_while(|&&b| b == b'0')
+        .count();
+    let significant = bytes[digits_start + zeros..]
         .iter()
         .take_while(|b| b.is_ascii_digit())
         .count();
-    if digits == 0 {
+    let end = digits_start + zeros + significant;
+    if end == digits_start {
         return Err(exponent_error(
             input,
             e_at,
@@ -200,7 +231,12 @@ fn parse_exponent(input: &str, e_at: usize) -> raw::Result<usize> {
             digits_start,
         ));
     }
-    Ok(digits_start + digits)
+    let kept_start = if significant == 0 {
+        end
+    } else {
+        after_e + usize::from(sign == Some(&b'+'))
+    };
+    Ok(kept_start..end)
 }
 
 #[cold]
@@ -234,8 +270,8 @@ mod tests {
 
     #[rstest]
     #[case("12", "12", None)]
-    #[case("12E12", "12", Some("12"))]
     #[case("12e12", "12", Some("12"))]
+    #[case("12E12", "12", Some("12"))]
     #[case("12e+12", "12", Some("12"))]
     #[case("12e-12", "12", Some("-12"))]
     #[case("1e-0000", "1", None)]
@@ -253,22 +289,25 @@ mod tests {
             tokens.peek_token(),
             Ok(Some(&TokenWithContext::new(Token::Number, 0..input.len())))
         );
-        tokens.next_token().unwrap();
+        let number = tokens.next_number();
 
-        assert_eq!(split_number(input), (mantissa, exponent));
+        assert_eq!(
+            (number.mantissa_text(), number.exponent_text()),
+            (mantissa, exponent)
+        );
         assert_eq!(tokens.next_token(), Ok(None));
     }
 
     #[test]
     fn number_stops_at_the_first_byte_that_is_not_part_of_it() {
-        let number = parse_number("-12.34x", 0).unwrap();
+        let number = parse_number("-12.34x", 0).unwrap().0;
 
         assert_eq!(number.range.end, 6);
     }
 
     #[test]
     fn number_keeps_utf8_boundary() {
-        let number = parse_number("1é", 0).unwrap();
+        let number = parse_number("1é", 0).unwrap().0;
 
         assert_eq!(number.range.end, 1);
     }

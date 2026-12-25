@@ -6,7 +6,7 @@ use crate::{
     error::ErrorSink,
     format::Emitter,
     tokens::TokenStream,
-    traverse::{Close, Visitor, parse_tokens, visit_document},
+    traverse::{Close, NumberParts, Visitor, parse_tokens, visit_document},
 };
 
 pub fn uglify_str(json: &str) -> Result<String> {
@@ -96,8 +96,11 @@ impl<'a> Visitor<'a> for UglifyEmitVisitor<'_> {
     }
 
     #[inline]
-    fn on_number(&mut self, _range: Range<usize>, number: &'a str) {
-        self.emit_number(number);
+    fn on_number(&mut self, number: NumberParts<'a>) {
+        self.emit_mantissa(number.mantissa_text());
+        if let Some(exponent) = number.exponent_text() {
+            self.emit_exponent(exponent);
+        }
     }
 
     #[inline]

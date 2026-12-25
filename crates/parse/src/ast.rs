@@ -28,7 +28,10 @@ pub(crate) enum Value {
     Null(Range<usize>),
     /// excludes surrounding quotes
     String(Range<usize>),
-    Number(Range<usize>),
+    Number {
+        mantissa: Range<usize>,
+        exponent: Option<Range<usize>>,
+    },
     Object(Range<usize>, ObjectEntries),
     Array(Range<usize>, Vec<Value>),
     Boolean(Range<usize>, bool),
@@ -39,10 +42,12 @@ impl Value {
         match self {
             Value::Null(r)
             | Value::String(r)
-            | Value::Number(r)
             | Value::Boolean(r, _)
             | Value::Object(r, _)
             | Value::Array(r, _) => *r,
+            Value::Number { mantissa, exponent } => {
+                mantissa.start..exponent.map_or(mantissa.end, |e| e.end)
+            }
         }
     }
 
@@ -224,7 +229,7 @@ pub(crate) mod visitor {
 
     use crate::{
         ast::{ObjectEntries, Value},
-        traverse::{Close, Visitor},
+        traverse::{Close, NumberParts, Visitor},
     };
 
     #[derive(Debug, Default)]
@@ -375,8 +380,11 @@ pub(crate) mod visitor {
         }
 
         #[inline]
-        fn on_number(&mut self, range: Range<usize>, _number: &'a str) {
-            self.emit_value(Value::Number(range));
+        fn on_number(&mut self, number: NumberParts<'a>) {
+            self.emit_value(Value::Number {
+                mantissa: number.mantissa,
+                exponent: number.exponent,
+            });
         }
 
         #[inline]
