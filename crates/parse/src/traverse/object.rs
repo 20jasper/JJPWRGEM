@@ -272,9 +272,12 @@ fn recover_object<'a>(
         found_range,
     } = stopped;
     let found = found_token.map(|token| TokenWithContext::new(token, found_range));
-    let error = object_error(state, text, &offsets, found);
     let Some(recovery) = state.recover(found, options, &offsets) else {
-        return Err(error);
+        return Err(object_error(state, text, &offsets, found));
+    };
+    let error = match recovery {
+        ObjectRecovery::TrailingComma { found, comma } => raw::Error::trailing_comma(comma, found),
+        _ => object_error(state, text, &offsets, found),
     };
     tokens.push_error(error.with_repair(recovery.repair()));
     let state = match recovery {

@@ -1,0 +1,25 @@
+---
+source: tests/integration/commands/check.rs
+expression: output.snapshot_display()
+---
+args: ["check"]
+status: 1
+success: false
+stdin ---
+{"hi": null, -1.5}
+stdout ---
+
+stderr ---
+error: expected key, found `-1.5`
+ --> stdin:1:14
+  |
+1 | {"hi": null, -1.5}
+  |            - ^^^^
+  |            |
+  |            expected due to `,`
+  |
+help: is `-1.5` a key? consider wrapping it in quotes
+  |
+1 - {"hi": null, -1.5}
+1 + {"hi": null, "-1.5"}
+  |

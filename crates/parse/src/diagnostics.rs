@@ -361,7 +361,23 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
             ErrorKind::InvalidEncoding(_) => Vec::new(),
             ErrorKind::ExpectedOpenBrace { .. } => Vec::new(),
             ErrorKind::ExpectedMinusOrDigit(_) => Vec::new(),
+            ErrorKind::ExpectedKey(
+                _,
+                TokenOption(Some(ErrorToken {
+                    tag: Token::Number | Token::True | Token::False | Token::Null,
+                    ..
+                })),
+            ) => {
+                let value = &error.source_text[error.range];
+                vec![Patch::new(
+                    format!("is `{value}` a key? consider wrapping it in quotes"),
+                    error.range,
+                    source,
+                    format!("\"{value}\""),
+                )]
+            }
             ErrorKind::ExpectedKey(_, _) => Vec::new(),
+            ErrorKind::TrailingComma { .. } => Vec::new(),
             ErrorKind::NestingTooDeep(_) => Vec::new(),
         };
         patches.splice(
@@ -409,6 +425,18 @@ impl<'a> From<&'a Error> for Vec<Context<'a>> {
                     source,
                 ),
             ],
+            ErrorKind::TrailingComma { closer } => vec![Context::new(
+                format!(
+                    "{} closed here",
+                    if closer.token == Token::ClosedCurlyBrace {
+                        "object"
+                    } else {
+                        "array"
+                    }
+                ),
+                closer.range,
+                source,
+            )],
             ErrorKind::ExpectedDigitFollowingMinus(range, _) => {
                 vec![Context::new("minus sign found here", *range, source)]
             }

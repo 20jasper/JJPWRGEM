@@ -66,13 +66,11 @@ help: remove the extra comma
 1 + {"id":0,,,,}
   |
 
-error: expected key, found `}`
- --> stdin:1:13
+error: trailing commas are not allowed in json
+ --> stdin:1:8
   |
 1 | {"id":0,,,,,}
-  |        -    ^
-  |        |
-  |        expected due to `,`
+  |        ^    - object closed here
   |
 help: remove the trailing comma
   |

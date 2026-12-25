@@ -10,13 +10,11 @@ stdin ---
 stdout ---
 
 stderr ---
-error: expected json value, found `]`
- --> stdin:1:5
+error: trailing commas are not allowed in json
+ --> stdin:1:4
   |
 1 | ["",]
-  |    -^
-  |    |
-  |    expected due to `,`
+  |    ^- array closed here
   |
 help: remove the trailing comma
   |
