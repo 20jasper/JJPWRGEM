@@ -20,55 +20,66 @@ The following JSON fixtures are used across benchmarks:
 
 ## deser
 
-|                           | `serde_json` |  `jjpwrgem`  | `simd_json`  |  `sonic_rs`   |
-| :------------------------ | :----------: | :----------: | :----------: | :-----------: |
-| time (canada)             |   9.44 ms    |   7.48 ms    |   4.39 ms    |    2.85 ms    |
-| throughput (canada)       | 307.08 MiB/s | 387.59 MiB/s | 659.92 MiB/s | 1016.92 MiB/s |
-| time (citm_catalog)       |   2.73 ms    |   2.24 ms    |   1.53 ms    |   872.68 µs   |
-| throughput (citm_catalog) | 398.10 MiB/s | 486.20 MiB/s | 709.44 MiB/s |  1.22 GiB/s   |
-| time (twitter)            |   1.78 ms    |  871.99 µs   |  735.07 µs   |   420.20 µs   |
-| throughput (twitter)      | 334.01 MiB/s | 682.99 MiB/s | 810.21 MiB/s |  1.38 GiB/s   |
+|                           | `serde_json` |  `jjpwrgem`  | `simd_json`  | `sonic_rs` |
+| :------------------------ | :----------: | :----------: | :----------: | :--------: |
+| time (canada)             |   4.89 ms    |   4.56 ms    |   2.98 ms    |  2.10 ms   |
+| throughput (canada)       | 592.63 MiB/s | 635.28 MiB/s | 974.35 MiB/s | 1.35 GiB/s |
+| time (citm_catalog)       |   1.72 ms    |   1.47 ms    |   1.02 ms    | 576.78 µs  |
+| throughput (citm_catalog) | 630.84 MiB/s | 741.22 MiB/s |  1.04 GiB/s  | 1.84 GiB/s |
+| time (twitter)            |  929.58 µs   |  564.06 µs   |  521.72 µs   | 260.48 µs  |
+| throughput (twitter)      | 640.68 MiB/s |  1.03 GiB/s  |  1.11 GiB/s  | 2.23 GiB/s |
+
+|                                     | `jjpwrgem_jsonc` |
+| :---------------------------------- | :--------------: |
+| time (citm_catalog_commented)       |     1.87 ms      |
+| throughput (citm_catalog_commented) |   854.50 MiB/s   |
+| time (huge_comment)                 |     7.07 µs      |
+| throughput (huge_comment)           |   131.82 GiB/s   |
+| time (long_comments)                |     1.36 µs      |
+| throughput (long_comments)          |   68.71 GiB/s    |
+| time (tsconfig)                     |     1.26 µs      |
+| throughput (tsconfig)               |   712.61 MiB/s   |
 
 ## prettify_ast
 
-|                           |  `sonic_rs`  | `serde_json`  | `simd_json`  | `jjpwrgem` |
-| :------------------------ | :----------: | :-----------: | :----------: | :--------: |
-| time (canada)             |   6.50 ms    |    6.33 ms    |   5.69 ms    |  1.94 ms   |
-| throughput (canada)       | 446.05 MiB/s | 457.62 MiB/s  | 509.88 MiB/s | 1.46 GiB/s |
-| time (citm_catalog)       |   1.43 ms    |    1.35 ms    |   1.11 ms    | 880.57 µs  |
-| throughput (citm_catalog) | 761.17 MiB/s | 803.32 MiB/s  | 976.63 MiB/s | 1.21 GiB/s |
-| time (twitter)            |  491.61 µs   |   593.40 µs   |  522.03 µs   | 348.73 µs  |
-| throughput (twitter)      |  1.18 GiB/s  | 1003.64 MiB/s |  1.11 GiB/s  | 1.67 GiB/s |
+|                           | `serde_json` |  `sonic_rs`  | `simd_json`  | `jjpwrgem` |
+| :------------------------ | :----------: | :----------: | :----------: | :--------: |
+| time (canada)             |   3.80 ms    |   3.81 ms    |   3.21 ms    |  1.08 ms   |
+| throughput (canada)       | 761.96 MiB/s | 760.54 MiB/s | 901.88 MiB/s | 2.63 GiB/s |
+| time (citm_catalog)       |  741.04 µs   |  677.31 µs   |  469.21 µs   | 538.54 µs  |
+| throughput (citm_catalog) |  1.43 GiB/s  |  1.57 GiB/s  |  2.26 GiB/s  | 1.97 GiB/s |
+| time (twitter)            |  394.78 µs   |  253.31 µs   |  298.69 µs   | 192.58 µs  |
+| throughput (twitter)      |  1.47 GiB/s  |  2.30 GiB/s  |  1.95 GiB/s  | 3.02 GiB/s |
 
 ## uglify_ast
 
-|                           | `simd_json`  | `serde_json` | `sonic_rs` | `jjpwrgem` |
-| :------------------------ | :----------: | :----------: | :--------: | :--------: |
-| time (canada)             |   3.53 ms    |   2.74 ms    |  2.67 ms   | 861.71 µs  |
-| throughput (canada)       | 821.25 MiB/s |  1.03 GiB/s  | 1.06 GiB/s | 3.29 GiB/s |
-| time (citm_catalog)       |  479.56 µs   |  541.78 µs   | 558.52 µs  | 320.77 µs  |
-| throughput (citm_catalog) |  2.21 GiB/s  |  1.96 GiB/s  | 1.90 GiB/s | 3.31 GiB/s |
-| time (twitter)            |  395.87 µs   |  434.36 µs   | 274.82 µs  | 147.64 µs  |
-| throughput (twitter)      |  1.47 GiB/s  |  1.34 GiB/s  | 2.12 GiB/s | 3.94 GiB/s |
+|                           | `simd_json` | `serde_json` | `sonic_rs` | `jjpwrgem` |
+| :------------------------ | :---------: | :----------: | :--------: | :--------: |
+| time (canada)             |   2.34 ms   |   1.65 ms    |  1.70 ms   | 558.97 µs  |
+| throughput (canada)       | 1.21 GiB/s  |  1.71 GiB/s  | 1.66 GiB/s | 5.06 GiB/s |
+| time (citm_catalog)       |  298.21 µs  |  336.04 µs   | 305.56 µs  | 224.63 µs  |
+| throughput (citm_catalog) | 3.56 GiB/s  |  3.16 GiB/s  | 3.47 GiB/s | 4.73 GiB/s |
+| time (twitter)            |  255.08 µs  |  245.29 µs   | 140.56 µs  |  95.84 µs  |
+| throughput (twitter)      | 2.28 GiB/s  |  2.37 GiB/s  | 4.14 GiB/s | 6.07 GiB/s |
 
 ## uglify_tokens
 
-|                           |  `jjpwrgem`  |
-| :------------------------ | :----------: |
-| time (canada)             |   5.25 ms    |
-| throughput (canada)       | 552.62 MiB/s |
-| time (citm_catalog)       |   1.91 ms    |
-| throughput (citm_catalog) | 567.82 MiB/s |
-| time (twitter)            |  854.77 µs   |
-| throughput (twitter)      | 696.75 MiB/s |
+|                           |  `jjpwrgem`   |
+| :------------------------ | :-----------: |
+| time (canada)             |    3.09 ms    |
+| throughput (canada)       | 938.49 MiB/s  |
+| time (citm_catalog)       |    1.06 ms    |
+| throughput (citm_catalog) | 1022.51 MiB/s |
+| time (twitter)            |   461.14 µs   |
+| throughput (twitter)      |  1.26 GiB/s   |
 
 ## serialize_struct
 
-|                           | `simd_json`  | `jjpwrgem` | `sonic_rs` | `serde_json` |
-| :------------------------ | :----------: | :--------: | :--------: | :----------: |
-| time (canada)             |   3.17 ms    |  2.28 ms   |  2.26 ms   |   2.24 ms    |
-| throughput (canada)       | 915.81 MiB/s | 1.24 GiB/s | 1.25 GiB/s |  1.26 GiB/s  |
-| time (citm_catalog)       |  424.75 µs   | 457.40 µs  | 499.32 µs  |  421.05 µs   |
-| throughput (citm_catalog) |  2.50 GiB/s  | 2.32 GiB/s | 2.13 GiB/s |  2.52 GiB/s  |
-| time (twitter)            |  333.65 µs   | 324.14 µs  | 234.71 µs  |  318.01 µs   |
-| throughput (twitter)      |  1.74 GiB/s  | 1.79 GiB/s | 2.48 GiB/s |  1.83 GiB/s  |
+|                           | `simd_json` | `jjpwrgem` | `serde_json` | `sonic_rs` |
+| :------------------------ | :---------: | :--------: | :----------: | :--------: |
+| time (canada)             |   2.20 ms   |  1.57 ms   |   1.51 ms    |  1.53 ms   |
+| throughput (canada)       | 1.28 GiB/s  | 1.80 GiB/s |  1.88 GiB/s  | 1.85 GiB/s |
+| time (citm_catalog)       |  244.52 µs  | 286.14 µs  |  249.85 µs   | 234.54 µs  |
+| throughput (citm_catalog) | 4.34 GiB/s  | 3.71 GiB/s |  4.25 GiB/s  | 4.53 GiB/s |
+| time (twitter)            |  186.54 µs  | 173.32 µs  |  235.45 µs   | 123.21 µs  |
+| throughput (twitter)      | 3.12 GiB/s  | 3.36 GiB/s |  2.47 GiB/s  | 4.72 GiB/s |
