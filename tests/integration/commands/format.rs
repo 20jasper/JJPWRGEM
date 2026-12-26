@@ -41,7 +41,7 @@ fn rejects_stray_exponent(#[case] (name, input): (&str, &str)) {
 
     assert!(!format.status.success(), "{}", format.snapshot_display());
     cli_snapshot_unless_same!(
-        &format!("format_{}", name.to_ascii_lowercase()),
+        format!("format_{}", name.to_ascii_lowercase()),
         &check,
         &format
     );
@@ -68,7 +68,7 @@ fn uglify(#[case] (name, input): (&str, &str)) {
     let uglified = exec_cmd(cli().args(["format", "--uglify"]), Some(input.into()));
 
     assert!(uglified.status.success(), "{}", uglified.snapshot_display());
-    cli_snapshot_unless_same!(&format!("uglify_{name}"), &pretty, &uglified);
+    cli_snapshot_unless_same!(format!("uglify_{name}"), &pretty, &uglified);
 
     // the library entry point for an already parsed document runs other code than the CLI
     let doc = Document::parse(input, SyntaxOptions::JSON)

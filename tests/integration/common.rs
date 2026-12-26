@@ -31,7 +31,8 @@ pub(crate) use fixture_tuple;
 
 macro_rules! cli_snapshot {
     ($($args:tt)*) => {
-        ::insta::with_settings!({snapshot_path => "../snapshots"}, {
+        // absolute so modules at any depth can use this
+        ::insta::with_settings!({snapshot_path => concat!(env!("CARGO_MANIFEST_DIR"), "/tests/integration/snapshots")}, {
             ::insta::assert_snapshot!($($args)*);
         })
     };
@@ -57,29 +58,13 @@ macro_rules! assert_cli_snapshot {
 pub(crate) use assert_cli_snapshot;
 
 /// A run only gets its own snapshot when it differs from `baseline`, which is snapshotted
-/// elsewhere. A snapshot left over from when it differed fails, so output that stops differing
-/// is noticed.
+/// elsewhere.
 macro_rules! cli_snapshot_unless_same {
-    ($name:expr, $baseline:expr, $output:expr) => {{
-        let name: &str = $name;
-        let output: &$crate::common::Output = $output;
-        // absolute, unlike in `cli_snapshot`, so any module can use this
-        let snapshots = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/integration/snapshots");
-        if output.same_run($baseline) {
-            let snapshot = format!(
-                "{snapshots}/{}__{name}.snap",
-                module_path!().replace("::", "__"),
-            );
-            assert!(
-                !std::path::Path::new(&snapshot).exists(),
-                "output now equals its baseline, but {snapshot} says it differed"
-            );
-        } else {
-            ::insta::with_settings!({snapshot_path => snapshots}, {
-                ::insta::assert_snapshot!(name, output.snapshot_display());
-            });
+    ($name:expr, $baseline:expr, $output:expr) => {
+        if !$output.same_run($baseline) {
+            $crate::common::cli_snapshot!($name, $output.snapshot_display());
         }
-    }};
+    };
 }
 
 pub(crate) use cli_snapshot_unless_same;

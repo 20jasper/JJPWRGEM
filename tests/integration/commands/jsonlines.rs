@@ -30,7 +30,7 @@ fn every_error(#[case] name: &str, #[case] input: &str) {
     assert!(!check.status.success(), "{}", check.snapshot_display());
     assert!(!format.status.success(), "{}", format.snapshot_display());
     cli_snapshot!(format!("check_{name}"), check.snapshot_display());
-    cli_snapshot_unless_same!(&format!("format_{name}"), &check, &format);
+    cli_snapshot_unless_same!(format!("format_{name}"), &check, &format);
 }
 
 #[rstest]
