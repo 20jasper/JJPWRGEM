@@ -18,3 +18,8 @@ error: expected fraction digit following dot, found `]`
   |  | |
   |  | decimal point found here
   |  number found here
+  |
+help: insert placeholder digit after the decimal point
+  |
+1 | [-2.0]
+  |     +

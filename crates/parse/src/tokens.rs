@@ -116,6 +116,13 @@ impl From<Option<Token>> for TokenOption {
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub struct JsonCharOption(pub Option<JsonChar>);
 
+impl JsonCharOption {
+    /// End of input ends a number too, see [`JsonChar::ends_number`]
+    pub(crate) fn ends_number(self) -> bool {
+        self.0.is_none_or(JsonChar::ends_number)
+    }
+}
+
 impl Display for JsonCharOption {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let val = match &self.0 {
