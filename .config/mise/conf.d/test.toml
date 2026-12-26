@@ -5,11 +5,9 @@
 test_flags = "--all-features --workspace -q"
 
 [tasks.test]
-description = "Run tests and doctests, excluding benchmarks"
+description = "Run tests and doctests, rejecting snapshots that no test asserts"
 run = [
-  'cargo test {{vars.test_flags}} --tests --lib --bins --examples "$@" > {{get_env(name="TEST_OUTPUT", default="/dev/null")}}',
-  # cargo rejects --doc next to other target flags. Append so a TEST_OUTPUT file keeps both runs.
-  'cargo test {{vars.test_flags}} --doc >> {{get_env(name="TEST_OUTPUT", default="/dev/null")}}',
+  'cargo insta test --check --unreferenced reject --all-features --workspace > {{get_env(name="TEST_OUTPUT", default="/dev/null")}}',
   "echo 'tests passed!'",
 ]
 
@@ -45,13 +43,6 @@ run = [
 ]
 
 [tasks.test-snapshot.tools]
-"aqua:mitsuhiko/insta" = "1.49"
-
-[tasks.test-unreferenced]
-description = "Run tests and doctests, rejecting snapshots that no test asserts"
-run = "cargo insta test --check --unreferenced reject --all-features --workspace"
-
-[tasks.test-unreferenced.tools]
 "aqua:mitsuhiko/insta" = "1.49"
 
 [tasks.test-vscode-linux]

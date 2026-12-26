@@ -41,8 +41,9 @@ jobs:
       - uses: ./.github/actions/setup-rust
       - uses: ./.github/actions/setup-node
       - uses: ./.github/actions/setup-mise
-      # Runs the tests and doctests too, so there is no separate `mise run test`
-      - run: mise run test-unreferenced
+      - run: mise run test
+        env:
+          TEST_OUTPUT: /dev/stdout
 
   build-release:
     runs-on: ubuntu-latest
