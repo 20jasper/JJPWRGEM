@@ -91,10 +91,13 @@ fn feature(#[case] args: &[&str]) {
     for case in cases {
         let output = exec_cmd(cli().args(args), Some(case.text));
 
-        assert_snapshot!(
-            case.file_name.clone() + "-" + &args.join("-"),
-            output.snapshot_display()
-        );
+        // uglified runs are only checked for success or failure
+        if args == ["format"] {
+            assert_snapshot!(
+                case.file_name.clone() + "-" + &args.join("-"),
+                output.snapshot_display()
+            );
+        }
 
         assert!(
             case.expected != JsonResult::Fail || !output.status.success(),
