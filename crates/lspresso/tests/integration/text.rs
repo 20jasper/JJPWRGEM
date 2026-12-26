@@ -127,15 +127,16 @@ fn overlapping_edits_are_rejected_without_sending() {
         .recording_to(&recording)
         .spawn_initialized();
     let uri = a_json();
+    let text = "abc";
     client
-        .did_open(uri.clone(), "abc", LanguageKind::JSON)
+        .did_open(uri.clone(), text, LanguageKind::JSON)
         .unwrap();
 
     assert_err_kind!(
         client.did_change(&uri, &[edit((0, 0), (0, 2), ""), edit((0, 1), (0, 3), "")]),
         ErrorKind::OverlappingEdits
     );
-    assert_eq!(client.document_text(&uri), Some("abc"));
+    assert_eq!(client.document_text(&uri), Some(text));
     client.shutdown().unwrap();
     client.wait_for_exit().unwrap();
     assert_eq!(

@@ -38,6 +38,11 @@ pub enum Outcome {
     Error(ResponseError),
 }
 
+/// The message of the diagnostic published for a document at `version`
+pub fn version_message(version: i32) -> String {
+    format!("v{version}")
+}
+
 pub fn notification<N: Notification>(params: N::Params) -> Message {
     Message::Notification(crate::core::notification_buffer::notification::<N>(params))
 }

@@ -6,6 +6,9 @@ use serde_json::json;
 
 use crate::common::*;
 
+const SERVER_ID: &str = "from-server";
+const MISSING_PROGRAM: &str = "lspresso-no-such-server";
+
 #[test]
 fn initialize_and_shutdown_round_trip() {
     let mut client = ScriptedServer::new().respond_to_all().spawn();
@@ -75,12 +78,10 @@ fn wait_for_exit_times_out_instead_of_blocking_forever_on_a_hung_process() {
 
 #[test]
 fn spawning_a_missing_program_names_it_in_the_error() {
-    let err = Client::spawn(Command::new("lspresso-no-such-server")).unwrap_err();
+    let err = Client::spawn(Command::new(MISSING_PROGRAM)).unwrap_err();
 
-    assert!(
-        matches!(err.kind(), ErrorKind::Spawn { program, .. } if program == "lspresso-no-such-server")
-    );
-    assert!(err.to_string().contains("lspresso-no-such-server"));
+    assert!(matches!(err.kind(), ErrorKind::Spawn { program, .. } if program == MISSING_PROGRAM));
+    assert!(err.to_string().contains(MISSING_PROGRAM));
 }
 
 #[test]
@@ -201,7 +202,7 @@ fn a_failed_shutdown_can_be_retried_and_ends_the_session() {
 fn server_requests_are_answered_while_a_request_is_pending() {
     let recording = Recording::new();
     let configuration = lsp_server::Request::new(
-        "from-server".to_owned().into(),
+        SERVER_ID.to_owned().into(),
         ConfigurationRequest::METHOD.as_str().to_owned(),
         ConfigurationParams {
             items: vec![ConfigurationItem::default(); 2],
@@ -221,7 +222,7 @@ fn server_requests_are_answered_while_a_request_is_pending() {
     let [response] = &responses[..] else {
         panic!("expected one response, got {responses:?}");
     };
-    assert_eq!(response.id, "from-server".to_owned().into());
+    assert_eq!(response.id, SERVER_ID.to_owned().into());
     assert_eq!(
         response.response_result.as_ref().ok(),
         Some(&json!([null, null])),
