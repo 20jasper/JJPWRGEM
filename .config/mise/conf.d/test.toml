@@ -48,7 +48,7 @@ run = [
 "aqua:mitsuhiko/insta" = "1.49"
 
 [tasks.test-unreferenced]
-description = "Reject snapshots that no test asserts"
+description = "Run tests and doctests, rejecting snapshots that no test asserts"
 run = "cargo insta test --check --unreferenced reject --all-features --workspace"
 
 [tasks.test-unreferenced.tools]
