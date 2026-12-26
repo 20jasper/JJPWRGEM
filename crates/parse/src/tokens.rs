@@ -116,6 +116,15 @@ impl From<Option<Token>> for TokenOption {
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub struct JsonCharOption(pub Option<JsonChar>);
 
+impl JsonCharOption {
+    /// Whether a number cannot continue into this: end of input, whitespace, a structural
+    /// character or the start of a comment
+    pub(crate) fn ends_number(self) -> bool {
+        self.0
+            .is_none_or(|c| c.is_whitespace() || c.is_structural() || c.0 == '/')
+    }
+}
+
 impl Display for JsonCharOption {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let val = match &self.0 {

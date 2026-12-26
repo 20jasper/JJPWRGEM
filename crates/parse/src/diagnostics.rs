@@ -7,7 +7,7 @@ use crate::{
     Error, ErrorKind,
     error::raw::{self, CommaKind, Removal, Repair},
     tokens::{
-        ErrorToken, JsonByte, JsonCharOption, Token, TokenOption,
+        ErrorToken, JsonByte, Token, TokenOption,
         lexical::{JsonChar, trim_end_whitespace},
     },
 };
@@ -281,11 +281,13 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
             )],
             ErrorKind::ExpectedDigitFollowingMinus(range, found) => {
                 let (message, replacement) = match found.0 {
-                    None => ("insert placeholder digits after the minus sign", "194"),
                     Some(JsonChar('.')) => (
                         "did you mean to add a fraction? consider adding a 0 before the period",
                         "0",
                     ),
+                    _ if found.ends_number() => {
+                        ("insert placeholder digits after the minus sign", "194")
+                    }
                     _ => return vec![],
                 };
                 vec![Patch::new(message, range.end..range.end, source, replacement).placeholder()]
@@ -294,10 +296,10 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                 vec![Patch::new("remove the leading zeros", *extra, source, "").safe()]
             }
             ErrorKind::ExpectedDigitAfterDot {
-                maybe_c: JsonCharOption(None),
+                maybe_c,
                 number_range,
                 ..
-            } => vec![
+            } if maybe_c.ends_number() => vec![
                 Patch::new(
                     "insert placeholder digit after the decimal point",
                     number_range.end..number_range.end,
@@ -309,7 +311,7 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
             ErrorKind::ExpectedPlusOrMinusOrDigitAfterE {
                 e_range, maybe_c, ..
             } => {
-                if maybe_c.0.is_none_or(|c| c.is_structural()) {
+                if maybe_c.ends_number() {
                     exponent_patch_suggestions(*e_range, source)
                 } else {
                     Vec::new()
@@ -320,7 +322,7 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                 maybe_c,
                 ..
             } => {
-                if maybe_c.0.is_none_or(|c| c.is_structural()) {
+                if maybe_c.ends_number() {
                     exponent_patch_suggestions(*exponent_range, source)
                 } else {
                     Vec::new()
@@ -510,5 +512,64 @@ impl<'a> From<&'a Error> for Diagnostic<'a> {
             patches: error.into(),
             source: error_source(error),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rstest::rstest;
+
+    use super::*;
+    use crate::{SyntaxOptions, validate_str};
+
+    #[rstest]
+    fn unfinished_number_patches_ignore_what_follows(
+        #[values(("1e", 2), ("1E", 2), ("1e+", 2), ("1e-", 2), ("1.", 1), ("-", 1))]
+        (number, count): (&str, usize),
+        #[values(
+            ("", ""),
+            ("", " "),
+            ("", "\n"),
+            ("", "// c"),
+            ("", "/* c */"),
+            ("[", "]"),
+            ("[", ",2]")
+        )]
+        (before, after): (&str, &str),
+    ) {
+        let suggestions = |before: &str, after: &str| {
+            let input = format!("{before}{number}{after}");
+            let errors = validate_str(&input, SyntaxOptions::JSONC).unwrap_err();
+            Vec::<Patch<'_>>::from(&errors[0])
+                .into_iter()
+                .map(|patch| {
+                    let mut fixed = input.clone();
+                    fixed.replace_range(patch.span, &patch.replacement);
+                    assert_eq!(
+                        validate_str(&fixed, SyntaxOptions::JSONC),
+                        Ok(()),
+                        "{fixed:?}"
+                    );
+                    let at = patch.span.start - before.len()..patch.span.end - before.len();
+                    (
+                        patch.message.into_owned(),
+                        at,
+                        patch.replacement.into_owned(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+
+        let alone = suggestions("", "");
+
+        assert_eq!(alone.len(), count);
+        assert_eq!(suggestions(before, after), alone);
+    }
+
+    #[rstest]
+    fn no_patches_when_the_number_continues(#[values("1.x", "1ex", "1e+x", "-x")] input: &str) {
+        let errors = validate_str(input, SyntaxOptions::JSON).unwrap_err();
+
+        assert_eq!(Vec::<Patch<'_>>::from(&errors[0]), []);
     }
 }
