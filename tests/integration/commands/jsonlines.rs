@@ -88,3 +88,13 @@ fn format_conflicts(#[case] args: &[&str], #[case] snapshot_name: &str) {
         false
     );
 }
+
+#[test]
+fn check_trailing_content_keeps_later_lines() {
+    assert_cli_snapshot!(
+        "check_trailing_content",
+        ["check", "--parser", "jsonlines"],
+        Some(b"1 2\n3\n4"),
+        false
+    );
+}

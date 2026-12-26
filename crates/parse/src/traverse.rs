@@ -39,9 +39,9 @@ const MAX_DEPTH: usize = 128;
 pub(crate) fn parse_tokens<'a, V: Visitor<'a>>(
     tokens: &mut TokenStream<'a, '_>,
     options: SyntaxOptions,
-    text: &'a str,
     mut visitor: V,
 ) -> Option<V::Output> {
+    let text = tokens.input();
     match parse_tokens_at_depth(tokens, options, text, &mut visitor, 0) {
         Ok(_) => Some(visitor.finish()),
         Err(fatal) => {
@@ -59,10 +59,12 @@ fn parse_tokens_at_depth<'a>(
     depth: usize,
 ) -> raw::Result<Range<usize>> {
     if depth >= MAX_DEPTH {
-        return Err(raw::Error::new(
-            ErrorKind::NestingTooDeep(MAX_DEPTH),
-            0..text.len(),
-        ));
+        let pos = tokens.pos();
+        let range = match tokens.peek_token() {
+            Ok(Some(token)) => token.range,
+            _ => pos..pos,
+        };
+        return Err(raw::Error::new(ErrorKind::NestingTooDeep(MAX_DEPTH), range));
     }
     let peeked = tokens.peek_token()?.copied();
     let Some(peeked) = peeked else {
@@ -113,7 +115,7 @@ fn parse_tokens_at_depth<'a>(
                 Token::ClosedCurlyBrace | Token::ClosedSquareBracket
             );
             let error = raw::Error::new(
-                ErrorKind::TokenAfterEnd(ErrorToken::new(twc.token, twc.range, text)),
+                ErrorKind::TokenAfterEnd(ErrorToken::new(twc.token, twc.range, text), text.len()),
                 twc.range,
             );
             if !closer {
@@ -309,7 +311,6 @@ mod tests {
         let from_tokens = parse_tokens(
             &mut TokenStream::new(json, SyntaxOptions::JSON, &mut sink),
             SyntaxOptions::JSON,
-            json,
             RecordingVisitor::default(),
         )
         .unwrap();

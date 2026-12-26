@@ -267,13 +267,16 @@ impl<'a> From<&'a Error> for Vec<Patch<'a>> {
                 )
                 .safe(),
             ],
-            ErrorKind::TokenAfterEnd(ErrorToken {
-                tag: Token::ClosedCurlyBrace | Token::ClosedSquareBracket,
-                ..
-            }) => Vec::new(),
-            ErrorKind::TokenAfterEnd(_) => vec![Patch::remove(
+            ErrorKind::TokenAfterEnd(
+                ErrorToken {
+                    tag: Token::ClosedCurlyBrace | Token::ClosedSquareBracket,
+                    ..
+                },
+                _,
+            ) => Vec::new(),
+            ErrorKind::TokenAfterEnd(_, end) => vec![Patch::remove(
                 REMOVE_TRAILING_CONTENT_HELP,
-                error.range.start..error.source_text.len(),
+                error.range.start..*end,
                 source,
             )],
             ErrorKind::ExpectedDigitFollowingMinus(range, found) => {
@@ -487,7 +490,7 @@ impl<'a> From<&'a Error> for Vec<Context<'a>> {
             ErrorKind::ExpectedValue(None, _) => Vec::new(),
             ErrorKind::UnexpectedCharacter(_) => Vec::new(),
             ErrorKind::UnexpectedControlCharacterInString(_) => Vec::new(),
-            ErrorKind::TokenAfterEnd(_) => Vec::new(),
+            ErrorKind::TokenAfterEnd(..) => Vec::new(),
             ErrorKind::UnexpectedComment => Vec::new(),
             ErrorKind::UnterminatedComment => Vec::new(),
             ErrorKind::InvalidEncoding(_) => Vec::new(),

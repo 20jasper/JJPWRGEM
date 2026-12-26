@@ -108,7 +108,11 @@ pub enum ErrorKind {
     /// block comment is never closed
     UnterminatedComment,
     /// unexpected token {0} after json finished
-    TokenAfterEnd(ErrorToken),
+    TokenAfterEnd(
+        ErrorToken,
+        /// end of the trailing content
+        usize,
+    ),
     /// json is nested too deeply (max depth: {0})
     NestingTooDeep(usize),
 }
