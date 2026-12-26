@@ -108,11 +108,11 @@ fn feature() {
 
         let name = format!("{}-format", case.file_name);
         match seen.get(case.text.as_slice()) {
-            Some(first) => cli_snapshot_unless_same!(&name, first, &pretty),
+            Some(first) => cli_snapshot_unless_same!(name, first, &pretty),
             None => assert_snapshot!(name, pretty.snapshot_display()),
         }
         cli_snapshot_unless_same!(
-            &format!("{}-format---uglify", case.file_name),
+            format!("{}-format---uglify", case.file_name),
             &pretty,
             &uglified
         );
