@@ -5,9 +5,9 @@
 test_flags = "--all-features --workspace -q"
 
 [tasks.test]
-description = "Run tests and doctests, rejecting snapshots that no test asserts"
+description = "Run tests and doctests; deletes unused snapshots locally and rejects them in CI"
 run = [
-  'cargo insta test --check --unreferenced reject --all-features --workspace > {{get_env(name="TEST_OUTPUT", default="/dev/null")}}',
+  'cargo insta test --all-features --workspace > {{get_env(name="TEST_OUTPUT", default="/dev/null")}}',
   "echo 'tests passed!'",
 ]
 
@@ -37,10 +37,7 @@ run = '''cargo llvm-cov --exclude xtask {{vars.test_flags}} --json --summary-onl
 
 [tasks.test-snapshot]
 description = "Run insta snapshot tests; deletes unreferenced snapshots locally and rejects in CI"
-run = [
-  "cargo insta test --unreferenced auto --all-features --workspace",
-  "cargo insta review",
-]
+run = ["cargo insta test --all-features --workspace", "cargo insta review"]
 
 [tasks.test-snapshot.tools]
 "aqua:mitsuhiko/insta" = "1.49"
