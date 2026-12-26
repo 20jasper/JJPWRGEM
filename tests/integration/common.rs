@@ -31,8 +31,7 @@ pub(crate) use fixture_tuple;
 
 macro_rules! cli_snapshot {
     ($($args:tt)*) => {
-        // absolute so modules at any depth can use this
-        ::insta::with_settings!({snapshot_path => concat!(env!("CARGO_MANIFEST_DIR"), "/tests/integration/snapshots")}, {
+        ::insta::with_settings!({snapshot_path => "../snapshots"}, {
             ::insta::assert_snapshot!($($args)*);
         })
     };
@@ -56,18 +55,6 @@ macro_rules! assert_cli_snapshot {
 }
 
 pub(crate) use assert_cli_snapshot;
-
-/// A run only gets its own snapshot when it differs from `baseline`, which is snapshotted
-/// elsewhere.
-macro_rules! cli_snapshot_unless_same {
-    ($name:expr, $baseline:expr, $output:expr) => {
-        if !$output.same_run($baseline) {
-            $crate::common::cli_snapshot!($name, $output.snapshot_display());
-        }
-    };
-}
-
-pub(crate) use cli_snapshot_unless_same;
 
 pub fn apply_first_patch(json: &str, options: SyntaxOptions) -> String {
     let error = Document::parse(json, options)
@@ -102,12 +89,6 @@ pub struct Output {
 }
 
 impl Output {
-    /// Everything a snapshot records except the args.
-    pub fn same_run(&self, other: &Self) -> bool {
-        (&self.stdin, &self.stdout, &self.stderr, self.status)
-            == (&other.stdin, &other.stdout, &other.stderr, other.status)
-    }
-
     pub fn snapshot_display(&self) -> String {
         format!(
             r"args: {:?}

@@ -1,6 +1,6 @@
 use rstest::rstest;
 
-use crate::common::{assert_cli_snapshot, cli, cli_snapshot, cli_snapshot_unless_same, exec_cmd};
+use crate::common::{assert_cli_snapshot, cli, exec_cmd};
 
 #[rstest]
 #[case("blank_line", "{\"a\":1}\n\n{\"b\":2}")]
@@ -17,20 +17,25 @@ fn check_invalid(#[case] name: &str, #[case] input: &str) {
 #[rstest]
 #[case("errors_on_two_lines", "{\"a\" 1 \"b\":2}\n{\"c\":1}\n[1 2]\n")]
 #[case("multiple_errors_on_one_line", "{\"a\" 1 \"b\" 2 \"c\":3}\n")]
-fn every_error(#[case] name: &str, #[case] input: &str) {
-    let check = exec_cmd(
-        cli().args(["check", "--parser", "jsonlines"]),
-        Some(input.into()),
+fn check_every_error(#[case] name: &str, #[case] input: &str) {
+    assert_cli_snapshot!(
+        format!("check_{name}"),
+        ["check", "--parser", "jsonlines"],
+        Some(input.as_bytes()),
+        false
     );
-    let format = exec_cmd(
-        cli().args(["format", "--parser", "jsonlines"]),
-        Some(input.into()),
-    );
+}
 
-    assert!(!check.status.success(), "{}", check.snapshot_display());
-    assert!(!format.status.success(), "{}", format.snapshot_display());
-    cli_snapshot!(format!("check_{name}"), check.snapshot_display());
-    cli_snapshot_unless_same!(format!("format_{name}"), &check, &format);
+#[rstest]
+#[case("errors_on_two_lines", "{\"a\" 1 \"b\":2}\n{\"c\":1}\n[1 2]\n")]
+#[case("multiple_errors_on_one_line", "{\"a\" 1 \"b\" 2 \"c\":3}\n")]
+fn format_every_error(#[case] name: &str, #[case] input: &str) {
+    assert_cli_snapshot!(
+        format!("format_{name}"),
+        ["format", "--parser", "jsonlines"],
+        Some(input.as_bytes()),
+        false
+    );
 }
 
 #[rstest]
@@ -67,6 +72,14 @@ fn format_line_endings(#[case] args: &[&str], #[case] expected: &str) {
     &["--parser", "jsonlines", "--preferred-width", "100"],
     "json_lines_conflicts_with_preferred_width"
 )]
+#[case(
+    &["--uglify", "--preferred-width", "24", "--parser", "jsonlines"],
+    "json_lines_with_uglify_and_preferred_width_reports_uglify_first"
+)]
+#[case(
+    &["--parser", "jsonlines", "--preferred-width", "80"],
+    "json_lines_conflicts_with_default_preferred_width"
+)]
 fn format_conflicts(#[case] args: &[&str], #[case] snapshot_name: &str) {
     assert_cli_snapshot!(
         snapshot_name,
@@ -74,29 +87,6 @@ fn format_conflicts(#[case] args: &[&str], #[case] snapshot_name: &str) {
         Some(b"{}"),
         false
     );
-}
-
-#[rstest]
-#[case(
-    &["--uglify", "--preferred-width", "24", "--parser", "jsonlines"],
-    &["--parser", "jsonlines", "--uglify"],
-    "json_lines_with_uglify_and_preferred_width_reports_uglify_first"
-)]
-#[case(
-    &["--parser", "jsonlines", "--preferred-width", "80"],
-    &["--parser", "jsonlines", "--preferred-width", "100"],
-    "json_lines_conflicts_with_default_preferred_width"
-)]
-fn format_conflicts_reported_alike(
-    #[case] args: &[&str],
-    #[case] baseline: &[&str],
-    #[case] snapshot_name: &str,
-) {
-    let baseline = exec_cmd(cli().arg("format").args(baseline), Some(b"{}".into()));
-    let output = exec_cmd(cli().arg("format").args(args), Some(b"{}".into()));
-
-    assert!(!output.status.success(), "{}", output.snapshot_display());
-    cli_snapshot_unless_same!(snapshot_name, &baseline, &output);
 }
 
 #[test]

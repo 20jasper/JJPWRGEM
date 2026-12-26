@@ -6,6 +6,5 @@ mod jsonc_line_comments;
 mod lsp_e2e;
 mod lsp_server;
 mod serde_json_parity;
-mod snapshot_duplicates;
 mod test_json;
 mod utf8_conformance;
