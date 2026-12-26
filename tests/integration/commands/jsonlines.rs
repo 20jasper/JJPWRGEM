@@ -98,3 +98,13 @@ fn format_conflicts_reported_alike(
     assert!(!output.status.success(), "{}", output.snapshot_display());
     cli_snapshot_unless_same!(snapshot_name, &baseline, &output);
 }
+
+#[test]
+fn check_trailing_content_keeps_later_lines() {
+    assert_cli_snapshot!(
+        "check_trailing_content",
+        ["check", "--parser", "jsonlines"],
+        Some(b"1 2\n3\n4"),
+        false
+    );
+}

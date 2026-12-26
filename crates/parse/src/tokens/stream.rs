@@ -262,6 +262,12 @@ impl<'source, 'errors> TokenStream<'source, 'errors> {
         Self::new_at_range(s, 0..s.len(), options, sink)
     }
 
+    /// the source up to where this stream stops
+    #[inline]
+    pub(crate) fn input(&self) -> &'source str {
+        self.inner.input
+    }
+
     #[inline]
     pub(crate) fn pos(&self) -> usize {
         self.inner.pos

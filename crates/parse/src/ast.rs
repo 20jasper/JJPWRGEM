@@ -180,7 +180,7 @@ impl<S: AsRef<str>> Document<S> {
         let text = source.as_ref();
         let mut sink = ErrorSink::new(text);
         let mut tokens = TokenStream::new(text, options, &mut sink);
-        let value = parse_tokens(&mut tokens, options, text, AstVisitor::default());
+        let value = parse_tokens(&mut tokens, options, AstVisitor::default());
         let errors: Vec<Error> = sink.into();
         match value {
             Some((root, unclosed)) => {
