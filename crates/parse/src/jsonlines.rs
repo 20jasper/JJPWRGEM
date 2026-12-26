@@ -17,9 +17,8 @@ pub struct JsonlinesDocument<S> {
 impl<S: AsRef<str>> JsonlinesDocument<S> {
     // jsonlines[impl utf8] — `S: AsRef<str>` is always valid UTF-8 in Rust.
     pub fn parse(source: S) -> Result<Self> {
-        let values = visit_lines(source.as_ref(), |_, tokens, text| {
-            parse_tokens(tokens, SyntaxOptions::JSON, text, AstVisitor::default())
-                .map(|(root, _)| root)
+        let values = visit_lines(source.as_ref(), |_, tokens| {
+            parse_tokens(tokens, SyntaxOptions::JSON, AstVisitor::default()).map(|(root, _)| root)
         })?;
         Ok(Self { source, values })
     }
@@ -43,7 +42,7 @@ pub fn parse(source: &str) -> Result<JsonlinesDocument<&str>> {
 
 fn visit_lines<'a, T>(
     source: &'a str,
-    mut visit_line: impl FnMut(usize, &mut TokenStream<'a, '_>, &'a str) -> Option<T>,
+    mut visit_line: impl FnMut(usize, &mut TokenStream<'a, '_>) -> Option<T>,
 ) -> Result<Vec<T>> {
     // jsonlines[impl end-of-file]
     let text = source.strip_suffix('\n').unwrap_or(source);
@@ -56,7 +55,7 @@ fn visit_lines<'a, T>(
         let range = offset..offset + line.len();
         let mut tokens = TokenStream::new_at_range(text, range, SyntaxOptions::JSON, &mut sink);
         // jsonlines[impl each-line-is-a-valid-json-value]
-        values.extend(visit_line(i, &mut tokens, text));
+        values.extend(visit_line(i, &mut tokens));
         offset = range.end + 1;
     }
 
@@ -69,19 +68,19 @@ fn visit_lines<'a, T>(
 
 pub fn format(source: &str, line_ending: LineEnding) -> Result<String> {
     let mut buf = String::with_capacity(source.len());
-    visit_lines(source, |i, tokens, text| {
+    visit_lines(source, |i, tokens| {
         if i > 0 {
             buf.push_str(line_ending.as_str());
         }
         let visitor = UglifyEmitVisitor { buf: &mut buf };
-        parse_tokens(tokens, SyntaxOptions::JSON, text, visitor)
+        parse_tokens(tokens, SyntaxOptions::JSON, visitor)
     })?;
     Ok(buf)
 }
 
 pub fn validate(source: &str) -> Result<()> {
-    visit_lines(source, |_, tokens, text| {
-        parse_tokens(tokens, SyntaxOptions::JSON, text, NoopVisitor)
+    visit_lines(source, |_, tokens| {
+        parse_tokens(tokens, SyntaxOptions::JSON, NoopVisitor)
     })?;
     Ok(())
 }
@@ -91,6 +90,7 @@ mod tests {
     use rstest::rstest;
 
     use super::*;
+    use crate::diagnostics::Diagnostic;
 
     // jsonlines[verify newline-delimiter]
     #[rstest]
@@ -142,5 +142,62 @@ mod tests {
         let input = "{\"a\" 1}\n{\"b\":2}\n[1 2]\n";
         let errors = format(input, LineEnding::Lf).unwrap_err();
         assert_eq!(error_lines(input, &errors), [1, 3]);
+    }
+
+    fn line_range(input: &str, line: usize) -> core::range::Range<usize> {
+        let start: usize = input
+            .split_inclusive('\n')
+            .take(line - 1)
+            .map(str::len)
+            .sum();
+        start..start + input[start..].find('\n').unwrap_or(input.len() - start)
+    }
+
+    #[rstest]
+    #[case::trailing_content("1 2\n3\n4", 1)]
+    #[case::unclosed_key("{\"a\"\n{\"b\":1}\n{\"c\":2}", 1)]
+    #[case::missing_value("{\"a\":\n2", 1)]
+    #[case::too_deep(format!("1\n{}{}\n2", "[".repeat(129), "]".repeat(129)), 2)]
+    fn diagnostics_stay_on_their_line(#[case] input: impl AsRef<str>, #[case] line: usize) {
+        let input = input.as_ref();
+        let bounds = line_range(input, line);
+        let inside = |span: core::range::Range<usize>| {
+            assert!(
+                bounds.start <= span.start && span.end <= bounds.end,
+                "{span:?} is outside {bounds:?}"
+            );
+        };
+
+        let errors = parse(input).unwrap_err();
+
+        for error in &errors {
+            let diagnostic = Diagnostic::from(error);
+            inside(*error.range());
+            diagnostic.context.iter().for_each(|c| inside(c.span));
+            diagnostic.patches.iter().for_each(|p| inside(p.span));
+        }
+    }
+
+    #[rstest]
+    #[case::trailing_content("1 2\n3\n4", "1 \n3\n4")]
+    #[case::unclosed_key(
+        "{\"a\"\n{\"b\":1}\n{\"c\":2}",
+        "{\"a\": \"garlic bread\" }\n{\"b\":1}\n{\"c\":2}"
+    )]
+    #[case::missing_value("{\"a\":\n2", "{\"a\": \"rust is a must\"\n2")]
+    fn patches_only_edit_their_line(#[case] input: &str, #[case] expected: &str) {
+        let errors = parse(input).unwrap_err();
+
+        let patched: Vec<String> = errors
+            .iter()
+            .flat_map(|error| Diagnostic::from(error).patches)
+            .map(|patch| {
+                let mut patched = input.to_owned();
+                patched.replace_range(patch.span.start..patch.span.end, &patch.replacement);
+                patched
+            })
+            .collect();
+
+        assert_eq!(patched, [expected]);
     }
 }
