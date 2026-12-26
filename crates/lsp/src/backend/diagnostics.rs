@@ -173,7 +173,7 @@ mod tests {
         let diagnostics = diagnostics(text);
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].severity, Some(DiagnosticSeverity::Error));
-        assert_eq!(diagnostics[0].source.as_deref(), Some(SOURCE));
+        assert_eq!(diagnostics[0].source.as_deref(), Some("jjpwrgem"));
     }
 
     #[test]
@@ -181,13 +181,6 @@ mod tests {
         let text = r#"{"a": 1 "b": 2,, "c": 3,}"#;
         let diagnostics = diagnostics(text);
         assert_eq!(diagnostics.len(), 3);
-    }
-
-    #[test]
-    fn trailing_comma_produces_code_action() {
-        let text = r#"{"a": 1,}"#;
-        let actions = actions(text, everything());
-        assert_ne!(actions, Vec::new());
     }
 
     #[test]

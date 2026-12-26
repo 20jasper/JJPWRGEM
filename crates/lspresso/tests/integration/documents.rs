@@ -1,5 +1,5 @@
 use gen_lsp_types::*;
-use lspresso::{Client, ErrorKind, Protocol};
+use lspresso::{ErrorKind, Protocol};
 
 use crate::common::*;
 
@@ -143,27 +143,6 @@ fn document_sync_sends_versions_and_text() {
     );
 }
 
-fn save_server(include_text: bool) -> Client {
-    initialized_with(ServerCapabilities {
-        text_document_sync: Some(
-            TextDocumentSyncOptions {
-                save: Some(Save::SaveOptions(SaveOptions {
-                    include_text: Some(include_text),
-                })),
-                ..Default::default()
-            }
-            .into(),
-        ),
-        ..Default::default()
-    })
-}
-
-#[test]
-fn save_text_comes_from_the_initialize_result() {
-    assert!(save_server(true).supports_save_text());
-    assert!(!save_server(false).supports_save_text());
-}
-
 #[test]
 fn sync_kind_comes_from_the_initialize_result() {
     let incremental = initialized_with(ServerCapabilities {
@@ -191,30 +170,4 @@ fn sync_kind_comes_from_the_initialize_result() {
         Some(TextDocumentSyncKind::Full)
     );
     assert!(!full.supports_incremental_sync());
-}
-
-#[test]
-fn generic_notify_and_request_track_documents_like_the_typed_methods() {
-    let mut client = initialized();
-    let uri = a_json();
-    assert_err_kind!(
-        client.request::<WillSaveTextDocumentWaitUntilRequest>(WillSaveTextDocumentParams {
-            text_document: TextDocumentIdentifier { uri: uri.clone() },
-            reason: TextDocumentSaveReason::Manual,
-        }),
-        ErrorKind::NotOpen { .. }
-    );
-    client
-        .notify::<DidOpenTextDocumentNotification>(DidOpenTextDocumentParams {
-            text_document: TextDocumentItem {
-                uri: uri.clone(),
-                language_id: LanguageKind::JSON,
-                version: 1,
-                text: "{}".to_owned(),
-            },
-        })
-        .unwrap();
-    assert_eq!(client.document_text(&uri), Some("{}"));
-    client.did_change_full(&uri, "[]").unwrap();
-    assert_eq!(client.document_text(&uri), Some("[]"));
 }

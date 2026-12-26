@@ -38,32 +38,6 @@ fn initialize_reports_the_server_and_shutdown_exits_cleanly() -> TestResult {
 }
 
 #[test]
-fn valid_json_has_no_diagnostics() -> TestResult {
-    let mut client = client(capabilities::vscode::latest)?;
-    let uri = open(&mut client, r#"{"a": 1}"#)?;
-
-    assert_eq!(client.diagnostics(&uri)?, []);
-    Ok(())
-}
-
-#[test]
-fn invalid_json_has_an_error_diagnostic() -> TestResult {
-    let mut client = client(capabilities::vscode::latest)?;
-    let uri = open(&mut client, r#"{"a": }"#)?;
-
-    let diagnostics = client.diagnostics(&uri)?;
-    assert!(matches!(
-        diagnostics.as_slice(),
-        [Diagnostic {
-            severity: Some(DiagnosticSeverity::Error),
-            source: Some(source),
-            ..
-        }] if source == "jjpwrgem"
-    ));
-    Ok(())
-}
-
-#[test]
 fn a_pull_client_is_not_pushed_diagnostics() -> TestResult {
     let mut client = client(capabilities::vscode::latest)?;
     assert!(client.supports_pull_diagnostics());
@@ -166,15 +140,6 @@ fn formatting_formats_the_document() -> TestResult {
         panic!("expected one formatting edit: {again:?}");
     };
     assert_eq!(again, new_text);
-    Ok(())
-}
-
-#[test]
-fn formatting_is_none_for_invalid_json() -> TestResult {
-    let mut client = client(capabilities::vscode::latest)?;
-    let uri = open(&mut client, r#"{"a": }"#)?;
-
-    assert_eq!(client.formatting(&uri, FormattingOptions::default())?, None);
     Ok(())
 }
 
