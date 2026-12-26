@@ -117,11 +117,9 @@ impl From<Option<Token>> for TokenOption {
 pub struct JsonCharOption(pub Option<JsonChar>);
 
 impl JsonCharOption {
-    /// Whether a number cannot continue into this: end of input, whitespace, a structural
-    /// character or the start of a comment
+    /// End of input ends a number too, see [`JsonChar::ends_number`]
     pub(crate) fn ends_number(self) -> bool {
-        self.0
-            .is_none_or(|c| c.is_whitespace() || c.is_structural() || c.0 == '/')
+        self.0.is_none_or(JsonChar::ends_number)
     }
 }
 
