@@ -20,7 +20,10 @@ use std::{
 
 pub use error::{Error, Result};
 use jjpwrgem_parse::{
-    SyntaxOptions, diagnostics::Diagnostic, format::FormatRequest, format_str, validate_str,
+    SyntaxOptions,
+    diagnostics::Diagnostic,
+    format::{FormatRequest, JsonMode, LineEnding},
+    format_str, validate_str,
 };
 use jjpwrgem_ui::{Color, Style};
 
@@ -106,22 +109,30 @@ fn decode_utf8(bytes: &[u8], style: Style) -> Option<&str> {
 }
 
 fn format_input(json: &str, style: Style, request: &FormatRequest) -> Output {
+    let line_ending = match request {
+        FormatRequest::Json(JsonMode::Prettify(options)) => options.line_ending,
+        FormatRequest::Json(JsonMode::Uglify) => LineEnding::Lf,
+        FormatRequest::Jsonlines(options) => options.line_ending,
+    };
     match format_str(json, request) {
-        Ok(result) => Output::success(result),
+        Ok(mut result) => {
+            result.push_str(line_ending.as_str());
+            Output::success(result)
+        }
         Err(errors) => Output::failure_diagnostics(&errors, style),
     }
 }
 
 pub fn check(json: &str, style: Style, syntax: SyntaxOptions) -> Output {
     match validate_str(json, syntax) {
-        Ok(()) => Output::success(""),
+        Ok(()) => Output::success("\n"),
         Err(errors) => Output::failure_diagnostics(&errors, style),
     }
 }
 
 fn check_jsonlines(json: &str, style: Style) -> Output {
     match jjpwrgem_parse::jsonlines::validate(json) {
-        Ok(()) => Output::success(""),
+        Ok(()) => Output::success("\n"),
         Err(errors) => Output::failure_diagnostics(&errors, style),
     }
 }
@@ -130,7 +141,6 @@ fn print_output(output: &mut Output) {
     if let Some(stdout) = &mut output.stdout {
         // one write ending in a newline, so stdout's line buffering finds it at the last byte
         // instead of scanning the whole output
-        stdout.push('\n');
         std::io::stdout()
             .lock()
             .write_all(stdout.as_bytes())
