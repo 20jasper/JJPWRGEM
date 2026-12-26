@@ -1,0 +1,3 @@
+test:
+  # delete unused snapshots locally, fail on them when CI is set
+  unreferenced: auto
