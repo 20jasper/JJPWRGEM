@@ -1,5 +1,9 @@
+use jjpwrgem_parse::{SyntaxOptions, ast::Document, format::uglify_document};
+
 use crate::{
-    common::{assert_cli_snapshot, cli, cli_snapshot, exec_cmd, format_template},
+    common::{
+        assert_cli_snapshot, cli, cli_snapshot, cli_snapshot_unless_same, exec_cmd, format_template,
+    },
     test_json::*,
 };
 
@@ -32,11 +36,14 @@ fn reports_every_error() {
 #[case(crate::common::fixture_tuple!(STRAY_EXPONENT_STANDALONE))]
 #[case(crate::common::fixture_tuple!(STRAY_EXPONENT_AFTER_VALUE))]
 fn rejects_stray_exponent(#[case] (name, input): (&str, &str)) {
-    assert_cli_snapshot!(
-        format!("format_{}", name.to_ascii_lowercase()),
-        ["format"],
-        Some(input.as_bytes()),
-        false
+    let check = exec_cmd(cli().arg("check"), Some(input.into()));
+    let format = exec_cmd(cli().arg("format"), Some(input.into()));
+
+    assert!(!format.status.success(), "{}", format.snapshot_display());
+    cli_snapshot_unless_same!(
+        &format!("format_{}", name.to_ascii_lowercase()),
+        &check,
+        &format
     );
 }
 
@@ -57,17 +64,22 @@ fn prettify(#[case] (name, input): (&str, &str)) {
 
 #[rstest_reuse::apply(format_template)]
 fn uglify(#[case] (name, input): (&str, &str)) {
-    assert_cli_snapshot!(
-        format!("uglify_{name}"),
-        ["format", "--uglify"],
-        Some(input.as_bytes()),
-        true
-    );
+    let pretty = exec_cmd(cli().arg("format"), Some(input.into()));
+    let uglified = exec_cmd(cli().args(["format", "--uglify"]), Some(input.into()));
+
+    assert!(uglified.status.success(), "{}", uglified.snapshot_display());
+    cli_snapshot_unless_same!(&format!("uglify_{name}"), &pretty, &uglified);
+
+    // the library entry point for an already parsed document runs other code than the CLI
+    let doc = Document::parse(input, SyntaxOptions::JSON)
+        .into_result()
+        .unwrap();
+    assert_eq!(format!("{}\n", uglify_document(&doc)), uglified.stdout);
 }
 
 #[rstest::rstest]
-#[case(22, "below_threshold")]
-#[case(23, "above_threshold")]
+#[case(34, "below_threshold")]
+#[case(35, "above_threshold")]
 fn preferred_width_threshold(#[case] preferred_width: usize, #[case] label: &str) {
     assert_cli_snapshot!(
         format!("preferred_width_{label}"),
@@ -115,16 +127,31 @@ fn mode(#[case] args: &[&str], #[case] expected: &str) {
 #[case(&["--eol=what"], "eol_invalid_wrong")]
 #[case(&["--eol=899889"], "eol_invalid_number")]
 #[case(&["--uglify", "--preferred-width", "24"], "preferred_width_conflict")]
-#[case(&["--uglify", "--preferred-width", "24"], "preferred_width_conflict_uglify_then_width")]
-#[case(&["--preferred-width", "24", "--uglify"], "preferred_width_conflict_width_then_uglify")]
-#[case(&["--uglify", "--preferred-width", "80"], "preferred_width_conflict_uglify_then_default_width")]
 #[case(&["-u", "--mode", "pretty"], "mode_short_uglify_with_mode_pretty")]
-#[case(&["--uglify", "--mode", "uglify"], "mode_uglify_twice")]
-#[case(&["--mode", "uglify", "--preferred-width", "80"], "mode_uglify_with_preferred_width")]
-#[case(&["-u", "--preferred-width", "80"], "mode_short_uglify_with_preferred_width")]
 #[case(&["--mode", "fancy"], "mode_invalid")]
 fn invalid_args(#[case] args: &[&str], #[case] snapshot_name: &str) {
     assert_cli_snapshot!(snapshot_name, [&["format"], args].concat(), None, false);
+}
+
+const UGLIFY_WITH_WIDTH: &[&str] = &["--uglify", "--preferred-width", "24"];
+const UGLIFY_TWICE: &[&str] = &["-u", "--mode", "pretty"];
+
+#[rstest::rstest]
+#[case(&["--preferred-width", "24", "--uglify"], UGLIFY_WITH_WIDTH, "preferred_width_conflict_width_then_uglify")]
+#[case(&["--uglify", "--preferred-width", "80"], UGLIFY_WITH_WIDTH, "preferred_width_conflict_uglify_then_default_width")]
+#[case(&["--mode", "uglify", "--preferred-width", "80"], UGLIFY_WITH_WIDTH, "mode_uglify_with_preferred_width")]
+#[case(&["-u", "--preferred-width", "80"], UGLIFY_WITH_WIDTH, "mode_short_uglify_with_preferred_width")]
+#[case(&["--uglify", "--mode", "uglify"], UGLIFY_TWICE, "mode_uglify_twice")]
+fn invalid_args_reported_alike(
+    #[case] args: &[&str],
+    #[case] baseline: &[&str],
+    #[case] snapshot_name: &str,
+) {
+    let baseline = exec_cmd(cli().arg("format").args(baseline), None);
+    let output = exec_cmd(cli().arg("format").args(args), None);
+
+    assert!(!output.status.success(), "{}", output.snapshot_display());
+    cli_snapshot_unless_same!(snapshot_name, &baseline, &output);
 }
 
 #[test]

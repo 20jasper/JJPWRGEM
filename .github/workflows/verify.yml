@@ -44,6 +44,7 @@ jobs:
       - run: mise run test
         env:
           TEST_OUTPUT: /dev/stdout
+      - run: mise run test-unreferenced
 
   build-release:
     runs-on: ubuntu-latest

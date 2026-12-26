@@ -1,5 +1,0 @@
----
-source: tests/integration/format_ast.rs
-expression: out
----
-[{"k":"v"},{"x":"y"},{"a":"b"}]

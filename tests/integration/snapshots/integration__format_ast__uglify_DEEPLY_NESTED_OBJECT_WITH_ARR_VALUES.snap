@@ -1,5 +1,0 @@
----
-source: tests/integration/format_ast.rs
-expression: out
----
-{"obj":{"obj":{"obj":{"obj":{"obj":{"obj":{"obj":{"obj":{"obj":{"obj":{"obj":{"obj":{"obj":{"obj":{"obj":{"obj":{"obj":{"obj":{"slkdfjlsdfjsdsldkjflsfljdflksdjksdfljksdfjlkdflksjfdkl":["hello"]}}}}}}}}}}}}}}}}}}}

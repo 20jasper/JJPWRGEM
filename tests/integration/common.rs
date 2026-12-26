@@ -56,6 +56,34 @@ macro_rules! assert_cli_snapshot {
 
 pub(crate) use assert_cli_snapshot;
 
+/// A run only gets its own snapshot when it differs from `baseline`, which is snapshotted
+/// elsewhere. A snapshot left over from when it differed fails, so output that stops differing
+/// is noticed.
+macro_rules! cli_snapshot_unless_same {
+    ($name:expr, $baseline:expr, $output:expr) => {{
+        let name: &str = $name;
+        let output: &$crate::common::Output = $output;
+        // absolute, unlike in `cli_snapshot`, so any module can use this
+        let snapshots = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/integration/snapshots");
+        if output.same_run($baseline) {
+            let snapshot = format!(
+                "{snapshots}/{}__{name}.snap",
+                module_path!().replace("::", "__"),
+            );
+            assert!(
+                !std::path::Path::new(&snapshot).exists(),
+                "output now equals its baseline, but {snapshot} says it differed"
+            );
+        } else {
+            ::insta::with_settings!({snapshot_path => snapshots}, {
+                ::insta::assert_snapshot!(name, output.snapshot_display());
+            });
+        }
+    }};
+}
+
+pub(crate) use cli_snapshot_unless_same;
+
 pub fn apply_first_patch(json: &str, options: SyntaxOptions) -> String {
     let error = Document::parse(json, options)
         .into_result()
@@ -89,6 +117,12 @@ pub struct Output {
 }
 
 impl Output {
+    /// Everything a snapshot records except the args.
+    pub fn same_run(&self, other: &Self) -> bool {
+        (&self.stdin, &self.stdout, &self.stderr, self.status)
+            == (&other.stdin, &other.stdout, &other.stderr, other.status)
+    }
+
     pub fn snapshot_display(&self) -> String {
         format!(
             r"args: {:?}

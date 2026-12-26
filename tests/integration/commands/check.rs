@@ -1,7 +1,7 @@
 use rstest::rstest;
 
 use crate::{
-    common::{assert_cli_snapshot, cli, cli_snapshot, exec_cmd},
+    common::{assert_cli_snapshot, cli, cli_snapshot, cli_snapshot_unless_same, exec_cmd},
     test_json::*,
 };
 
@@ -102,12 +102,6 @@ fn docs(#[case] input: &str, #[case] postfix: &str) {
 #[case("jsonc_accepts_line_comment", OBJECT_LINE_COMMENT, true)]
 #[case("jsonc_accepts_block_comment", OBJECT_BLOCK_COMMENT, true)]
 #[case("jsonc_accepts_trailing_commas", r#"{"a": [1, 2,], }"#, true)]
-#[case("jsonc_rejects_missing_colon", OBJECT_MISSING_COLON, false)]
-#[case(
-    "jsonc_rejects_unclosed_block_comment",
-    OBJECT_UNCLOSED_BLOCK_COMMENT,
-    false
-)]
 #[case(
     "jsonc_rejects_comment_before_exponent",
     STRAY_EXPONENT_AFTER_COMMENT,
@@ -122,12 +116,21 @@ fn jsonc(#[case] name: &str, #[case] input: &str, #[case] success: bool) {
     );
 }
 
-#[test]
-fn json_rejects_comments() {
-    assert_cli_snapshot!(
-        "json_rejects_comments",
-        ["check", "--parser", "json"],
-        Some(OBJECT_LINE_COMMENT.as_bytes()),
-        false
+#[rstest]
+#[case("jsonc", "jsonc_rejects_missing_colon", OBJECT_MISSING_COLON)]
+#[case(
+    "jsonc",
+    "jsonc_rejects_unclosed_block_comment",
+    OBJECT_UNCLOSED_BLOCK_COMMENT
+)]
+#[case("json", "json_rejects_comments", OBJECT_LINE_COMMENT)]
+fn parser_rejects_like_default(#[case] parser: &str, #[case] name: &str, #[case] input: &str) {
+    let default = exec_cmd(cli().arg("check"), Some(input.into()));
+    let output = exec_cmd(
+        cli().args(["check", "--parser", parser]),
+        Some(input.into()),
     );
+
+    assert!(!output.status.success(), "{}", output.snapshot_display());
+    cli_snapshot_unless_same!(name, &default, &output);
 }
