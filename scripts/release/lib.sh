@@ -7,12 +7,23 @@ crates() {
       "\(.name) \(.version) \(.manifest_path | sub("/Cargo.toml$"; ""))"'
 }
 
+# fails when gh does, so a network or auth error is not read as a missing release
 release_state() {
-  case $(gh release view "$1" --json isDraft -q .isDraft 2>/dev/null) in
-    false) echo published ;;
-    true) echo draft ;;
-    *) echo missing ;;
-  esac
+  local out
+  if ! out=$(gh release view "$1" --json isDraft -q .isDraft 2>&1); then
+    if [ "$out" = "release not found" ]; then
+      echo missing
+      return
+    fi
+  elif [ "$out" = false ]; then
+    echo published
+    return
+  elif [ "$out" = true ]; then
+    echo draft
+    return
+  fi
+  echo "gh release view $1: $out" >&2
+  return 1
 }
 
 tag_commit() {

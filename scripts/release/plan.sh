@@ -8,8 +8,13 @@ source "$(dirname "$0")/lib.sh"
 # the checked-out commit, so replays of a tag compare against that tag rather than the workflow ref
 head_commit=$(git rev-parse HEAD)
 
+# set -e is off inside a function called in a condition, so failed lookups exit explicitly
 unreleased() {
-  [ "$(tag_commit "$1")" = "$head_commit" ] && [ "$(release_state "$1")" != published ]
+  local commit state
+  commit=$(tag_commit "$1") || exit
+  [ "$commit" = "$head_commit" ] || return 1
+  state=$(release_state "$1") || exit
+  [ "$state" != published ]
 }
 
 metadata=$(crates)
@@ -28,11 +33,13 @@ while read -r name pkg_version _dir; do
   if unreleased "$name-v$pkg_version"; then releases=true; fi
 done <<<"$metadata"
 unreleased "$tag" && cli=true
-if [ "$(release_state "$tag")" = published ]; then cli_published=true; fi
+state=$(release_state "$tag")
+if [ "$state" = published ]; then cli_published=true; fi
 unreleased "$lsp_tag" && lsp=true
 unreleased "$vscode_tag" && vscode=true
 if [ "$vscode" = true ]; then releases=true; fi
-if [ -n "$(tag_commit "$tag")" ]; then
+commit=$(tag_commit "$tag")
+if [ -n "$commit" ]; then
   [ -n "$(npm view "jjpwrgem@$version" version 2>/dev/null)" ] || npm=true
 fi
 
