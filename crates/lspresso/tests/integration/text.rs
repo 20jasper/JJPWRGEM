@@ -1,5 +1,5 @@
 use gen_lsp_types::*;
-use lspresso::{ErrorKind, Protocol};
+use lspresso::ErrorKind;
 
 use crate::common::*;
 
@@ -119,49 +119,28 @@ fn edits_go_out_as_the_whole_text_when_the_server_syncs_fully() {
 }
 
 #[test]
-fn document_text_tracks_full_changes_and_is_forgotten_on_close() {
-    let mut client = initialized_with(capabilities(TextDocumentSyncKind::Full.into()));
-    let uri = a_json();
-    client
-        .did_open(uri.clone(), OPEN_TEXT, LanguageKind::JSON)
-        .unwrap();
-    client.did_change_full(&uri, CHANGED_TEXT).unwrap();
-    assert_eq!(client.document_text(&uri), Some(CHANGED_TEXT));
-    client.did_close(&uri).unwrap();
-    assert_eq!(client.document_text(&uri), None);
-}
-
-#[test]
 fn overlapping_edits_are_rejected_without_sending() {
-    let mut client = initialized_with(incremental_capabilities());
+    let recording = Recording::new();
+    let mut client = ScriptedServer::new()
+        .respond_to_all()
+        .capabilities(incremental_capabilities())
+        .recording_to(&recording)
+        .spawn_initialized();
     let uri = a_json();
+    let text = "abc";
     client
-        .did_open(uri.clone(), "abc", LanguageKind::JSON)
+        .did_open(uri.clone(), text, LanguageKind::JSON)
         .unwrap();
 
     assert_err_kind!(
         client.did_change(&uri, &[edit((0, 0), (0, 2), ""), edit((0, 1), (0, 3), "")]),
         ErrorKind::OverlappingEdits
     );
-    assert_eq!(client.document_text(&uri), Some("abc"));
-}
-
-#[test]
-fn raw_incremental_changes_update_the_tracked_text() {
-    let mut client = initialized_with(incremental_capabilities());
-    let uri = a_json();
-    client
-        .did_open(uri.clone(), "abc", LanguageKind::JSON)
-        .unwrap();
-
-    client
-        .protocol_did_change(DidChangeTextDocumentParams {
-            text_document: VersionedTextDocumentIdentifier {
-                version: 2,
-                text_document_identifier: TextDocumentIdentifier { uri: uri.clone() },
-            },
-            content_changes: vec![partial((0, 1), (0, 2), "X")],
-        })
-        .unwrap();
-    assert_eq!(client.document_text(&uri), Some("aXc"));
+    assert_eq!(client.document_text(&uri), Some(text));
+    client.shutdown().unwrap();
+    client.wait_for_exit().unwrap();
+    assert_eq!(
+        recording.notifications::<DidChangeTextDocumentNotification>(),
+        []
+    );
 }

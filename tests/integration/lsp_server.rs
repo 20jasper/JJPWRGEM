@@ -45,7 +45,7 @@ fn assert_code<R: Request>(client: &mut Client, params: R::Params, code: ErrorCo
 }
 
 fn assert_rejected<R: Request>(params: R::Params, code: ErrorCodes) -> TestResult {
-    let mut client = client(capabilities::vscode::latest)?;
+    let mut client = client(capabilities::vscode::latest())?;
     assert_code::<R>(&mut client, params, code);
     client.shutdown()?;
     Ok(())
@@ -53,7 +53,7 @@ fn assert_rejected<R: Request>(params: R::Params, code: ErrorCodes) -> TestResul
 
 #[test]
 fn exit_without_shutdown_exits_with_code_one() -> TestResult {
-    let mut client = client(capabilities::vscode::latest)?;
+    let mut client = client(capabilities::vscode::latest())?;
     client.notify::<ExitNotification>(())?;
     assert_eq!(client.wait_for_exit()?.code(), Some(1));
     Ok(())
@@ -61,7 +61,7 @@ fn exit_without_shutdown_exits_with_code_one() -> TestResult {
 
 #[test]
 fn an_unknown_request_gets_method_not_found_and_an_unknown_notification_is_ignored() -> TestResult {
-    let mut client = client(capabilities::vscode::latest)?;
+    let mut client = client(capabilities::vscode::latest())?;
     client.notify::<CustomNotification>(serde_json::json!({ "a": 1 }))?;
     assert_code::<UnknownRequest>(
         &mut client,

@@ -5,11 +5,9 @@
 test_flags = "--all-features --workspace -q"
 
 [tasks.test]
-description = "Run tests and doctests, excluding benchmarks"
+description = "Run tests and doctests; unused snapshots warn locally and fail in CI"
 run = [
-  'cargo test {{vars.test_flags}} --tests --lib --bins --examples "$@" > {{get_env(name="TEST_OUTPUT", default="/dev/null")}}',
-  # cargo rejects --doc next to other target flags. Append so a TEST_OUTPUT file keeps both runs.
-  'cargo test {{vars.test_flags}} --doc >> {{get_env(name="TEST_OUTPUT", default="/dev/null")}}',
+  'cargo insta test ${CI:+--unreferenced reject} --all-features --workspace > {{get_env(name="TEST_OUTPUT", default="/dev/null")}}',
   "echo 'tests passed!'",
 ]
 
@@ -17,16 +15,8 @@ run = [
 "aqua:mitsuhiko/insta" = "1.49"
 
 [tasks.test-all]
-description = "Run full test suite including snapshots"
-depends_post = ["test-snapshot", "test-wasm"]
-run = [
-  'cargo test {{vars.test_flags}} --tests --lib --bins --examples "$@" > /dev/null',
-  'cargo test {{vars.test_flags}} --doc > /dev/null',
-  "echo 'tests passed!'",
-]
-
-[tasks.test-all.tools]
-"aqua:mitsuhiko/insta" = "1.49"
+description = "Run full test suite including wasm"
+depends = ["test", "test-wasm"]
 
 [tasks.test-cov]
 description = "Compute and write line-coverage percentage to benches/output/coverage.txt"
@@ -38,11 +28,8 @@ run = '''cargo llvm-cov --exclude xtask {{vars.test_flags}} --json --summary-onl
 "aqua:mitsuhiko/insta" = "1.49"
 
 [tasks.test-snapshot]
-description = "Run insta snapshot tests; deletes unreferenced snapshots locally and rejects in CI"
-run = [
-  "cargo insta test --unreferenced auto --all-features --workspace",
-  "cargo insta review",
-]
+description = "Run snapshot tests, delete unused snapshots and review changed ones"
+run = "cargo insta test --review --unreferenced delete --all-features --workspace"
 
 [tasks.test-snapshot.tools]
 "aqua:mitsuhiko/insta" = "1.49"

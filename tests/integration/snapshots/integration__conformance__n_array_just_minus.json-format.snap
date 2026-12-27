@@ -17,3 +17,8 @@ error: expected digit following minus sign, found `]`
   |  ^
   |  |
   |  minus sign found here
+  |
+help: insert placeholder digits after the minus sign
+  |
+1 | [-194]
+  |   +++

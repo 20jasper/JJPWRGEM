@@ -1,5 +1,0 @@
----
-source: tests/integration/format_ast.rs
-expression: out
----
-[[1,null],[1,null],[null],[0],[false],[""]]

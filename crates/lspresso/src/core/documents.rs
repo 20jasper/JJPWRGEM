@@ -439,31 +439,6 @@ mod tests {
     }
 
     #[test]
-    fn an_unchanged_report_keeps_the_items_of_the_last_full_one() {
-        let mut tracker = DocumentTracker::default();
-        let a = uri("file:///a.json");
-        tracker.mark_open(a.clone(), 1, "{}".to_owned());
-
-        tracker.record_pulled(&a, &full_report("r1", "boom"));
-        assert_eq!(
-            tracker.previous_result_id(&a).unwrap().as_deref(),
-            Some("r1")
-        );
-
-        tracker.record_pulled(
-            &a,
-            &serde_json::json!({ "kind": "unchanged", "resultId": "r2" }),
-        );
-        assert_eq!(
-            tracker.previous_result_id(&a).unwrap().as_deref(),
-            Some("r2")
-        );
-        let items = tracker.pulled_items(&a).unwrap();
-        assert_eq!(items.len(), 1);
-        assert_eq!(items[0].message, "boom".into());
-    }
-
-    #[test]
     fn a_report_for_a_uri_that_is_not_open_is_dropped() {
         let mut tracker = DocumentTracker::default();
         let a = uri("file:///a.json");

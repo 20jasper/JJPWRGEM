@@ -190,6 +190,18 @@ impl Drop for Recording {
     }
 }
 
+/// Document text where only sending and reading back the same value matters
+pub const TEXT: &str = "{}";
+pub const NEW_TEXT: &str = "[]";
+pub const NEWER_TEXT: &str = "[1]";
+
+pub const FIRST_MESSAGE: &str = "first";
+pub const SECOND_MESSAGE: &str = "second";
+
+pub const FIRST_ID: &str = "r1";
+pub const SECOND_ID: &str = "r2";
+pub const THIRD_ID: &str = "r3";
+
 pub fn uninitialized() -> Client {
     ScriptedServer::new().spawn()
 }
@@ -228,7 +240,7 @@ pub fn a_json() -> Uri {
 
 pub fn open(client: &mut Client, uri: &Uri) {
     client
-        .did_open(uri.clone(), "{}", LanguageKind::JSON)
+        .did_open(uri.clone(), TEXT, LanguageKind::JSON)
         .unwrap();
 }
 
