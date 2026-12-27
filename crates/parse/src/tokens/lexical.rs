@@ -146,6 +146,12 @@ impl JsonChar {
     pub(crate) fn is_structural(self) -> bool {
         matches!(self.0, '{' | '}' | '[' | ']' | ':' | ',')
     }
+
+    /// Whether a number cannot continue into this: whitespace, a structural character or the start of a comment
+    #[inline]
+    pub(crate) fn ends_number(self) -> bool {
+        self.is_whitespace() || self.is_structural() || self.0 == '/'
+    }
 }
 
 impl Display for JsonChar {

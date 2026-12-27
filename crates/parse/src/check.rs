@@ -42,6 +42,6 @@ impl<'a> Visitor<'a> for NoopVisitor {
 pub fn validate_str(json: &str, options: SyntaxOptions) -> Result<()> {
     let mut sink = ErrorSink::new(json);
     let mut tokens = TokenStream::new(json, options, &mut sink);
-    let _ = parse_tokens(&mut tokens, options, json, NoopVisitor);
+    let _ = parse_tokens(&mut tokens, options, NoopVisitor);
     sink.into()
 }

@@ -3,7 +3,7 @@ use std::time::Duration;
 use gen_lsp_types::*;
 use lspresso::{
     Client, ErrorKind,
-    scripted_server::{Publications, Step},
+    scripted_server::{Publications, Step, version_message},
 };
 
 use crate::common::*;
@@ -72,10 +72,10 @@ fn previous_ids_sent(recording: &Recording) -> Vec<Option<String>> {
 #[test]
 fn diagnostics_published_for_an_older_version_are_skipped() {
     let (mut client, uri) = opened();
-    assert_eq!(published(&mut client, &uri), ["v1"]);
+    assert_eq!(published(&mut client, &uri), [version_message(1)]);
 
-    client.did_change_full(&uri, "{ }").unwrap();
-    assert_eq!(published(&mut client, &uri), ["v2"]);
+    client.did_change_full(&uri, NEW_TEXT).unwrap();
+    assert_eq!(published(&mut client, &uri), [version_message(2)]);
 }
 
 #[test]
@@ -84,8 +84,8 @@ fn waiting_on_one_document_keeps_the_diagnostics_of_another() {
     let b: Uri = "file:///b.json".parse().unwrap();
     open(&mut client, &b);
 
-    assert_eq!(published(&mut client, &b), ["v1"]);
-    assert_eq!(published(&mut client, &a), ["v1"]);
+    assert_eq!(published(&mut client, &b), [version_message(1)]);
+    assert_eq!(published(&mut client, &a), [version_message(1)]);
 }
 
 #[test]
@@ -94,7 +94,7 @@ fn notifications_received_during_another_wait_are_kept() {
 
     workspace_symbol(&mut client).unwrap();
 
-    assert_eq!(published(&mut client, &uri), ["v1"]);
+    assert_eq!(published(&mut client, &uri), [version_message(1)]);
 }
 
 #[test]
@@ -140,9 +140,9 @@ fn an_unversioned_publication_from_before_a_change_is_not_the_answer() {
         .formatting(&uri, FormattingOptions::default())
         .unwrap();
 
-    client.did_change_full(&uri, "{ }").unwrap();
+    client.did_change_full(&uri, NEW_TEXT).unwrap();
 
-    assert_eq!(published(&mut client, &uri), ["v2"]);
+    assert_eq!(published(&mut client, &uri), [version_message(2)]);
 }
 
 #[test]
@@ -150,54 +150,64 @@ fn pushed_diagnostics_are_used_when_pull_is_not_supported() {
     let (mut client, uri) = opened();
     assert!(!client.supports_pull_diagnostics());
 
-    assert_eq!(pulled(&mut client, &uri), ["v1"]);
-}
-
-#[test]
-fn pull_diagnostics_are_used_when_supported() {
-    let (mut client, uri) = pull_server([full_report("pulled", "r1")]).spawn_opened();
-    assert!(client.supports_pull_diagnostics());
-
-    assert_eq!(pulled(&mut client, &uri), ["pulled"]);
+    assert_eq!(pulled(&mut client, &uri), [version_message(1)]);
 }
 
 #[test]
 fn pull_diagnostics_thread_the_previous_result_id() {
     let recording = Recording::new();
-    let (mut client, uri) = pull_server([full_report("pulled", "r1"), unchanged_report("r2")])
-        .recording_to(&recording)
-        .spawn_opened();
+    let (mut client, uri) = pull_server([
+        full_report(FIRST_MESSAGE, FIRST_ID),
+        unchanged_report(SECOND_ID),
+        unchanged_report(THIRD_ID),
+    ])
+    .recording_to(&recording)
+    .spawn_opened();
+    assert!(client.supports_pull_diagnostics());
 
-    assert_eq!(pulled(&mut client, &uri), ["pulled"]);
-    assert_eq!(pulled(&mut client, &uri), ["pulled"]);
+    assert_eq!(pulled(&mut client, &uri), [FIRST_MESSAGE]);
+    assert_eq!(pulled(&mut client, &uri), [FIRST_MESSAGE]);
+    assert_eq!(pulled(&mut client, &uri), [FIRST_MESSAGE]);
 
-    assert_eq!(previous_ids_sent(&recording), [None, Some("r1".to_owned())]);
+    assert_eq!(
+        previous_ids_sent(&recording),
+        [None, Some(FIRST_ID.to_owned()), Some(SECOND_ID.to_owned())]
+    );
 }
 
 #[test]
 fn a_report_pulled_through_the_plain_request_is_remembered_too() {
     let recording = Recording::new();
-    let (mut client, uri) = pull_server([full_report("pulled", "r1"), unchanged_report("r2")])
-        .recording_to(&recording)
-        .spawn_opened();
+    let (mut client, uri) = pull_server([
+        full_report(FIRST_MESSAGE, FIRST_ID),
+        unchanged_report(SECOND_ID),
+    ])
+    .recording_to(&recording)
+    .spawn_opened();
 
     client.diagnostic(&uri).unwrap();
 
-    assert_eq!(pulled(&mut client, &uri), ["pulled"]);
-    assert_eq!(previous_ids_sent(&recording), [None, Some("r1".to_owned())]);
+    assert_eq!(pulled(&mut client, &uri), [FIRST_MESSAGE]);
+    assert_eq!(
+        previous_ids_sent(&recording),
+        [None, Some(FIRST_ID.to_owned())]
+    );
 }
 
 #[test]
 fn reopening_a_document_forgets_its_previous_result_id() {
     let recording = Recording::new();
-    let (mut client, uri) = pull_server([full_report("first", "r1"), full_report("second", "r2")])
-        .recording_to(&recording)
-        .spawn_opened();
-    assert_eq!(pulled(&mut client, &uri), ["first"]);
+    let (mut client, uri) = pull_server([
+        full_report(FIRST_MESSAGE, FIRST_ID),
+        full_report(SECOND_MESSAGE, SECOND_ID),
+    ])
+    .recording_to(&recording)
+    .spawn_opened();
+    assert_eq!(pulled(&mut client, &uri), [FIRST_MESSAGE]);
 
     client.did_close(&uri).unwrap();
     open(&mut client, &uri);
-    assert_eq!(pulled(&mut client, &uri), ["second"]);
+    assert_eq!(pulled(&mut client, &uri), [SECOND_MESSAGE]);
 
     assert_eq!(previous_ids_sent(&recording), [None, None]);
 }
@@ -209,7 +219,7 @@ fn a_pull_gives_up_after_repeated_retriable_failures() {
         step::fail(LspErrorCodes::ContentModified, ()),
         step::fail(LspErrorCodes::ContentModified, ()),
         step::fail(LspErrorCodes::ContentModified, ()),
-        full_report("too late", "r1"),
+        full_report("too late", FIRST_ID),
     ])
     .recording_to(&recording)
     .spawn_opened();
@@ -231,7 +241,7 @@ fn a_zero_timeout_still_sees_a_publication_that_already_arrived() {
 
     let diagnostics = client.next_diagnostics(&uri).unwrap();
 
-    assert_eq!(messages(&diagnostics), ["v1"]);
+    assert_eq!(messages(&diagnostics), [version_message(1)]);
 }
 
 #[test]
@@ -243,15 +253,15 @@ fn an_endless_timeout_does_not_overflow_while_waiting() {
 
     let diagnostics = client.next_diagnostics(&uri).unwrap();
 
-    assert_eq!(messages(&diagnostics), ["v1"]);
+    assert_eq!(messages(&diagnostics), [version_message(1)]);
 }
 
 #[test]
 fn diagnostics_of_a_closed_session_do_not_answer_the_reopened_document() {
     let (mut client, uri) = opened();
-    client.did_change_full(&uri, "{ }").unwrap();
+    client.did_change_full(&uri, NEW_TEXT).unwrap();
     client.did_close(&uri).unwrap();
     open(&mut client, &uri);
 
-    assert_eq!(published(&mut client, &uri), ["v3"]);
+    assert_eq!(published(&mut client, &uri), [version_message(3)]);
 }

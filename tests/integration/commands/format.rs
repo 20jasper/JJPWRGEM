@@ -1,3 +1,5 @@
+use jjpwrgem_parse::{SyntaxOptions, ast::Document, format::uglify_document};
+
 use crate::{
     common::{assert_cli_snapshot, cli, cli_snapshot, exec_cmd, format_template},
     test_json::*,
@@ -57,17 +59,20 @@ fn prettify(#[case] (name, input): (&str, &str)) {
 
 #[rstest_reuse::apply(format_template)]
 fn uglify(#[case] (name, input): (&str, &str)) {
-    assert_cli_snapshot!(
-        format!("uglify_{name}"),
-        ["format", "--uglify"],
-        Some(input.as_bytes()),
-        true
-    );
+    let output = exec_cmd(cli().args(["format", "--uglify"]), Some(input.into()));
+    assert!(output.status.success(), "{}", output.snapshot_display());
+    cli_snapshot!(format!("uglify_{name}"), output.snapshot_display());
+
+    // the library entry point for an already parsed document runs other code than the CLI
+    let doc = Document::parse(input, SyntaxOptions::JSON)
+        .into_result()
+        .unwrap();
+    assert_eq!(format!("{}\n", uglify_document(&doc)), output.stdout);
 }
 
 #[rstest::rstest]
-#[case(22, "below_threshold")]
-#[case(23, "above_threshold")]
+#[case(34, "below_threshold")]
+#[case(35, "above_threshold")]
 fn preferred_width_threshold(#[case] preferred_width: usize, #[case] label: &str) {
     assert_cli_snapshot!(
         format!("preferred_width_{label}"),
@@ -115,7 +120,6 @@ fn mode(#[case] args: &[&str], #[case] expected: &str) {
 #[case(&["--eol=what"], "eol_invalid_wrong")]
 #[case(&["--eol=899889"], "eol_invalid_number")]
 #[case(&["--uglify", "--preferred-width", "24"], "preferred_width_conflict")]
-#[case(&["--uglify", "--preferred-width", "24"], "preferred_width_conflict_uglify_then_width")]
 #[case(&["--preferred-width", "24", "--uglify"], "preferred_width_conflict_width_then_uglify")]
 #[case(&["--uglify", "--preferred-width", "80"], "preferred_width_conflict_uglify_then_default_width")]
 #[case(&["-u", "--mode", "pretty"], "mode_short_uglify_with_mode_pretty")]

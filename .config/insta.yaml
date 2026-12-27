@@ -1,0 +1,3 @@
+test:
+  # not auto, which deletes the snapshots of every test a filtered run skips
+  unreferenced: warn

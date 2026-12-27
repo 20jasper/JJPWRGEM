@@ -2,7 +2,7 @@
 source: tests/integration/commands/format.rs
 expression: output.snapshot_display()
 ---
-args: ["format", "--preferred-width", "22"]
+args: ["format", "--preferred-width", "34"]
 status: 0
 success: true
 stdin ---

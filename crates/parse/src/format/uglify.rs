@@ -22,7 +22,6 @@ pub fn uglify_str_into(buf: &mut String, json: &str) -> Result<()> {
     let _ = parse_tokens(
         &mut TokenStream::new(json, SyntaxOptions::JSON, &mut sink),
         SyntaxOptions::JSON,
-        json,
         visitor,
     );
     let result: Result<()> = sink.into();
