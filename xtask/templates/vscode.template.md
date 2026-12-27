@@ -10,7 +10,7 @@ JSON language server with rich error messages
 
 Install `jjp`
 
-{% include "install_quick.md" %}
+{% include "install.md" %}
 
 ## Features
 
