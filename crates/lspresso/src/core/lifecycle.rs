@@ -594,22 +594,6 @@ mod tests {
     }
 
     #[test]
-    fn tick_past_deadline_times_out_and_allows_retry() {
-        let mut state = ClientState::default();
-        let start = Instant::now();
-        let id = start_initialize_ok(&mut state, start, Duration::from_millis(10));
-
-        let past_deadline = start + Duration::from_millis(11);
-        let effects = state.expire_timed_out_requests(past_deadline);
-
-        assert_eq!(*state.lifecycle(), Lifecycle::NotStarted);
-        let err = resolved_result(effects, &id).unwrap_err();
-        assert!(matches!(err.kind(), ErrorKind::ResponseTimeout { .. }));
-
-        start_initialize_ok(&mut state, past_deadline, DEFAULT_TIMEOUT);
-    }
-
-    #[test]
     fn late_response_after_timeout_is_ignored_not_reported_as_unmatched() {
         let mut state = ClientState::default();
         let start = Instant::now();

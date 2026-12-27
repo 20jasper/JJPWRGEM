@@ -154,24 +154,25 @@ fn pushed_diagnostics_are_used_when_pull_is_not_supported() {
 }
 
 #[test]
-fn pull_diagnostics_are_used_when_supported() {
-    let (mut client, uri) = pull_server([full_report("pulled", "r1")]).spawn_opened();
+fn pull_diagnostics_thread_the_previous_result_id() {
+    let recording = Recording::new();
+    let (mut client, uri) = pull_server([
+        full_report("pulled", "r1"),
+        unchanged_report("r2"),
+        unchanged_report("r3"),
+    ])
+    .recording_to(&recording)
+    .spawn_opened();
     assert!(client.supports_pull_diagnostics());
 
     assert_eq!(pulled(&mut client, &uri), ["pulled"]);
-}
-
-#[test]
-fn pull_diagnostics_thread_the_previous_result_id() {
-    let recording = Recording::new();
-    let (mut client, uri) = pull_server([full_report("pulled", "r1"), unchanged_report("r2")])
-        .recording_to(&recording)
-        .spawn_opened();
-
     assert_eq!(pulled(&mut client, &uri), ["pulled"]);
     assert_eq!(pulled(&mut client, &uri), ["pulled"]);
 
-    assert_eq!(previous_ids_sent(&recording), [None, Some("r1".to_owned())]);
+    assert_eq!(
+        previous_ids_sent(&recording),
+        [None, Some("r1".to_owned()), Some("r2".to_owned())]
+    );
 }
 
 #[test]
