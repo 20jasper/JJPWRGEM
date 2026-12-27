@@ -90,6 +90,8 @@ pub struct Output {
 
 impl Output {
     pub fn snapshot_display(&self) -> String {
+        // clap names the binary after argv[0], which is jjp.exe on Windows
+        let censor = |s: &str| s.replace("jjp.exe", "jjp");
         format!(
             r"args: {:?}
 status: {}
@@ -104,8 +106,8 @@ stderr ---
             self.status.code().unwrap_or(-1),
             self.status.success(),
             self.stdin,
-            self.stdout,
-            self.stderr
+            censor(&self.stdout),
+            censor(&self.stderr)
         )
     }
 
