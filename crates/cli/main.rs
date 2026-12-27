@@ -80,9 +80,13 @@ fn read_stdin(style: Style) -> Option<Vec<u8>> {
         }
 
         let mut buf = vec![];
-        stdin
-            .read_to_end(&mut buf)
-            .expect("Failed to read from stdin");
+        if let Err(error) = stdin.read_to_end(&mut buf) {
+            anstream::eprintln!(
+                "{}",
+                style.render_message(Error::StdinRead(error.to_string()).into())
+            );
+            return None;
+        }
 
         if buf.is_empty() {
             anstream::eprintln!(

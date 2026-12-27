@@ -9,35 +9,27 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub enum Error {
     /// expected non empty input from stdin
     NonEmptyStdinRequired,
+    /// failed to read from stdin: {0}
+    StdinRead(String),
 }
 
 impl std::error::Error for Error {}
 
 impl Error {
-    #[expect(
-        clippy::unnecessary_wraps,
-        reason = "future Error variants may have no help"
-    )]
     fn get_help(&self) -> Option<String> {
-        let help = match self {
-            Error::NonEmptyStdinRequired => {
-                format!(
-                    "pipe data to stdin like so\n{}",
-                    strip_front_matter(get_docs_snapshot!("check_success"))
-                )
-            }
-        };
-        Some(help)
+        match self {
+            Error::NonEmptyStdinRequired => Some(format!(
+                "pipe data to stdin like so\n{}",
+                strip_front_matter(get_docs_snapshot!("check_success"))
+            )),
+            Error::StdinRead(_) => None,
+        }
     }
 }
 impl From<Error> for BasicErrorMessage {
     fn from(value: Error) -> Self {
         let error = value.to_string();
-        match value {
-            Error::NonEmptyStdinRequired => BasicErrorMessage {
-                error,
-                help: value.get_help(),
-            },
-        }
+        let help = value.get_help();
+        BasicErrorMessage { error, help }
     }
 }

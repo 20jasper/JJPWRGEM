@@ -123,6 +123,36 @@ fn jsonc(#[case] name: &str, #[case] input: &str, #[case] success: bool) {
 }
 
 #[test]
+fn unreadable_stdin_is_reported_not_panicked() {
+    // a write-only handle opens fine but every read fails
+    // (EBADF on unix, access denied on windows), on every platform
+    let path = std::env::temp_dir().join(format!("jjp-write-only-stdin-{}", std::process::id()));
+    let stdin = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(&path)
+        .expect("write-only stdin file should open");
+    let output = cli()
+        .args(["check"])
+        .stdin(stdin)
+        .output()
+        .expect("failed to run jjp");
+    std::fs::remove_file(&path).expect("temp stdin file should be removed");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(
+        !stderr.contains("panicked"),
+        "CLI panicked instead of reporting the error:\n{stderr}"
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(1),
+        "expected exit code 1, stderr:\n{stderr}"
+    );
+}
+
+#[test]
 fn json_rejects_comments() {
     assert_cli_snapshot!(
         "json_rejects_comments",
