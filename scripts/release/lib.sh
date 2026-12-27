@@ -7,12 +7,30 @@ crates() {
       "\(.name) \(.version) \(.manifest_path | sub("/Cargo.toml$"; ""))"'
 }
 
+# fails when gh does, so a network or auth error is not read as a missing release
 release_state() {
-  case $(gh release view "$1" --json isDraft -q .isDraft 2>/dev/null) in
-    false) echo published ;;
-    true) echo draft ;;
-    *) echo missing ;;
-  esac
+  local out
+  if out=$(gh release view "$1" --json isDraft -q 'if .isDraft then "draft" else "published" end' 2>&1); then
+    echo "$out"
+  elif [ "$out" = "release not found" ]; then
+    echo missing
+  else
+    echo "gh release view $1: $out" >&2
+    return 1
+  fi
+}
+
+# whether npm still lacks <package@version>, failing on any error but "not found"
+npm_missing() {
+  local out
+  if out=$(npm view --loglevel=error "$1" version 2>&1); then
+    if [ -z "$out" ]; then echo true; else echo false; fi
+  elif [[ $out == *"code E404"* ]]; then
+    echo true
+  else
+    echo "npm view $1: $out" >&2
+    return 1
+  fi
 }
 
 tag_commit() {
