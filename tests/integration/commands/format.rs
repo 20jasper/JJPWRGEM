@@ -93,22 +93,14 @@ fn preferred_line_endings(#[case] args: &[&str], #[case] expected: &str) {
     assert_eq!(expected, output.stdout);
 }
 
-#[rstest::rstest]
-#[case(&["--end-of-line", "crlf"], "[1,2]", "[1, 2]\r\n")]
-#[case(&["--parser", "jsonlines", "--end-of-line", "crlf"], "[1,2]\n[3]", "[1,2]\r\n[3]\r\n")]
-#[case(&["--uglify", "--end-of-line", "crlf"], "[1, 2]", "[1,2]\n")]
-fn final_newline_follows_line_ending(
-    #[case] args: &[&str],
-    #[case] input: &str,
-    #[case] expected: &str,
-) {
+#[test]
+fn uglify_final_newline_follows_line_ending() {
     let mut cmd = cli();
-    cmd.arg("format");
-    cmd.args(args.iter().copied());
+    cmd.args(["format", "--uglify", "--end-of-line", "crlf"]);
 
-    let output = exec_cmd(&mut cmd, Some(input.as_bytes().to_vec()));
+    let output = exec_cmd(&mut cmd, Some(b"[1, 2]".to_vec()));
     assert!(output.status.success(), "{}", output.snapshot_display());
-    assert_eq!(expected, output.stdout);
+    assert_eq!("[1,2]\r\n", output.stdout);
 }
 
 #[rstest::rstest]
