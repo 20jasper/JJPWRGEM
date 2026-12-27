@@ -122,6 +122,29 @@ fn jsonc(#[case] name: &str, #[case] input: &str, #[case] success: bool) {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn unreadable_stdin_is_reported_not_panicked() {
+    // opening a directory succeeds, but reading from it fails with EISDIR
+    let dir = std::fs::File::open(std::env::temp_dir()).expect("temp dir should open");
+    let output = cli()
+        .args(["check"])
+        .stdin(dir)
+        .output()
+        .expect("failed to run jjp");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(
+        !stderr.contains("panicked"),
+        "CLI panicked instead of reporting the error:\n{stderr}"
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(1),
+        "expected exit code 1, stderr:\n{stderr}"
+    );
+}
+
 #[test]
 fn json_rejects_comments() {
     assert_cli_snapshot!(
