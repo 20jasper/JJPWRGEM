@@ -23,7 +23,7 @@ fn folding_ranges(document: &Document<String>, positions: &Positions<'_>) -> Vec
                 positions.line(interior.end).checked_sub(1)?
             } else {
                 let trimmed = node.text()[BRACKET_LEN..].trim_end();
-                positions.line(interior.start + trimmed.len() - 1)
+                positions.line(interior.start + trimmed.len())
             };
             (end_line > start_line).then_some((start_line, end_line))
         })
