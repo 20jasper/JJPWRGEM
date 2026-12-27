@@ -438,14 +438,19 @@ fn selection_ranges_return_one_chain_per_position() -> TestResult {
 }
 
 #[rstest]
-#[case("[\n1\n2", "0-2")]
-#[case("[\n1\n2\n", "0-2")]
-#[case("{\"a\": [\n1 2\n]", "0-2")]
+#[case(LanguageKind::JSON, "[\n1\n2", "0-2")]
+#[case(LanguageKind::JSON, "[\n1\n2\n", "0-2")]
+#[case(LanguageKind::JSON, "{\"a\": [\n1 2\n]", "0-2")]
+#[case(LanguageKind::new("jsonc"), "{\n  \"a\": 1 // café\n", "0-1")]
+#[case(LanguageKind::new("jsonc"), "[ // é", "")]
+#[case(LanguageKind::new("jsonc"), "[\n  1 // 😀\n", "0-1")]
+#[case(LanguageKind::new("jsonc"), "{\n", "")]
 fn folding_ranges_survive_recovered_errors(
+    #[case] language: LanguageKind,
     #[case] text: &str,
     #[case] expected: &str,
 ) -> TestResult {
-    let (mut client, uri) = opened(LanguageKind::JSON, text)?;
+    let (mut client, uri) = opened(language, text)?;
 
     assert_eq!(fold_lines(&mut client, &uri)?, expected);
     Ok(())
