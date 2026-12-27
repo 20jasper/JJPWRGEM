@@ -1,6 +1,6 @@
 use super::{
     DEFAULT_PREFERRED_WIDTH, FormatRequest, JsonMode, JsonlinesOptions, LineEnding,
-    PrettifyOptions,
+    PrettifyOptions, UglifyOptions,
     rules::{ConfigError, FORMAT_RULES},
 };
 use crate::settings::{choice, choice_enum, integer, settings};
@@ -54,7 +54,11 @@ pub struct FormatConfig {
 impl FormatConfig {
     fn json_mode(&self) -> JsonMode {
         match self.settings.mode {
-            FormatMode::Uglify => JsonMode::Uglify,
+            FormatMode::Uglify => JsonMode::Uglify(
+                UglifyOptions::builder()
+                    .line_ending(self.settings.end_of_line)
+                    .build(),
+            ),
             FormatMode::Pretty => JsonMode::Prettify(
                 PrettifyOptions::builder()
                     .maybe_preferred_width(self.settings.preferred_width)

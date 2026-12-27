@@ -41,7 +41,7 @@ pub fn format_str(json: &str, request: &format::FormatRequest) -> Result<String>
             format::JsonMode::Prettify(opts) => {
                 format::prettify_str(json, opts.preferred_width, opts.line_ending)
             }
-            format::JsonMode::Uglify => format::uglify_str(json),
+            format::JsonMode::Uglify(_) => format::uglify_str(json),
         },
         format::FormatRequest::Jsonlines(opts) => jsonlines::format(json, opts.line_ending),
     }

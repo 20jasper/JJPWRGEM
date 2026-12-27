@@ -53,8 +53,8 @@ fn format_valid(#[case] name: &str, #[case] input: &str) {
 
 #[rstest]
 #[case(&["--end-of-line", "lf"], "{\"a\":1}\n{\"b\":2}\n")]
-#[case(&["--end-of-line", "crlf"], "{\"a\":1}\r\n{\"b\":2}\n")]
-#[case(&["--eol", "crlf"], "{\"a\":1}\r\n{\"b\":2}\n")]
+#[case(&["--end-of-line", "crlf"], "{\"a\":1}\r\n{\"b\":2}\r\n")]
+#[case(&["--eol", "crlf"], "{\"a\":1}\r\n{\"b\":2}\r\n")]
 fn format_line_endings(#[case] args: &[&str], #[case] expected: &str) {
     let output = exec_cmd(
         cli()

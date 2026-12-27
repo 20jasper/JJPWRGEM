@@ -1,7 +1,7 @@
 use core::fmt::Debug;
 use std::process::ExitCode;
 
-use jjpwrgem_parse::diagnostics::Diagnostic;
+use jjpwrgem_parse::{diagnostics::Diagnostic, format::LineEnding};
 use jjpwrgem_ui::{BasicErrorMessage, Style};
 
 pub struct Output {
@@ -11,9 +11,11 @@ pub struct Output {
 }
 
 impl Output {
-    pub fn success(stdout: impl Into<String>) -> Self {
+    pub fn success(stdout: impl Into<String>, line_ending: LineEnding) -> Self {
+        let mut stdout = stdout.into();
+        stdout.push_str(line_ending.as_str());
         Output {
-            stdout: Some(stdout.into()),
+            stdout: Some(stdout),
             stderr: None,
             exit_code: ExitCode::SUCCESS,
         }

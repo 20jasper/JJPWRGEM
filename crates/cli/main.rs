@@ -20,7 +20,10 @@ use std::{
 
 pub use error::{Error, Result};
 use jjpwrgem_parse::{
-    SyntaxOptions, diagnostics::Diagnostic, format::FormatRequest, format_str, validate_str,
+    SyntaxOptions,
+    diagnostics::Diagnostic,
+    format::{FormatRequest, LineEnding},
+    format_str, validate_str,
 };
 use jjpwrgem_ui::{Color, Style};
 
@@ -58,9 +61,9 @@ fn run_on_stdin(style: Style, run: impl FnOnce(&str, Style) -> Output) -> ExitCo
         return ExitCode::FAILURE;
     };
 
-    let mut output = run(json, style);
+    let output = run(json, style);
 
-    print_output(&mut output);
+    print_output(&output);
     output.exit_code
 }
 
@@ -107,30 +110,29 @@ fn decode_utf8(bytes: &[u8], style: Style) -> Option<&str> {
 
 fn format_input(json: &str, style: Style, request: &FormatRequest) -> Output {
     match format_str(json, request) {
-        Ok(result) => Output::success(result),
+        Ok(result) => Output::success(result, request.line_ending()),
         Err(errors) => Output::failure_diagnostics(&errors, style),
     }
 }
 
 pub fn check(json: &str, style: Style, syntax: SyntaxOptions) -> Output {
     match validate_str(json, syntax) {
-        Ok(()) => Output::success(""),
+        Ok(()) => Output::success("", LineEnding::Lf),
         Err(errors) => Output::failure_diagnostics(&errors, style),
     }
 }
 
 fn check_jsonlines(json: &str, style: Style) -> Output {
     match jjpwrgem_parse::jsonlines::validate(json) {
-        Ok(()) => Output::success(""),
+        Ok(()) => Output::success("", LineEnding::Lf),
         Err(errors) => Output::failure_diagnostics(&errors, style),
     }
 }
 
-fn print_output(output: &mut Output) {
-    if let Some(stdout) = &mut output.stdout {
-        // one write ending in a newline, so stdout's line buffering finds it at the last byte
-        // instead of scanning the whole output
-        stdout.push('\n');
+fn print_output(output: &Output) {
+    if let Some(stdout) = &output.stdout {
+        // one write of output ending in a newline, so stdout's line buffering finds it at the last
+        // byte instead of scanning the whole output
         std::io::stdout()
             .lock()
             .write_all(stdout.as_bytes())

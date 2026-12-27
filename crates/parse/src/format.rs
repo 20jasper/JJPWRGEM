@@ -26,9 +26,23 @@ pub enum FormatRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    variant_size_differences,
+    reason = "built once per call and not perf sensitive"
+)]
 pub enum JsonMode {
     Prettify(PrettifyOptions),
-    Uglify,
+    Uglify(UglifyOptions),
+}
+
+impl FormatRequest {
+    pub fn line_ending(&self) -> LineEnding {
+        match self {
+            Self::Json(JsonMode::Prettify(options)) => options.line_ending,
+            Self::Json(JsonMode::Uglify(options)) => options.line_ending,
+            Self::Jsonlines(options) => options.line_ending,
+        }
+    }
 }
 
 impl Default for FormatRequest {
@@ -60,6 +74,12 @@ impl Default for PrettifyOptions {
 }
 
 #[derive(bon::Builder, Default, Debug, Clone, PartialEq, Eq)]
+pub struct UglifyOptions {
+    #[builder(default)]
+    pub line_ending: LineEnding,
+}
+
+#[derive(bon::Builder, Default, Debug, Clone, PartialEq, Eq)]
 pub struct JsonlinesOptions {
     #[builder(default)]
     pub line_ending: LineEnding,
@@ -68,7 +88,7 @@ pub struct JsonlinesOptions {
 pub fn format_document<S: AsRef<str>>(doc: &Document<S>, mode: &JsonMode) -> String {
     match mode {
         JsonMode::Prettify(opts) => prettify_document(doc, opts.preferred_width, opts.line_ending),
-        JsonMode::Uglify => uglify_document(doc),
+        JsonMode::Uglify(_) => uglify_document(doc),
     }
 }
 

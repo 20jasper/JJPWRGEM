@@ -85,9 +85,9 @@ fn preferred_width_threshold(#[case] preferred_width: usize, #[case] label: &str
 // Snapshots normalize newlines to LF, so we assert directly to preserve each line ending.
 #[rstest::rstest]
 #[case(&["--end-of-line", "lf"], "[\n  null\n]\n")]
-#[case(&["--end-of-line", "crlf"], "[\r\n  null\r\n]\n")]
+#[case(&["--end-of-line", "crlf"], "[\r\n  null\r\n]\r\n")]
 #[case(&["--eol", "lf"], "[\n  null\n]\n")]
-#[case(&["--eol", "crlf"], "[\r\n  null\r\n]\n")]
+#[case(&["--eol", "crlf"], "[\r\n  null\r\n]\r\n")]
 fn preferred_line_endings(#[case] args: &[&str], #[case] expected: &str) {
     let mut cmd = cli();
     cmd.args(["format", "--preferred-width", "0"]);
@@ -96,6 +96,16 @@ fn preferred_line_endings(#[case] args: &[&str], #[case] expected: &str) {
     let output = exec_cmd(&mut cmd, Some(b"[null]".to_vec()));
     assert!(output.status.success(), "{}", output.snapshot_display());
     assert_eq!(expected, output.stdout);
+}
+
+#[test]
+fn uglify_final_newline_follows_line_ending() {
+    let mut cmd = cli();
+    cmd.args(["format", "--uglify", "--end-of-line", "crlf"]);
+
+    let output = exec_cmd(&mut cmd, Some(b"[1, 2]".to_vec()));
+    assert!(output.status.success(), "{}", output.snapshot_display());
+    assert_eq!("[1,2]\r\n", output.stdout);
 }
 
 #[rstest::rstest]
