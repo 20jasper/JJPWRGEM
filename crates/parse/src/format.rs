@@ -75,7 +75,6 @@ impl Default for PrettifyOptions {
 
 #[derive(bon::Builder, Default, Debug, Clone, PartialEq, Eq)]
 pub struct UglifyOptions {
-    /// Uglified output has no line breaks, so this only tells a caller how to end it
     #[builder(default)]
     pub line_ending: LineEnding,
 }
