@@ -7,13 +7,13 @@ use crate::common::*;
 fn a_document_opens_once_until_closed() {
     let (mut client, uri) = opened();
     assert_err_kind!(
-        client.did_open(uri.clone(), "{}", LanguageKind::JSON),
+        client.did_open(uri.clone(), TEXT, LanguageKind::JSON),
         ErrorKind::AlreadyOpen { .. }
     );
 
     client.did_close(&uri).unwrap();
     assert_err_kind!(
-        client.did_change_full(&uri, "[]"),
+        client.did_change_full(&uri, NEW_TEXT),
         ErrorKind::NotOpen { .. }
     );
     open(&mut client, &uri);
@@ -29,18 +29,18 @@ fn raw_document_notifications_are_tracked_too() {
                 uri: uri.clone(),
                 language_id: LanguageKind::JSON,
                 version: 7,
-                text: "{}".to_owned(),
+                text: TEXT.to_owned(),
             },
         })
         .unwrap();
-    assert_eq!(client.document_text(&uri), Some("{}"));
+    assert_eq!(client.document_text(&uri), Some(TEXT));
 
     assert_err_kind!(
-        client.did_open(uri.clone(), "{}", LanguageKind::JSON),
+        client.did_open(uri.clone(), TEXT, LanguageKind::JSON),
         ErrorKind::AlreadyOpen { .. }
     );
-    client.did_change_full(&uri, "[]").unwrap();
-    assert_eq!(client.document_text(&uri), Some("[]"));
+    client.did_change_full(&uri, NEW_TEXT).unwrap();
+    assert_eq!(client.document_text(&uri), Some(NEW_TEXT));
     client
         .protocol_did_close(DidCloseTextDocumentParams {
             text_document: TextDocumentIdentifier { uri: uri.clone() },
@@ -48,7 +48,7 @@ fn raw_document_notifications_are_tracked_too() {
         .unwrap();
     assert_eq!(client.document_text(&uri), None);
     assert_err_kind!(
-        client.did_change_full(&uri, "[]"),
+        client.did_change_full(&uri, NEW_TEXT),
         ErrorKind::NotOpen { .. }
     );
 }
@@ -85,9 +85,9 @@ fn document_sync_before_initialize_is_rejected() {
 
     let errs = [
         client
-            .did_open(uri.clone(), "{}", LanguageKind::JSON)
+            .did_open(uri.clone(), TEXT, LanguageKind::JSON)
             .unwrap_err(),
-        client.did_change_full(&uri, "[]").unwrap_err(),
+        client.did_change_full(&uri, NEW_TEXT).unwrap_err(),
         client.did_close(&uri).unwrap_err(),
         client.did_save(&uri).unwrap_err(),
         client
@@ -107,8 +107,8 @@ fn document_sync_sends_versions_and_text() {
         .respond_to_all()
         .recording_to(&recording)
         .spawn_opened();
-    client.did_change_full(&uri, "[]").unwrap();
-    client.did_change_full(&uri, "[1]").unwrap();
+    client.did_change_full(&uri, NEW_TEXT).unwrap();
+    client.did_change_full(&uri, NEWER_TEXT).unwrap();
     client.did_close(&uri).unwrap();
     client.shutdown().unwrap();
     client.wait_for_exit().unwrap();
@@ -120,7 +120,7 @@ fn document_sync_sends_versions_and_text() {
             uri: uri.clone(),
             language_id: LanguageKind::JSON,
             version: 1,
-            text: "{}".into(),
+            text: TEXT.into(),
         }]
     );
 
@@ -130,7 +130,7 @@ fn document_sync_sends_versions_and_text() {
             .iter()
             .map(|p| (p.text_document.version, &p.content_changes[..]))
             .collect::<Vec<_>>(),
-        [(2, &[whole("[]")][..]), (3, &[whole("[1]")][..])]
+        [(2, &[whole(NEW_TEXT)][..]), (3, &[whole(NEWER_TEXT)][..])]
     );
 
     let closed = recording.notifications::<DidCloseTextDocumentNotification>();

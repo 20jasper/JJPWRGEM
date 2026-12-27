@@ -7,7 +7,9 @@ use std::{
 
 use gen_lsp_types::*;
 use lsp_server::{self, Message, Response};
-use lspresso::scripted_server::{self, Config, Outcome, Publications, Step, notification, parse};
+use lspresso::scripted_server::{
+    self, Config, Outcome, Publications, Step, notification, parse, version_message,
+};
 
 fn write(out: &Mutex<Stdout>, message: &Message) {
     let mut out = out.lock().unwrap();
@@ -40,7 +42,7 @@ fn diagnostic(message: String) -> Diagnostic {
 }
 
 fn publish(out: &Mutex<Stdout>, config: &Config, uri: &Uri, version: i32, text: &str) {
-    let current = diagnostic(format!("v{version}"));
+    let current = diagnostic(version_message(version));
     let publications = match config.publications {
         Publications::Off => return,
         _ if text.is_empty() => vec![(version, vec![])],
