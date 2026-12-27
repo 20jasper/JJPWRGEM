@@ -88,7 +88,7 @@ simdutf8 = "0.1.5"
 bytes2chars = { workspace = true }
 const_format = { workspace = true }
 
-insta = { workspace = true }
+insta = { workspace = true, features = ["filters"] }
 lspresso = { path = "crates/lspresso", version = "0.2" }
 rstest = { workspace = true }
 rstest_reuse = { workspace = true }

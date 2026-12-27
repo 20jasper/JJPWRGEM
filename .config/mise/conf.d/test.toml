@@ -6,10 +6,8 @@ test_flags = "--all-features --workspace -q"
 
 [tasks.test]
 description = "Run tests and doctests; unused snapshots warn locally and fail in CI"
-run = [
-  'cargo insta test ${CI:+--unreferenced reject} --all-features --workspace > {{get_env(name="TEST_OUTPUT", default="/dev/null")}}',
-  "echo 'tests passed!'",
-]
+# no shell syntax here: mise runs it with cmd on Windows and sh elsewhere
+run = 'cargo insta test {% if get_env(name="CI", default="") %}--unreferenced reject {% endif %}--all-features --workspace'
 
 [tasks.test.tools]
 "aqua:mitsuhiko/insta" = "1.49"

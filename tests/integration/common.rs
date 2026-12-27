@@ -31,7 +31,8 @@ pub(crate) use fixture_tuple;
 
 macro_rules! cli_snapshot {
     ($($args:tt)*) => {
-        ::insta::with_settings!({snapshot_path => "../snapshots"}, {
+        // clap names the binary after argv[0], which is jjp.exe on Windows
+        ::insta::with_settings!({snapshot_path => "../snapshots", filters => vec![(r"\bjjp\.exe\b", "jjp")]}, {
             ::insta::assert_snapshot!($($args)*);
         })
     };
