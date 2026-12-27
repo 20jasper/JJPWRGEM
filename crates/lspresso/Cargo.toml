@@ -17,6 +17,11 @@ test-binaries = []
 name = "lspresso_scripted_server"
 required-features = ["test-binaries"]
 
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["test-binaries"]
+
 [dependencies]
 crossbeam-channel = "0.5.17"
 displaydoc = { workspace = true }
