@@ -450,6 +450,10 @@ impl Protocol for Client {
 }
 
 #[expect(
+    clippy::allow_attributes,
+    reason = "variant sizes depend on whether serde_json's preserve_order is on, so an expect would go unfulfilled in some builds"
+)]
+#[allow(
     variant_size_differences,
     reason = "built once per receive and not perf sensitive"
 )]

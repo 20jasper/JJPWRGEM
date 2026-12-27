@@ -125,6 +125,8 @@ workspace = true
 macro_use_extern_crate = "deny"
 unsafe_code = "deny"
 unsafe_op_in_unsafe_fn = "forbid"
+# an #[expect] that stops firing should be removed, not ignored
+unfulfilled_lint_expectations = "deny"
 # warn
 absolute_paths_not_starting_with_crate = "warn"
 ffi_unwind_calls = "warn"
