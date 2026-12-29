@@ -72,7 +72,7 @@ dir = "{{config_root}}/benches"
 run = 'cargo bench --bench json_iai -- "$@"'
 
 [tasks.bench-iai.tools]
-"github:gungraun/gungraun" = "v0.20.1"
+"github:gungraun/gungraun" = "v0.20.2"
 
 [tasks.plot-bench]
 description = "Plot docker bench results"
