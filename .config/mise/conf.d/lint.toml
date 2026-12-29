@@ -17,7 +17,7 @@ run = [
 ]
 
 [tasks.format.tools]
-"npm:oxfmt" = "0.83.0"
+"npm:oxfmt" = "0.84.0"
 
 [tasks.format-check]
 run = [
@@ -26,7 +26,7 @@ run = [
 ]
 
 [tasks.format-check.tools]
-"npm:oxfmt" = "0.83.0"
+"npm:oxfmt" = "0.84.0"
 
 [tasks.lint]
 run = [
@@ -48,7 +48,7 @@ run = [
 run = "arbitre"
 
 [tasks.arbitre.tools]
-"github:jdx/arbitre" = "3.1.0"
+"github:jdx/arbitre" = "v3.2.0"
 # arbitre checks workflow run blocks with it when on PATH
 shellcheck = "0.12.0"
 
@@ -59,7 +59,7 @@ run = "pnpm --filter jjpwrgem-vscode run vsce:pack"
 run = "knip --workspace npm-packages/jjpwrgem-vscode"
 
 [tasks.knip.tools]
-"npm:knip" = "6.57.0"
+"npm:knip" = "6.58.0"
 
 [tasks.oxlint]
 run = "pnpm run lint"
