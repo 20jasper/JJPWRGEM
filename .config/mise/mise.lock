@@ -820,10 +820,10 @@ specifiers = ["2.0.6"]
 repository = "github.com/T1ckbase/vscode-langservers-extracted"
 
 [[tools."npm:knip"]]
-version = "6.58.0"
-aube = { path = "locks/npm-knip/6.58.0", digest = "sha256:a47b3b4b77c2aedc2a9d60e8e2428cd8b455b9a8c394e807199e41735ad78d71" }
+version = "6.59.0"
+aube = { path = "locks/npm-knip/6.59.0", digest = "sha256:3a78894ed370032136037f05b29a1c7e3cc4684ab4a16f667dd7cb9ac91542c6" }
 backend = "npm:knip"
-specifiers = ["6.58.0"]
+specifiers = ["6.59.0"]
 
 [[tools."npm:oxfmt"]]
 version = "0.84.0"

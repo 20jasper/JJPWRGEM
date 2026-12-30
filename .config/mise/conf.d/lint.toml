@@ -59,7 +59,7 @@ run = "pnpm --filter jjpwrgem-vscode run vsce:pack"
 run = "knip --workspace npm-packages/jjpwrgem-vscode"
 
 [tasks.knip.tools]
-"npm:knip" = "6.58.0"
+"npm:knip" = "6.59.0"
 
 [tasks.oxlint]
 run = "pnpm run lint"
