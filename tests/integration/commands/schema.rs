@@ -62,19 +62,23 @@ fn rejects(#[case] name: &str, #[case] schema: &str, #[case] input: &str) {
     cli_snapshot!(format!("schema_{name}"), output.snapshot_display());
 }
 
-#[test]
-fn accepts() {
-    let input = r#"{"server": {"host": "a", "port": 1}}"#;
-    let output = check(SERVER, input);
+#[rstest]
+#[case::json(&[], r#"{"server": {"host": "a", "port": 1}}"#)]
+#[case::jsonc(&["--parser", "jsonc"], r#"{"server": {"host": "a", "port": 1,}} // c"#)]
+fn accepts(#[case] args: &[&str], #[case] input: &str) {
+    let output = exec_cmd(
+        cli().args(["check", FLAG, SERVER]).args(args),
+        Some(input.into()),
+    );
     assert!(output.status.success(), "{output:?}");
 }
 
 #[test]
-fn conflicts_with_parser() {
+fn conflicts_with_jsonlines() {
     let output = exec_cmd(
-        cli().args(["check", FLAG, "{}", "--parser", "jsonc"]),
+        cli().args(["check", FLAG, "{}", "--parser", "jsonlines"]),
         Some("{}".into()),
     );
     assert_eq!(output.status.code(), Some(2), "{output:?}");
-    cli_snapshot!("schema_conflicts_with_parser", output.snapshot_display());
+    cli_snapshot!("schema_conflicts_with_jsonlines", output.snapshot_display());
 }

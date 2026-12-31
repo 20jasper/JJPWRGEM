@@ -11,7 +11,7 @@ use jjpwrgem_ui::Style;
 
 use crate::output::Output;
 
-pub fn check(json: &str, style: Style, schema: &str) -> Output {
+pub fn check(json: &str, style: Style, syntax: SyntaxOptions, schema: &str) -> Output {
     let path = Path::new("schema");
     let schema_doc = match Document::parse(schema, SyntaxOptions::JSON).into_result() {
         Ok(doc) => doc,
@@ -20,7 +20,7 @@ pub fn check(json: &str, style: Style, schema: &str) -> Output {
             return Output::failure_diagnostics(&errors, style);
         }
     };
-    let input = match Document::parse(json, SyntaxOptions::JSON).into_result() {
+    let input = match Document::parse(json, syntax).into_result() {
         Ok(doc) => doc,
         Err(errors) => return Output::failure_diagnostics(&errors, style),
     };
