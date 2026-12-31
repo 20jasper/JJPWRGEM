@@ -7,3 +7,8 @@ error: missing required properties: `host`, `port`, `user`
   |
 1 | {"debug": true}
   | ^
+  |
+help: insert the missing properties
+  |
+1 | {"debug": true, "host": null, "port": null, "user": null}
+  |               ++++++++++++++++++++++++++++++++++++++++++

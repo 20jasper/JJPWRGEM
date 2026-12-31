@@ -7,3 +7,8 @@ error: missing required properties: `id`
   |
 3 |   { "name": "b" }
   |   ^
+  |
+help: insert the missing properties
+  |
+3 |   { "name": "b", "id": null }
+  |                ++++++++++++

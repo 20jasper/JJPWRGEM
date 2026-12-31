@@ -1033,6 +1033,7 @@ dependencies = [
  "jjpwrgem-ui",
  "rstest",
  "serde_json",
+ "strsim",
 ]
 
 [[package]]

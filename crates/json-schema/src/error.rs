@@ -2,7 +2,7 @@ use core::{fmt, range::Range};
 
 use displaydoc::Display;
 
-use crate::{error::Error::FalseRoot, primitive::PrimitiveType};
+use crate::{Type, error::Error::FalseRoot, primitive::PrimitiveType};
 
 #[derive(Debug, Display, PartialEq, Eq, Clone)]
 pub enum Error {
@@ -32,7 +32,13 @@ pub enum Error {
         found: PrimitiveType,
     },
     /// missing required properties: {names}
-    MissingProperties { range: Range<usize>, names: Names },
+    MissingProperties {
+        range: Range<usize>,
+        names: Names,
+        /// where the last member's value ends, or just inside the `{`
+        insert_at: usize,
+        has_members: bool,
+    },
     /// `required` must be an array of strings. found {found}
     InvalidRequired {
         range: Range<usize>,
@@ -41,11 +47,33 @@ pub enum Error {
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
-pub struct Names(pub Vec<String>);
+pub struct Names(pub Vec<Missing>);
+
+#[derive(Debug, PartialEq, Eq, Clone)]
+pub struct Missing {
+    pub name: String,
+    pub fix: Fix,
+}
+
+#[derive(Debug, PartialEq, Eq, Clone)]
+#[expect(
+    variant_size_differences,
+    reason = "built once per missing property and not perf sensitive"
+)]
+pub enum Fix {
+    /// misspelled key to replace
+    Rename(Range<usize>),
+    /// type the schema declares, if any
+    Insert(Option<Type>),
+}
 
 impl fmt::Display for Names {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let names: Vec<_> = self.0.iter().map(|name| format!("`{name}`")).collect();
+        let names: Vec<_> = self
+            .0
+            .iter()
+            .map(|missing| format!("`{}`", missing.name))
+            .collect();
         f.write_str(&names.join(", "))
     }
 }
