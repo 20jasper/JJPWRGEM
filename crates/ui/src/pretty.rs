@@ -31,31 +31,17 @@ mod diagnostic {
             range,
         }: Diagnostic<'_>,
     ) -> Vec<Group<'_>> {
-        let mut primary: Vec<_> = range
-            .map(|range| AnnotationKind::Primary.span(range.into()))
-            .into_iter()
-            .collect();
-        let mut others: Vec<(Source<'_>, Vec<_>)> = Vec::new();
-        for ctx in context {
-            let at = ctx.source;
-            let annotation = context_to_annotation(ctx);
-            if at == source {
-                primary.push(annotation);
-            } else if let Some((_, group)) = others.iter_mut().find(|(other, _)| *other == at) {
-                group.push(annotation);
-            } else {
-                others.push((at, vec![annotation]));
-            }
-        }
+        let annotations = if let Some(range) = range {
+            std::iter::once(AnnotationKind::Primary.span(range.into()))
+                .chain(context.into_iter().map(context_to_annotation))
+                .collect()
+        } else {
+            vec![]
+        };
 
         let error_group = Level::ERROR
             .primary_title(message)
-            .element(source_to_snippet(source).annotations(primary))
-            .elements(
-                others
-                    .into_iter()
-                    .map(|(at, annotations)| source_to_snippet(at).annotations(annotations)),
-            );
+            .element(source_to_snippet(source).annotations(annotations));
         let patch_group = patches.into_iter().map(|patch| {
             Level::HELP
                 .primary_title(patch.message.clone())

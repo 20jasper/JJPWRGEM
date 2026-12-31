@@ -33,7 +33,32 @@ fn render(schema: &str, input: &str) -> String {
     }))
 }
 
+const SERVER: &str = r#"{
+  "properties": {
+    "server": {
+      "required": ["host", "port"],
+      "properties": {
+        "host": { "type": "string" },
+        "port": { "type": "integer" }
+      }
+    }
+  }
+}"#;
+
 #[rstest::rstest]
+#[case(
+    "several_missing",
+    r#"{"required": ["host", "port", "user"]}"#,
+    r#"{"debug": true}"#
+)]
+#[case("nested_under_key", SERVER, r#"{"server": {"host": "localhost"}}"#)]
+#[case(
+    "inside_array_item",
+    r#"{"items": {"required": ["id"]}}"#,
+    "[\n  { \"id\": 1 },\n  { \"name\": \"b\" }\n]"
+)]
+#[case("required_is_a_string", r#"{"required": "port"}"#, "{}")]
+#[case("required_entry_is_not_a_string", r#"{"required": ["host", 1]}"#, "{}")]
 #[case(
     "mismatched_type",
     r#"{"properties": {"port": {"type": "integer"}}}"#,

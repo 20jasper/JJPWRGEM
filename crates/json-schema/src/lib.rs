@@ -5,20 +5,22 @@ mod error;
 mod number;
 mod primitive;
 
+use core::range::Range;
+
 use jjpwrgem_parse::{Array, Kind, Node, Object, ast::Document};
 
 use crate::primitive::{type_as_primitive, value_as_primitive};
 pub use crate::{
     diagnostic::Report,
-    error::{Error, Result},
+    error::{Error, Names, Result},
     primitive::PrimitiveType,
 };
 
 pub fn validate<S: AsRef<str>>(doc: &Document<S>, schema: &Schema) -> Result<()> {
-    validate_node(doc.root(), schema)
+    validate_node(doc.root(), None, schema)
 }
 
-fn validate_node(node: Node<'_>, schema: &Schema) -> Result<()> {
+fn validate_node(node: Node<'_>, key_span: Option<Range<usize>>, schema: &Schema) -> Result<()> {
     match schema {
         // r[impl json-schema-v7.schema.boolean-true]
         Schema::Bool(true) => Ok(()),
@@ -28,6 +30,7 @@ fn validate_node(node: Node<'_>, schema: &Schema) -> Result<()> {
                 validate_type(node, ty)?;
             }
             if let Some(object) = node.as_object() {
+                validate_required(object, key_span, &schema.required)?;
                 validate_properties(object, &schema.properties)?;
             }
             if let (Some(array), Some(items)) = (node.as_array(), &schema.items) {
@@ -51,11 +54,35 @@ fn validate_type(node: Node<'_>, ty: &Type) -> Result<()> {
     Ok(())
 }
 
+// r[impl json-schema-v7.object.required]
+fn validate_required(
+    object: Object<'_>,
+    key_span: Option<Range<usize>>,
+    required: &[String],
+) -> Result<()> {
+    let names: Vec<_> = required
+        .iter()
+        .filter(|name| object.get(name).is_none())
+        .cloned()
+        .collect();
+    if names.is_empty() {
+        return Ok(());
+    }
+    let start = object.span().start;
+    Err(Error::MissingProperties {
+        range: key_span.unwrap_or(Range {
+            start,
+            end: start + 1,
+        }),
+        names: Names(names),
+    })
+}
+
 // r[impl json-schema-v7.object.properties]
 fn validate_properties(object: Object<'_>, properties: &[(String, Schema)]) -> Result<()> {
     for (name, schema) in properties {
-        if let Some(value) = object.get(name) {
-            validate_node(value, schema)?;
+        if let Some((key, value)) = object.iter().find(|(key, _)| key.raw() == name) {
+            validate_node(value, Some(key.span()), schema)?;
         }
     }
     Ok(())
@@ -67,11 +94,11 @@ fn validate_items(array: Array<'_>, items: &Items) -> Result<()> {
     match items {
         Items::Schema(schema) => array
             .iter()
-            .try_for_each(|element| validate_node(element, schema)),
+            .try_for_each(|element| validate_node(element, None, schema)),
         Items::Tuple(schemas) => array
             .iter()
             .zip(schemas)
-            .try_for_each(|(element, schema)| validate_node(element, schema)),
+            .try_for_each(|(element, schema)| validate_node(element, None, schema)),
     }
 }
 
@@ -91,6 +118,7 @@ pub struct ObjectSchema {
     description: Option<String>,
     types: Option<Type>,
     properties: Vec<(String, Schema)>,
+    required: Vec<String>,
     items: Option<Items>,
 }
 
@@ -107,6 +135,7 @@ mod keyword {
     pub const TYPE: &str = "type";
     pub const PROPERTIES: &str = "properties";
     pub const ITEMS: &str = "items";
+    pub const REQUIRED: &str = "required";
 }
 
 impl ObjectSchema {
@@ -116,6 +145,7 @@ impl ObjectSchema {
             description: string_keyword(object, keyword::DESCRIPTION),
             types: type_keyword(object)?,
             properties: properties_keyword(object)?,
+            required: required_keyword(object)?,
             items: items_keyword(object)?,
         })
     }
@@ -175,6 +205,29 @@ fn type_keyword(object: Object<'_>) -> Result<Option<Type>> {
             found: value.text().to_owned(),
         })?;
     Ok(Some(ty))
+}
+
+// r[impl json-schema-v7.object.required]
+fn required_keyword(object: Object<'_>) -> Result<Vec<String>> {
+    let Some(value) = object.get(keyword::REQUIRED) else {
+        return Ok(Vec::new());
+    };
+    let invalid = |node: Node<'_>| Error::InvalidRequired {
+        range: node.span(),
+        found: value_as_primitive(node),
+    };
+    let mut names = Vec::new();
+    for entry in value.as_array().ok_or_else(|| invalid(value))? {
+        let name = entry
+            .as_str()
+            .ok_or_else(|| invalid(entry))?
+            .raw()
+            .to_owned();
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    Ok(names)
 }
 
 impl Schema {
@@ -269,6 +322,7 @@ mod tests {
                     description: Some("TCP port".to_string()),
                     types: None,
                     properties: Vec::new(),
+                    required: Vec::new(),
                     items: None,
                 }))
             );
@@ -327,6 +381,23 @@ mod tests {
                 Err(Error::InvalidItems {
                     range: 10..11,
                     found: PrimitiveType::Integer,
+                })
+            );
+        }
+
+        #[rstest::rstest]
+        #[case::property(r#"{"properties": {"a": {"type": 1}}}"#, 30..31)]
+        #[case::items(r#"{"items": {"type": 1}}"#, 19..20)]
+        #[case::tuple(r#"{"items": [{}, {"type": 1}]}"#, 24..25)]
+        fn nested_schema_errors_are_reported(
+            #[case] schema: &str,
+            #[case] range: core::range::Range<usize>,
+        ) {
+            assert_eq!(
+                parse_schema(schema),
+                Err(Error::InvalidType {
+                    range,
+                    found: "1".to_string(),
                 })
             );
         }
@@ -392,6 +463,26 @@ mod tests {
                     actual,
                 })
             );
+        }
+
+        #[rstest::rstest]
+        #[case(
+            "null",
+            Type::Bool,
+            "mismatched types. expected boolean but found null"
+        )]
+        #[case(
+            "1.5",
+            Type::Object,
+            "mismatched types. expected object but found number"
+        )]
+        fn mismatch_message_names_the_types(
+            #[case] json: &str,
+            #[case] ty: Type,
+            #[case] message: &str,
+        ) {
+            let error = validate(&doc(json), &type_schema(ty)).unwrap_err();
+            assert_eq!(error.to_string(), message);
         }
 
         // r[verify json-schema-v7.schema.boolean-true]
@@ -493,6 +584,24 @@ mod tests {
             let schema = r#"{"properties": {"a\u0062": false}}"#;
             assert!(check(schema, r#"{"a\u0062": 1}"#).is_err());
             assert!(check(schema, r#"{"ab": 1}"#).is_ok());
+        }
+
+        // r[verify json-schema-v7.object.required]
+        #[test]
+        fn escaped_required_names_match_by_raw_text() {
+            let schema = r#"{"required": ["a\u0062"]}"#;
+            assert!(check(schema, r#"{"a\u0062": 1}"#).is_ok());
+            assert!(check(schema, r#"{"ab": 1}"#).is_err());
+        }
+
+        // r[verify json-schema-v7.object.required]
+        #[test]
+        fn repeated_required_names_are_listed_once() {
+            let schema = r#"{"required": ["c", "a", "a"]}"#;
+            assert_eq!(
+                check(schema, "{}").unwrap_err().to_string(),
+                "missing required properties: `c`, `a`"
+            );
         }
     }
 
