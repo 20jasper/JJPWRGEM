@@ -8,6 +8,7 @@ mod transport;
 #[cfg(feature = "wasm")]
 mod wasm;
 
+pub use backend::config_schema;
 pub use server::Server;
 #[cfg(not(target_arch = "wasm32"))]
 pub use stdio::run_blocking;

@@ -52,7 +52,7 @@ fn setting_arg(setting: &Setting, help: String) -> Arg {
         .help(help)
         .value_name(setting.name.to_uppercase());
     match setting.kind {
-        SettingKind::Integer { default } => arg
+        SettingKind::Integer { default, .. } => arg
             .default_value(default.to_string())
             .value_parser(value_parser!(usize)),
         SettingKind::String { default } => arg

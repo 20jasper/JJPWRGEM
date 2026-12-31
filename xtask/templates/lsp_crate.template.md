@@ -14,6 +14,8 @@
 
 Run `jjp lsp` as the language server for JSON files. See the [Helix](#helix) section for a full example configuration.
 
+Run `jjp lsp --print-config-schema` to print a JSON Schema of the settings.
+
 {{ lsp_settings_reference }}
 
 ### Helix

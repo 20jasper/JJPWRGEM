@@ -16,7 +16,7 @@ fn ignored_sentences<'a>(
 
 fn section(setting: &Setting, prefix: &str) -> String {
     let details = match setting.kind {
-        SettingKind::Integer { default } => vec![format!("Default `{default}`.")],
+        SettingKind::Integer { default, .. } => vec![format!("Default `{default}`.")],
         SettingKind::String { default } => vec![format!("Default `\"{default}\"`.")],
         SettingKind::Choice {
             values,
@@ -54,7 +54,7 @@ pub fn settings_reference(prefix: &str) -> String {
 
 fn value(setting: &Setting) -> String {
     match setting.kind {
-        SettingKind::Integer { default } => default.to_string(),
+        SettingKind::Integer { default, .. } => default.to_string(),
         SettingKind::Choice { default, .. } | SettingKind::String { default } => {
             format!("\"{default}\"")
         }

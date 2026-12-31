@@ -40,6 +40,11 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Action::LspConfigSchema => {
+            let output = Output::success(lsp::config_schema(), LineEnding::Lf);
+            print_output(&output);
+            output.exit_code
+        }
         Action::Check(CheckParser::Jsonlines) => run_on_stdin(style, check_jsonlines),
         Action::Check(CheckParser::Json) => {
             run_on_stdin(style, |json, style| check(json, style, SyntaxOptions::JSON))
