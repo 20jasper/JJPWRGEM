@@ -1,0 +1,23 @@
+---
+source: tests/integration/commands/schema.rs
+expression: output.snapshot_display()
+---
+args: ["check", "--experimental-schema-use-at-your-own-risk", "{\"type\": \"object\",}"]
+status: 1
+success: false
+stdin ---
+{}
+stdout ---
+
+stderr ---
+error: trailing commas are not allowed in json
+ --> schema:1:18
+  |
+1 | {"type": "object",}
+  |                  ^- object closed here
+  |
+help: remove the trailing comma
+  |
+1 - {"type": "object",}
+1 + {"type": "object"}
+  |

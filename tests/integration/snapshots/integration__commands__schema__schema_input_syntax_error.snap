@@ -1,0 +1,23 @@
+---
+source: tests/integration/commands/schema.rs
+expression: output.snapshot_display()
+---
+args: ["check", "--experimental-schema-use-at-your-own-risk", "{\n  \"properties\": {\n    \"server\": {\n      \"required\": [\"host\", \"port\"],\n      \"properties\": {\n        \"host\": { \"type\": \"string\" },\n        \"port\": { \"type\": \"integer\" }\n      }\n    }\n  }\n}"]
+status: 1
+success: false
+stdin ---
+{"server": 1,}
+stdout ---
+
+stderr ---
+error: trailing commas are not allowed in json
+ --> stdin:1:13
+  |
+1 | {"server": 1,}
+  |             ^- object closed here
+  |
+help: remove the trailing comma
+  |
+1 - {"server": 1,}
+1 + {"server": 1}
+  |

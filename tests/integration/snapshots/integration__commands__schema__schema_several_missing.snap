@@ -1,0 +1,22 @@
+---
+source: tests/integration/commands/schema.rs
+expression: output.snapshot_display()
+---
+args: ["check", "--experimental-schema-use-at-your-own-risk", "{\"required\": [\"host\", \"port\", \"user\"]}"]
+status: 1
+success: false
+stdin ---
+{"debug": true}
+stdout ---
+
+stderr ---
+error: missing required properties: `host`, `port`, `user`
+ --> stdin:1:1
+  |
+1 | {"debug": true}
+  | ^
+  |
+help: insert the missing properties
+  |
+1 | {"debug": true, "host": null, "port": null, "user": null}
+  |               ++++++++++++++++++++++++++++++++++++++++++

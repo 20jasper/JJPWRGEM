@@ -1,5 +1,5 @@
 use core::{ops::Deref, range::Range};
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 
 use displaydoc::Display;
 
@@ -185,6 +185,13 @@ impl Error {
 
     pub fn source_text(&self) -> &str {
         &self.source_text
+    }
+
+    /// Names the file the text came from, which is stdin otherwise
+    #[must_use]
+    pub fn in_file(mut self, path: &Path) -> Self {
+        self.0.source_name = path.to_string_lossy().into();
+        self
     }
 
     /// byte range

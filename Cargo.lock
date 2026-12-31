@@ -983,6 +983,7 @@ dependencies = [
  "insta",
  "jjpwrgem-lsp",
  "jjpwrgem-parse",
+ "jjpwrgem-schema",
  "jjpwrgem-ui",
  "lspresso",
  "rstest",
@@ -1028,9 +1029,7 @@ name = "jjpwrgem-schema"
 version = "0.2.2"
 dependencies = [
  "displaydoc",
- "insta",
  "jjpwrgem-parse",
- "jjpwrgem-ui",
  "rstest",
  "serde_json",
  "strsim",

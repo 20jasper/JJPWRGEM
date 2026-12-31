@@ -1,0 +1,17 @@
+---
+source: tests/integration/commands/schema.rs
+expression: output.snapshot_display()
+---
+args: ["check", "--experimental-schema-use-at-your-own-risk", "{\"items\": 1}"]
+status: 1
+success: false
+stdin ---
+[]
+stdout ---
+
+stderr ---
+error: `items` must be a schema or an array of schemas. found integer
+ --> schema:1:11
+  |
+1 | {"items": 1}
+  |           ^

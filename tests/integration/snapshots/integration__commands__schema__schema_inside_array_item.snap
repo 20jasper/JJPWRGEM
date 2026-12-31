@@ -1,0 +1,25 @@
+---
+source: tests/integration/commands/schema.rs
+expression: output.snapshot_display()
+---
+args: ["check", "--experimental-schema-use-at-your-own-risk", "{\"items\": {\"required\": [\"id\"]}}"]
+status: 1
+success: false
+stdin ---
+[
+  { "id": 1 },
+  { "name": "b" }
+]
+stdout ---
+
+stderr ---
+error: missing required properties: `id`
+ --> stdin:3:3
+  |
+3 |   { "name": "b" }
+  |   ^
+  |
+help: insert the missing properties
+  |
+3 |   { "name": "b", "id": null }
+  |                ++++++++++++

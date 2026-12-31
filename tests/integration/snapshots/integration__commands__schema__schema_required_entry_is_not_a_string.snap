@@ -1,0 +1,17 @@
+---
+source: tests/integration/commands/schema.rs
+expression: output.snapshot_display()
+---
+args: ["check", "--experimental-schema-use-at-your-own-risk", "{\"required\": [\"host\", 1]}"]
+status: 1
+success: false
+stdin ---
+{}
+stdout ---
+
+stderr ---
+error: `required` must be an array of strings. found integer
+ --> schema:1:23
+  |
+1 | {"required": ["host", 1]}
+  |                       ^

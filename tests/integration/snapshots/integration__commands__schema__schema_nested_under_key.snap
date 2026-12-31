@@ -1,0 +1,22 @@
+---
+source: tests/integration/commands/schema.rs
+expression: output.snapshot_display()
+---
+args: ["check", "--experimental-schema-use-at-your-own-risk", "{\n  \"properties\": {\n    \"server\": {\n      \"required\": [\"host\", \"port\"],\n      \"properties\": {\n        \"host\": { \"type\": \"string\" },\n        \"port\": { \"type\": \"integer\" }\n      }\n    }\n  }\n}"]
+status: 1
+success: false
+stdin ---
+{"server": {"host": "localhost"}}
+stdout ---
+
+stderr ---
+error: missing required properties: `port`
+ --> stdin:1:2
+  |
+1 | {"server": {"host": "localhost"}}
+  |  ^^^^^^^^
+  |
+help: insert the missing properties
+  |
+1 | {"server": {"host": "localhost", "port": 0}}
+  |                                +++++++++++
