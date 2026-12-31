@@ -2,7 +2,7 @@
 source: tests/integration/commands/schema.rs
 expression: output.snapshot_display()
 ---
-args: ["check", "--experimental-schema-use-at-your-own-risk", "schema.json"]
+args: ["check", "--experimental-schema-use-at-your-own-risk", "{\"properties\": []}"]
 status: 1
 success: false
 stdin ---
@@ -11,7 +11,7 @@ stdout ---
 
 stderr ---
 error: `properties` must be an object. found array
- --> schema.json:1:16
+ --> schema:1:16
   |
 1 | {"properties": []}
   |                ^^

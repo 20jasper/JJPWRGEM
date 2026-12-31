@@ -2,7 +2,7 @@
 source: tests/integration/commands/schema.rs
 expression: output.snapshot_display()
 ---
-args: ["check", "--experimental-schema-use-at-your-own-risk", "schema.json"]
+args: ["check", "--experimental-schema-use-at-your-own-risk", "{\"properties\": {\"port\": {\"type\": \"integer\"}}}"]
 status: 1
 success: false
 stdin ---

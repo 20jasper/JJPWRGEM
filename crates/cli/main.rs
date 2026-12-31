@@ -28,7 +28,7 @@ use jjpwrgem_parse::{
 };
 use jjpwrgem_ui::{Color, Style};
 
-use crate::{commands::Action, output::Output};
+use crate::{check_input::CheckParser, commands::Action, output::Output};
 
 fn main() -> ExitCode {
     let style = Style::Pretty(Color::Plain);
@@ -46,17 +46,16 @@ fn main() -> ExitCode {
             print_output(&output);
             output.exit_code
         }
-        Action::CheckJsonlines => run_on_stdin(style, check_jsonlines),
-        Action::Check {
-            syntax,
-            schema: None,
-        } => run_on_stdin(style, |json, style| check(json, style, syntax)),
-        Action::Check {
-            syntax,
-            schema: Some(path),
-        } => run_on_stdin(style, |json, style| {
-            schema::check(json, style, syntax, &path)
+        Action::Check(CheckParser::Jsonlines) => run_on_stdin(style, check_jsonlines),
+        Action::Check(CheckParser::Json) => {
+            run_on_stdin(style, |json, style| check(json, style, SyntaxOptions::JSON))
+        }
+        Action::Check(CheckParser::Jsonc) => run_on_stdin(style, |json, style| {
+            check(json, style, SyntaxOptions::JSONC)
         }),
+        Action::CheckSchema(schema) => {
+            run_on_stdin(style, |json, style| schema::check(json, style, &schema))
+        }
         Action::Format(request) => {
             run_on_stdin(style, |json, style| format_input(json, style, &request))
         }

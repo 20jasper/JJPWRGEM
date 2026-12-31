@@ -11,8 +11,6 @@ pub enum Error {
     NonEmptyStdinRequired,
     /// failed to read from stdin: {0}
     StdinRead(String),
-    /// failed to read schema `{path}`: {error}
-    SchemaRead { path: String, error: String },
 }
 
 impl std::error::Error for Error {}
@@ -24,7 +22,7 @@ impl Error {
                 "pipe data to stdin like so\n{}",
                 strip_front_matter(get_docs_snapshot!("check_success"))
             )),
-            Error::StdinRead(_) | Error::SchemaRead { .. } => None,
+            Error::StdinRead(_) => None,
         }
     }
 }

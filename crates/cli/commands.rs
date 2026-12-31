@@ -1,8 +1,5 @@
-use std::path::PathBuf;
-
 use clap::{Args, Command, CommandFactory, FromArgMatches, Parser, Subcommand, error::ErrorKind};
 use jjpwrgem_parse::{
-    SyntaxOptions,
     format::{
         ConfigError, FormatConfig, FormatOption, FormatRequest, FormatSettings, InputSettings,
         rule_clause,
@@ -71,9 +68,13 @@ pub struct CheckArgs {
     #[command(flatten)]
     input: FromSettings<CheckInputSettings>,
 
-    /// JSON Schema file to check the input against
-    #[arg(long = "experimental-schema-use-at-your-own-risk", value_name = "PATH")]
-    schema: Option<PathBuf>,
+    /// JSON Schema to check the input against
+    #[arg(
+        long = "experimental-schema-use-at-your-own-risk",
+        value_name = "SCHEMA",
+        conflicts_with = "parser"
+    )]
+    schema: Option<String>,
 }
 
 #[derive(Args, Debug)]
@@ -111,11 +112,8 @@ impl Help for FormatHelp {
 pub enum Action {
     Lsp,
     LspConfigSchema,
-    Check {
-        syntax: SyntaxOptions,
-        schema: Option<PathBuf>,
-    },
-    CheckJsonlines,
+    Check(CheckParser),
+    CheckSchema(String),
     Format(FormatRequest),
 }
 
@@ -131,23 +129,11 @@ pub fn parse() -> Action {
         Commands::Lsp(LspArgs {
             print_config_schema: false,
         }) => Action::Lsp,
-        Commands::Check(CheckArgs { input, schema }) => match (input.into_inner().parser, schema) {
-            (CheckParser::Json, schema) => Action::Check {
-                syntax: SyntaxOptions::JSON,
-                schema,
-            },
-            (CheckParser::Jsonc, schema) => Action::Check {
-                syntax: SyntaxOptions::JSONC,
-                schema,
-            },
-            (CheckParser::Jsonlines, None) => Action::CheckJsonlines,
-            (CheckParser::Jsonlines, Some(_)) => usage_error(
-                &command,
-                matches.subcommand_name(),
-                "--experimental-schema-use-at-your-own-risk cannot be used with --parser jsonlines",
-            )
-            .exit(),
-        },
+        Commands::Check(CheckArgs {
+            schema: Some(schema),
+            ..
+        }) => Action::CheckSchema(schema),
+        Commands::Check(args) => Action::Check(args.input.into_inner().parser),
         Commands::Format(args) => match FormatRequest::try_from(FormatConfig::from(args)) {
             Ok(request) => Action::Format(request),
             Err(ConfigError(rule)) => usage_error(

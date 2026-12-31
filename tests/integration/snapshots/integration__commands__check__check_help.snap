@@ -23,8 +23,8 @@ Options:
           
           [default: json]
 
-      --experimental-schema-use-at-your-own-risk <PATH>
-          JSON Schema file to check the input against
+      --experimental-schema-use-at-your-own-risk <SCHEMA>
+          JSON Schema to check the input against
 
   -h, --help
           Print help (see a summary with '-h')
