@@ -326,9 +326,9 @@ backend = "cargo:rustfilt"
 specifiers = ["0.2.2"]
 
 [[tools."cargo:wasm-bindgen-cli"]]
-version = "0.2.130"
+version = "0.2.131"
 backend = "cargo:wasm-bindgen-cli"
-specifiers = ["0.2.130"]
+specifiers = ["0.2.131"]
 
 [[tools."github:Boshen/cargo-shear"]]
 version = "1.14.1"
