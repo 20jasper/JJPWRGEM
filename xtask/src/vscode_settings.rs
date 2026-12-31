@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 use itertools::Itertools;
 use jjpwrgem_parse::{
     format::{FormatOption, FormatSetting},
-    settings::{Setting, SettingKind},
+    settings::Setting,
 };
 use serde_json::{Map, Value, json};
 
@@ -34,27 +34,7 @@ fn markdown_description(setting: &Setting) -> String {
 }
 
 pub fn schema(setting: &Setting) -> Value {
-    match setting.kind {
-        SettingKind::String { default } => json!({
-            "type": "string",
-            "default": default,
-        }),
-        SettingKind::Integer { default } => json!({
-            "type": "integer",
-            "minimum": 0,
-            "default": default,
-        }),
-        SettingKind::Choice {
-            values,
-            descriptions,
-            default,
-        } => json!({
-            "type": "string",
-            "enum": values,
-            "enumDescriptions": descriptions,
-            "default": default,
-        }),
-    }
+    json!(setting.kind)
 }
 
 fn property(id: FormatSetting) -> Value {

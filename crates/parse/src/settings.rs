@@ -11,16 +11,19 @@ pub use table::{SettingValue, Table};
 #[doc(inline)]
 pub use crate::{__choice_enum as choice_enum, __settings as settings};
 
+/// Serializes as JSON Schema
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(::serde::Serialize), serde(tag = "type"))]
 pub enum SettingKind {
-    Integer {
-        default: usize,
-    },
-    String {
-        default: &'static str,
-    },
+    #[cfg_attr(feature = "serde", serde(rename = "integer"))]
+    Integer { minimum: usize, default: usize },
+    #[cfg_attr(feature = "serde", serde(rename = "string"))]
+    String { default: &'static str },
+    #[cfg_attr(feature = "serde", serde(rename = "string"))]
     Choice {
+        #[cfg_attr(feature = "serde", serde(rename = "enum"))]
         values: &'static [&'static str],
+        #[cfg_attr(feature = "serde", serde(rename = "enumDescriptions"))]
         descriptions: &'static [&'static str],
         default: &'static str,
     },

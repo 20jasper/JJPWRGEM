@@ -12,7 +12,7 @@ impl SettingValue for Option<usize> {
     fn text(&self, setting: &Setting) -> String {
         match (self, setting.kind) {
             (Some(value), _) => value.to_string(),
-            (None, SettingKind::Integer { default }) => default.to_string(),
+            (None, SettingKind::Integer { default, .. }) => default.to_string(),
             (None, SettingKind::Choice { .. } | SettingKind::String { .. }) => String::new(),
         }
     }

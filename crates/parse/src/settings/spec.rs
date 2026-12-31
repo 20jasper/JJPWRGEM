@@ -28,7 +28,10 @@ pub(super) const fn blank<T>(kind: SettingKind) -> Spec<T> {
 }
 
 pub const fn integer<T: IntegerSetting>(default: usize) -> Spec<T> {
-    blank(SettingKind::Integer { default })
+    blank(SettingKind::Integer {
+        minimum: 0,
+        default,
+    })
 }
 
 pub const fn string<T: StringSetting>(default: &'static str) -> Spec<T> {
