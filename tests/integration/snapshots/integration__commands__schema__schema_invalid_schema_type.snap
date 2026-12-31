@@ -1,0 +1,17 @@
+---
+source: tests/integration/commands/schema.rs
+expression: output.snapshot_display()
+---
+args: ["check", "--experimental-schema-use-at-your-own-risk", "schema.json"]
+status: 1
+success: false
+stdin ---
+{}
+stdout ---
+
+stderr ---
+error: invalid type "float"
+ --> schema.json:1:10
+  |
+1 | {"type": "float"}
+  |          ^^^^^^^

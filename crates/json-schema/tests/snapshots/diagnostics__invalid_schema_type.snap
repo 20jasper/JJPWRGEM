@@ -1,9 +1,0 @@
----
-source: crates/json-schema/tests/diagnostics.rs
-expression: "render(schema, input)"
----
-error: invalid type "float"
- --> schema.json:1:10
-  |
-1 | {"type": "float"}
-  |          ^^^^^^^

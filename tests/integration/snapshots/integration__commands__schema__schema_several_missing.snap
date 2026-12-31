@@ -1,9 +1,17 @@
 ---
-source: crates/json-schema/tests/diagnostics.rs
-expression: "render(schema, input)"
+source: tests/integration/commands/schema.rs
+expression: output.snapshot_display()
 ---
+args: ["check", "--experimental-schema-use-at-your-own-risk", "schema.json"]
+status: 1
+success: false
+stdin ---
+{"debug": true}
+stdout ---
+
+stderr ---
 error: missing required properties: `host`, `port`, `user`
- --> input.json:1:1
+ --> stdin:1:1
   |
 1 | {"debug": true}
   | ^

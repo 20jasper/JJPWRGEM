@@ -1,9 +1,0 @@
----
-source: crates/json-schema/tests/diagnostics.rs
-expression: "render(schema, input)"
----
-error: `required` must be an array of strings. found integer
- --> schema.json:1:23
-  |
-1 | {"required": ["host", 1]}
-  |                       ^

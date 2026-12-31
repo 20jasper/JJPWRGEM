@@ -1,0 +1,17 @@
+---
+source: tests/integration/commands/schema.rs
+expression: output.snapshot_display()
+---
+args: ["check", "--experimental-schema-use-at-your-own-risk", "schema.json"]
+status: 1
+success: false
+stdin ---
+{"port": 80}
+stdout ---
+
+stderr ---
+error: a literal `false` always fails to validate
+ --> stdin:1:10
+  |
+1 | {"port": 80}
+  |          ^^

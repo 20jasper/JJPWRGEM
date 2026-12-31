@@ -1,0 +1,17 @@
+---
+source: tests/integration/commands/schema.rs
+expression: output.snapshot_display()
+---
+args: ["check", "--experimental-schema-use-at-your-own-risk", "schema.json"]
+status: 1
+success: false
+stdin ---
+{}
+stdout ---
+
+stderr ---
+error: schema root must be a boolean or object. found array
+ --> schema.json:1:1
+  |
+1 | ["port"]
+  | ^^^^^^^^
