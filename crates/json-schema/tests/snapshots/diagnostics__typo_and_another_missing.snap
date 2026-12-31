@@ -1,0 +1,19 @@
+---
+source: crates/json-schema/tests/diagnostics.rs
+expression: "render(schema, input)"
+---
+error: missing required properties: `host`, `port`, `user`
+ --> input.json:1:1
+  |
+1 | {
+  | ^
+  |
+help: did you mean `host`?
+  |
+2 -   "Host": "localhost",
+2 +   "host": "localhost",
+  |
+help: did you mean `user`?
+  |
+3 |   "user": "root"
+  |      +

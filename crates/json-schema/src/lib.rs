@@ -4,16 +4,20 @@ mod diagnostic;
 mod error;
 mod number;
 mod primitive;
+mod similar;
 
 use core::range::Range;
 
 use jjpwrgem_parse::{Array, Kind, Node, Object, ast::Document};
 
-use crate::primitive::{type_as_primitive, value_as_primitive};
 pub use crate::{
     diagnostic::Report,
-    error::{Error, Names, Result},
+    error::{Error, Missing, Names, Result},
     primitive::PrimitiveType,
+};
+use crate::{
+    primitive::{type_as_primitive, value_as_primitive},
+    similar::take_closest,
 };
 
 pub fn validate<S: AsRef<str>>(doc: &Document<S>, schema: &Schema) -> Result<()> {
@@ -30,7 +34,7 @@ fn validate_node(node: Node<'_>, key_span: Option<Range<usize>>, schema: &Schema
                 validate_type(node, ty)?;
             }
             if let Some(object) = node.as_object() {
-                validate_required(object, key_span, &schema.required)?;
+                validate_required(object, key_span, &schema.required, &schema.properties)?;
                 validate_properties(object, &schema.properties)?;
             }
             if let (Some(array), Some(items)) = (node.as_array(), &schema.items) {
@@ -59,15 +63,30 @@ fn validate_required(
     object: Object<'_>,
     key_span: Option<Range<usize>>,
     required: &[String],
+    properties: &[(String, Schema)],
 ) -> Result<()> {
-    let names: Vec<_> = required
+    let missing: Vec<_> = required
         .iter()
         .filter(|name| object.get(name).is_none())
-        .cloned()
         .collect();
-    if names.is_empty() {
+    if missing.is_empty() {
         return Ok(());
     }
+    let is_known = |key: &str| {
+        required.iter().any(|name| name == key) || properties.iter().any(|(name, _)| name == key)
+    };
+    let mut spare: Vec<_> = object
+        .iter()
+        .map(|(key, _)| (key.raw(), key.span()))
+        .filter(|(key, _)| !is_known(key))
+        .collect();
+    let names = missing
+        .into_iter()
+        .map(|name| Missing {
+            name: name.clone(),
+            rename: take_closest(name, &mut spare),
+        })
+        .collect();
     let start = object.span().start;
     Err(Error::MissingProperties {
         range: key_span.unwrap_or(Range {

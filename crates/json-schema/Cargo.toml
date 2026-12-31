@@ -17,6 +17,7 @@ doctest = false
 [dependencies]
 displaydoc.workspace = true
 jjpwrgem-parse.workspace = true
+strsim.workspace = true
 
 [lints]
 workspace = true

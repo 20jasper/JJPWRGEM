@@ -41,11 +41,22 @@ pub enum Error {
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
-pub struct Names(pub Vec<String>);
+pub struct Names(pub Vec<Missing>);
+
+#[derive(Debug, PartialEq, Eq, Clone)]
+pub struct Missing {
+    pub name: String,
+    /// misspelled key to replace
+    pub rename: Option<Range<usize>>,
+}
 
 impl fmt::Display for Names {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let names: Vec<_> = self.0.iter().map(|name| format!("`{name}`")).collect();
+        let names: Vec<_> = self
+            .0
+            .iter()
+            .map(|missing| format!("`{}`", missing.name))
+            .collect();
         f.write_str(&names.join(", "))
     }
 }
