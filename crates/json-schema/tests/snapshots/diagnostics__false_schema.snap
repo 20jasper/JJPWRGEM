@@ -1,0 +1,9 @@
+---
+source: crates/json-schema/tests/diagnostics.rs
+expression: "render(schema, input)"
+---
+error: a literal `false` always fails to validate
+ --> input.json:1:10
+  |
+1 | {"port": 80}
+  |          ^^

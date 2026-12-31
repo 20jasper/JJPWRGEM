@@ -1,0 +1,9 @@
+---
+source: crates/json-schema/tests/diagnostics.rs
+expression: "render(schema, input)"
+---
+error: schema root must be a boolean or object. found array
+ --> schema.json:1:1
+  |
+1 | ["port"]
+  | ^^^^^^^^
