@@ -1,0 +1,9 @@
+---
+source: crates/json-schema/tests/diagnostics.rs
+expression: "render(schema, input)"
+---
+error: `items` must be a schema or an array of schemas. found integer
+ --> schema.json:1:11
+  |
+1 | {"items": 1}
+  |           ^

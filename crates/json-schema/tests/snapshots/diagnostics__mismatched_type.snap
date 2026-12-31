@@ -1,0 +1,9 @@
+---
+source: crates/json-schema/tests/diagnostics.rs
+expression: "render(schema, input)"
+---
+error: mismatched types. expected integer but found string
+ --> input.json:1:10
+  |
+1 | {"port": "80"}
+  |          ^^^^

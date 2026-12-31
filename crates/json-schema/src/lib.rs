@@ -1,13 +1,18 @@
 #![cfg_attr(test, feature(new_range))]
 
+mod diagnostic;
 mod error;
 mod number;
 mod primitive;
 
-use error::{Error, Result};
 use jjpwrgem_parse::{Array, Kind, Node, Object, ast::Document};
 
 use crate::primitive::{type_as_primitive, value_as_primitive};
+pub use crate::{
+    diagnostic::Report,
+    error::{Error, Result},
+    primitive::PrimitiveType,
+};
 
 pub fn validate<S: AsRef<str>>(doc: &Document<S>, schema: &Schema) -> Result<()> {
     validate_node(doc.root(), schema)
