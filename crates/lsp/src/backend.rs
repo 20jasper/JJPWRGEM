@@ -26,6 +26,8 @@ mod selection;
 mod settings;
 mod symbols;
 
+pub use settings::config_schema;
+
 const SOURCE: &str = "jjpwrgem";
 
 #[derive(Clone, Copy, PartialEq, Eq)]

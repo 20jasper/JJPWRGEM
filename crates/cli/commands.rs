@@ -51,7 +51,7 @@ pub enum Commands {
     /// Validates json syntax
     Check(CheckArgs),
     /// Start a language server over stdio
-    Lsp,
+    Lsp(LspArgs),
 }
 
 #[derive(Args, Debug)]
@@ -67,6 +67,13 @@ pub struct FormatArgs {
 pub struct CheckArgs {
     #[command(flatten)]
     input: FromSettings<CheckInputSettings>,
+}
+
+#[derive(Args, Debug)]
+pub struct LspArgs {
+    /// Print settings as JSON Schema
+    #[arg(long)]
+    print_config_schema: bool,
 }
 
 impl From<FormatArgs> for FormatConfig {
@@ -96,6 +103,7 @@ impl Help for FormatHelp {
 
 pub enum Action {
     Lsp,
+    LspConfigSchema,
     Check(CheckParser),
     Format(FormatRequest),
 }
@@ -106,7 +114,12 @@ pub fn parse() -> Action {
     let cli =
         Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.format(&mut command).exit());
     match cli.command {
-        Commands::Lsp => Action::Lsp,
+        Commands::Lsp(LspArgs {
+            print_config_schema: true,
+        }) => Action::LspConfigSchema,
+        Commands::Lsp(LspArgs {
+            print_config_schema: false,
+        }) => Action::Lsp,
         Commands::Check(args) => Action::Check(args.input.into_inner().parser),
         Commands::Format(args) => match FormatRequest::try_from(FormatConfig::from(args)) {
             Ok(request) => Action::Format(request),

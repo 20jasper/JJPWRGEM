@@ -25,6 +25,8 @@ Scales well for large files. There is no perceivable delay when editing a 68k li
 
 Run `jjp lsp` as the language server for JSON files. See the [Helix](#helix) section for a full example configuration.
 
+Run `jjp lsp --print-config-schema` to print a JSON Schema of the settings.
+
 ## Settings
 
 ### `mode`

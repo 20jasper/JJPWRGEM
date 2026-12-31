@@ -2,6 +2,9 @@ use jjpwrgem_parse::format::FormatSettings;
 use serde::Deserialize;
 use serde_json::Value;
 
+mod schema;
+pub use schema::config_schema;
+
 const SECTION: &str = "jjpwrgem";
 
 #[derive(Deserialize, Default)]
