@@ -386,6 +386,23 @@ mod tests {
         }
 
         #[rstest::rstest]
+        #[case::property(r#"{"properties": {"a": {"type": 1}}}"#, 30..31)]
+        #[case::items(r#"{"items": {"type": 1}}"#, 19..20)]
+        #[case::tuple(r#"{"items": [{}, {"type": 1}]}"#, 24..25)]
+        fn nested_schema_errors_are_reported(
+            #[case] schema: &str,
+            #[case] range: core::range::Range<usize>,
+        ) {
+            assert_eq!(
+                parse_schema(schema),
+                Err(Error::InvalidType {
+                    range,
+                    found: "1".to_string(),
+                })
+            );
+        }
+
+        #[rstest::rstest]
         #[case("boolean", Some(Type::Bool))]
         #[case("string", Some(Type::String))]
         #[case("null", Some(Type::Null))]
@@ -446,6 +463,26 @@ mod tests {
                     actual,
                 })
             );
+        }
+
+        #[rstest::rstest]
+        #[case(
+            "null",
+            Type::Bool,
+            "mismatched types. expected boolean but found null"
+        )]
+        #[case(
+            "1.5",
+            Type::Object,
+            "mismatched types. expected object but found number"
+        )]
+        fn mismatch_message_names_the_types(
+            #[case] json: &str,
+            #[case] ty: Type,
+            #[case] message: &str,
+        ) {
+            let error = validate(&doc(json), &type_schema(ty)).unwrap_err();
+            assert_eq!(error.to_string(), message);
         }
 
         // r[verify json-schema-v7.schema.boolean-true]
