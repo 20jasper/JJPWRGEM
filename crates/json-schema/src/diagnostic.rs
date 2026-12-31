@@ -3,7 +3,7 @@ use core::range::Range;
 use jjpwrgem_parse::diagnostics::{Diagnostic, Patch, Source};
 
 use crate::{
-    Type,
+    PrimitiveType,
     error::{Error, Fix, Missing},
 };
 
@@ -89,7 +89,7 @@ fn insert_patch<'a>(
         .iter()
         .filter_map(|Missing { name, fix }| match fix {
             Fix::Insert(declared) => {
-                let value = placeholder(declared.as_ref());
+                let value = placeholder(*declared);
                 Some(format!("\"{name}\": {value}"))
             }
             Fix::Rename(_) => None,
@@ -110,13 +110,13 @@ fn insert_patch<'a>(
     })
 }
 
-fn placeholder(declared: Option<&Type>) -> &'static str {
+fn placeholder(declared: Option<PrimitiveType>) -> &'static str {
     match declared {
-        Some(Type::String) => "\"\"",
-        Some(Type::Integer | Type::Number) => "0",
-        Some(Type::Bool) => "false",
-        Some(Type::Array) => "[]",
-        Some(Type::Object) => "{}",
-        Some(Type::Null) | None => "null",
+        Some(PrimitiveType::String) => "\"\"",
+        Some(PrimitiveType::Integer | PrimitiveType::Number) => "0",
+        Some(PrimitiveType::Boolean) => "false",
+        Some(PrimitiveType::Array) => "[]",
+        Some(PrimitiveType::Object) => "{}",
+        Some(PrimitiveType::Null) | None => "null",
     }
 }

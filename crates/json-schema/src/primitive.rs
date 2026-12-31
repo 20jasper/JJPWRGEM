@@ -1,43 +1,47 @@
-use std::fmt;
-
+use displaydoc::Display;
 use jjpwrgem_parse::{Kind, Node};
 
-use crate::{Type, number::Decimal};
+use crate::number::Decimal;
 
 // r[json-schema-v7.type.primitive]
-#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[derive(Debug, Display, PartialEq, Eq, Clone, Copy)]
 pub enum PrimitiveType {
+    /// null
     Null,
+    /// boolean
     Boolean,
+    /// string
     String,
+    /// number
     Number,
+    /// integer
     Integer,
+    /// array
     Array,
+    /// object
     Object,
 }
 
 impl PrimitiveType {
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "null" => Some(Self::Null),
+            "boolean" => Some(Self::Boolean),
+            "string" => Some(Self::String),
+            "number" => Some(Self::Number),
+            "integer" => Some(Self::Integer),
+            "array" => Some(Self::Array),
+            "object" => Some(Self::Object),
+            _ => None,
+        }
+    }
+
     // r[json-schema-v7.type.integer-subset]
     pub fn is_subset(self, superset: PrimitiveType) -> bool {
         match (self, superset) {
             (PrimitiveType::Integer, PrimitiveType::Number) => true,
             (lhs, rhs) => lhs == rhs,
         }
-    }
-}
-
-impl fmt::Display for PrimitiveType {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let name = match self {
-            PrimitiveType::Null => "null",
-            PrimitiveType::Boolean => "boolean",
-            PrimitiveType::String => "string",
-            PrimitiveType::Number => "number",
-            PrimitiveType::Integer => "integer",
-            PrimitiveType::Array => "array",
-            PrimitiveType::Object => "object",
-        };
-        write!(f, "{name}")
     }
 }
 
@@ -52,18 +56,6 @@ pub fn value_as_primitive(node: Node<'_>) -> PrimitiveType {
         Kind::Number(_) => PrimitiveType::Number,
         Kind::Array(_) => PrimitiveType::Array,
         Kind::Object(_) => PrimitiveType::Object,
-    }
-}
-
-pub fn type_as_primitive(ty: &Type) -> PrimitiveType {
-    match ty {
-        Type::Bool => PrimitiveType::Boolean,
-        Type::String => PrimitiveType::String,
-        Type::Null => PrimitiveType::Null,
-        Type::Object => PrimitiveType::Object,
-        Type::Array => PrimitiveType::Array,
-        Type::Number => PrimitiveType::Number,
-        Type::Integer => PrimitiveType::Integer,
     }
 }
 

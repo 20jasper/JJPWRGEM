@@ -2,7 +2,7 @@ use core::{fmt, range::Range};
 
 use displaydoc::Display;
 
-use crate::{Type, error::Error::FalseRoot, primitive::PrimitiveType};
+use crate::{PrimitiveType, error::Error::FalseRoot};
 
 #[derive(Debug, Display, PartialEq, Eq, Clone)]
 pub enum Error {
@@ -64,7 +64,7 @@ pub enum Fix {
     /// misspelled key to replace
     Rename(Range<usize>),
     /// type the schema declares, if any
-    Insert(Option<Type>),
+    Insert(Option<PrimitiveType>),
 }
 
 impl fmt::Display for Names {

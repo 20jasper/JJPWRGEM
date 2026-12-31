@@ -15,10 +15,7 @@ pub use crate::{
     error::{Error, Fix, Missing, Names, Result},
     primitive::PrimitiveType,
 };
-use crate::{
-    primitive::{type_as_primitive, value_as_primitive},
-    similar::take_closest,
-};
+use crate::{primitive::value_as_primitive, similar::take_closest};
 
 pub fn validate<S: AsRef<str>>(doc: &Document<S>, schema: &Schema) -> Result<()> {
     validate_node(doc.root(), None, schema)
@@ -30,7 +27,7 @@ fn validate_node(node: Node<'_>, key_span: Option<Range<usize>>, schema: &Schema
         Schema::Bool(true) => Ok(()),
         Schema::Bool(false) => Err(Error::FalseRoot { range: node.span() }),
         Schema::Object(schema) => {
-            if let Some(ty) = &schema.types {
+            if let Some(ty) = schema.types {
                 validate_type(node, ty)?;
             }
             if let Some(object) = node.as_object() {
@@ -45,9 +42,8 @@ fn validate_node(node: Node<'_>, key_span: Option<Range<usize>>, schema: &Schema
     }
 }
 
-fn validate_type(node: Node<'_>, ty: &Type) -> Result<()> {
+fn validate_type(node: Node<'_>, expected: PrimitiveType) -> Result<()> {
     let actual = value_as_primitive(node);
-    let expected = type_as_primitive(ty);
     if !actual.is_subset(expected) {
         return Err(Error::MismatchedTypes {
             range: node.span(),
@@ -104,12 +100,12 @@ fn validate_required(
     })
 }
 
-fn declared_type(name: &str, properties: &[(String, Schema)]) -> Option<Type> {
+fn declared_type(name: &str, properties: &[(String, Schema)]) -> Option<PrimitiveType> {
     properties
         .iter()
         .filter(|(property, _)| property == name)
         .find_map(|(_, schema)| match schema {
-            Schema::Object(schema) => schema.types.clone(),
+            Schema::Object(schema) => schema.types,
             Schema::Bool(_) => None,
         })
 }
@@ -152,7 +148,7 @@ pub enum Schema {
 pub struct ObjectSchema {
     title: Option<String>,
     description: Option<String>,
-    types: Option<Type>,
+    types: Option<PrimitiveType>,
     properties: Vec<(String, Schema)>,
     required: Vec<String>,
     items: Option<Items>,
@@ -229,13 +225,13 @@ fn items_keyword(object: Object<'_>) -> Result<Option<Items>> {
     Ok(Some(items))
 }
 
-fn type_keyword(object: Object<'_>) -> Result<Option<Type>> {
+fn type_keyword(object: Object<'_>) -> Result<Option<PrimitiveType>> {
     let Some(value) = object.get(keyword::TYPE) else {
         return Ok(None);
     };
     let ty = value
         .as_str()
-        .and_then(|s| Type::from_name(s.raw()))
+        .and_then(|s| PrimitiveType::from_name(s.raw()))
         .ok_or_else(|| Error::InvalidType {
             range: value.span(),
             found: value.text().to_owned(),
@@ -284,32 +280,6 @@ impl Schema {
     }
 }
 
-#[derive(Debug, PartialEq, Eq, Clone)]
-pub enum Type {
-    Bool,
-    String,
-    Null,
-    Object,
-    Array,
-    Number,
-    Integer,
-}
-
-impl Type {
-    pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "boolean" => Some(Self::Bool),
-            "string" => Some(Self::String),
-            "null" => Some(Self::Null),
-            "object" => Some(Self::Object),
-            "array" => Some(Self::Array),
-            "number" => Some(Self::Number),
-            "integer" => Some(Self::Integer),
-            _ => None,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use jjpwrgem_parse::SyntaxOptions;
@@ -331,7 +301,7 @@ mod tests {
         )
     }
 
-    fn type_schema(ty: Type) -> Schema {
+    fn type_schema(ty: PrimitiveType) -> Schema {
         Schema::Object(ObjectSchema {
             types: Some(ty),
             ..Default::default()
@@ -391,7 +361,7 @@ mod tests {
                 parse_schema(r#"{"properties": {"a": {"type": "string"}, "b": false}}"#),
                 Ok(Schema::Object(ObjectSchema {
                     properties: vec![
-                        ("a".to_string(), type_schema(Type::String)),
+                        ("a".to_string(), type_schema(PrimitiveType::String)),
                         ("b".to_string(), Schema::Bool(false)),
                     ],
                     ..Default::default()
@@ -439,17 +409,17 @@ mod tests {
         }
 
         #[rstest::rstest]
-        #[case("boolean", Some(Type::Bool))]
-        #[case("string", Some(Type::String))]
-        #[case("null", Some(Type::Null))]
-        #[case("object", Some(Type::Object))]
-        #[case("array", Some(Type::Array))]
-        #[case("number", Some(Type::Number))]
-        #[case("integer", Some(Type::Integer))]
+        #[case("boolean", Some(PrimitiveType::Boolean))]
+        #[case("string", Some(PrimitiveType::String))]
+        #[case("null", Some(PrimitiveType::Null))]
+        #[case("object", Some(PrimitiveType::Object))]
+        #[case("array", Some(PrimitiveType::Array))]
+        #[case("number", Some(PrimitiveType::Number))]
+        #[case("integer", Some(PrimitiveType::Integer))]
         #[case("float", None)]
         #[case("Object", None)]
-        fn type_from_name(#[case] name: &str, #[case] expected: Option<Type>) {
-            assert_eq!(Type::from_name(name), expected);
+        fn type_from_name(#[case] name: &str, #[case] expected: Option<PrimitiveType>) {
+            assert_eq!(PrimitiveType::from_name(name), expected);
         }
     }
 
@@ -458,36 +428,35 @@ mod tests {
 
         // r[verify json-schema-v7.type.primitive]
         #[rstest::rstest]
-        #[case("true", Type::Bool, true)]
-        #[case("false", Type::Bool, true)]
-        #[case(r#""string""#, Type::String, true)]
-        #[case("null", Type::Null, true)]
-        #[case("-42", Type::Integer, true)]
-        #[case("[1,2,3]", Type::Array, true)]
-        #[case("{}", Type::Object, true)]
-        #[case("true", Type::String, false)]
-        #[case("false", Type::String, false)]
-        #[case("null", Type::Bool, false)]
-        #[case("123", Type::Bool, false)]
-        #[case("[1,2,3]", Type::Bool, false)]
-        #[case("{}", Type::Bool, false)]
-        #[case("true", Type::Null, false)]
-        #[case("false", Type::Null, false)]
-        fn checks_type(#[case] json: &str, #[case] ty: Type, #[case] valid: bool) {
+        #[case("true", PrimitiveType::Boolean, true)]
+        #[case("false", PrimitiveType::Boolean, true)]
+        #[case(r#""string""#, PrimitiveType::String, true)]
+        #[case("null", PrimitiveType::Null, true)]
+        #[case("-42", PrimitiveType::Integer, true)]
+        #[case("[1,2,3]", PrimitiveType::Array, true)]
+        #[case("{}", PrimitiveType::Object, true)]
+        #[case("true", PrimitiveType::String, false)]
+        #[case("false", PrimitiveType::String, false)]
+        #[case("null", PrimitiveType::Boolean, false)]
+        #[case("123", PrimitiveType::Boolean, false)]
+        #[case("[1,2,3]", PrimitiveType::Boolean, false)]
+        #[case("{}", PrimitiveType::Boolean, false)]
+        #[case("true", PrimitiveType::Null, false)]
+        #[case("false", PrimitiveType::Null, false)]
+        fn checks_type(#[case] json: &str, #[case] ty: PrimitiveType, #[case] valid: bool) {
             assert_eq!(validate(&doc(json), &type_schema(ty)).is_ok(), valid);
         }
 
         #[rstest::rstest]
-        #[case("null", Type::String, PrimitiveType::String, PrimitiveType::Null, 0..4)]
-        #[case("{}", Type::Array, PrimitiveType::Array, PrimitiveType::Object, 0..2)]
-        #[case("[1]", Type::Object, PrimitiveType::Object, PrimitiveType::Array, 0..3)]
-        #[case("123.5", Type::Integer, PrimitiveType::Integer, PrimitiveType::Number, 0..5)]
-        #[case("true", Type::Number, PrimitiveType::Number, PrimitiveType::Boolean, 0..4)]
-        #[case(r#""text""#, Type::Integer, PrimitiveType::Integer, PrimitiveType::String, 0..6)]
+        #[case("null", PrimitiveType::String, PrimitiveType::Null, 0..4)]
+        #[case("{}", PrimitiveType::Array, PrimitiveType::Object, 0..2)]
+        #[case("[1]", PrimitiveType::Object, PrimitiveType::Array, 0..3)]
+        #[case("123.5", PrimitiveType::Integer, PrimitiveType::Number, 0..5)]
+        #[case("true", PrimitiveType::Number, PrimitiveType::Boolean, 0..4)]
+        #[case(r#""text""#, PrimitiveType::Integer, PrimitiveType::String, 0..6)]
         fn mismatch_reports_expected_actual_and_range(
             #[case] json: &str,
-            #[case] ty: Type,
-            #[case] expected: PrimitiveType,
+            #[case] ty: PrimitiveType,
             #[case] actual: PrimitiveType,
             #[case] range: core::range::Range<usize>,
         ) {
@@ -495,7 +464,7 @@ mod tests {
                 validate(&doc(json), &type_schema(ty)),
                 Err(Error::MismatchedTypes {
                     range,
-                    expected,
+                    expected: ty,
                     actual,
                 })
             );
@@ -504,17 +473,17 @@ mod tests {
         #[rstest::rstest]
         #[case(
             "null",
-            Type::Bool,
+            PrimitiveType::Boolean,
             "mismatched types. expected boolean but found null"
         )]
         #[case(
             "1.5",
-            Type::Object,
+            PrimitiveType::Object,
             "mismatched types. expected object but found number"
         )]
         fn mismatch_message_names_the_types(
             #[case] json: &str,
-            #[case] ty: Type,
+            #[case] ty: PrimitiveType,
             #[case] message: &str,
         ) {
             let error = validate(&doc(json), &type_schema(ty)).unwrap_err();
