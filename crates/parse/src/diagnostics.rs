@@ -65,7 +65,7 @@ pub struct Patch<'a> {
 }
 
 impl<'a> Patch<'a> {
-    fn new(
+    pub fn new(
         message: impl Into<Cow<'a, str>>,
         span: Range<usize>,
         source: Source<'a>,
@@ -91,7 +91,8 @@ impl<'a> Patch<'a> {
         }
     }
 
-    fn placeholder(self) -> Self {
+    #[must_use]
+    pub fn placeholder(self) -> Self {
         Self {
             applicability: Applicability::HasPlaceholders,
             ..self
