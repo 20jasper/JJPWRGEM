@@ -38,7 +38,15 @@ const ALLOWLIST: &[(&str, &str)] = &[
         "properties with null valued instance properties",
     ),
     ("ref.json", "property named $ref that is not a reference"),
+    // r[verify json-schema-v7.object.required]
     ("required.json", "required default validation"),
+    (
+        "required.json",
+        "required properties whose names are Javascript object property names",
+    ),
+    ("required.json", "required validation"),
+    ("required.json", "required with empty array"),
+    ("required.json", "required with escaped characters"),
     ("type.json", "array type matches arrays"),
     ("type.json", "boolean type matches booleans"),
     ("type.json", "integer type matches integers"),

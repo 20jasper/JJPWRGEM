@@ -14,11 +14,14 @@ impl<'a> Report<'a> {
     /// The schema when the schema is at fault, otherwise the input
     fn source(&self) -> Source<'a> {
         match self.error {
-            Error::MismatchedTypes { .. } | Error::FalseRoot { .. } => self.input,
+            Error::MismatchedTypes { .. }
+            | Error::FalseRoot { .. }
+            | Error::MissingProperties { .. } => self.input,
             Error::InvalidSchemaRoot { .. }
             | Error::InvalidType { .. }
             | Error::InvalidProperties { .. }
-            | Error::InvalidItems { .. } => self.schema,
+            | Error::InvalidItems { .. }
+            | Error::InvalidRequired { .. } => self.schema,
         }
     }
 }

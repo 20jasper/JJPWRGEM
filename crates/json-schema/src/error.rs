@@ -1,4 +1,4 @@
-use core::range::Range;
+use core::{fmt, range::Range};
 
 use displaydoc::Display;
 
@@ -31,6 +31,23 @@ pub enum Error {
         range: Range<usize>,
         found: PrimitiveType,
     },
+    /// missing required properties: {names}
+    MissingProperties { range: Range<usize>, names: Names },
+    /// `required` must be an array of strings. found {found}
+    InvalidRequired {
+        range: Range<usize>,
+        found: PrimitiveType,
+    },
+}
+
+#[derive(Debug, PartialEq, Eq, Clone)]
+pub struct Names(pub Vec<String>);
+
+impl fmt::Display for Names {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let names: Vec<_> = self.0.iter().map(|name| format!("`{name}`")).collect();
+        f.write_str(&names.join(", "))
+    }
 }
 
 impl Error {
@@ -41,6 +58,8 @@ impl Error {
             | Error::InvalidType { range, .. }
             | Error::InvalidProperties { range, .. }
             | Error::InvalidItems { range, .. }
+            | Error::MissingProperties { range, .. }
+            | Error::InvalidRequired { range, .. }
             | FalseRoot { range } => range,
         }
     }
