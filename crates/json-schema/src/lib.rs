@@ -12,7 +12,7 @@ use jjpwrgem_parse::{Array, Kind, Node, Object, ast::Document};
 
 pub use crate::{
     diagnostic::Report,
-    error::{Error, Missing, Names, Result},
+    error::{Error, Fix, Missing, Names, Result},
     primitive::PrimitiveType,
 };
 use crate::{
@@ -68,6 +68,7 @@ fn validate_required(
     let missing: Vec<_> = required
         .iter()
         .filter(|name| object.get(name).is_none())
+        .cloned()
         .collect();
     if missing.is_empty() {
         return Ok(());
@@ -82,19 +83,35 @@ fn validate_required(
         .collect();
     let names = missing
         .into_iter()
-        .map(|name| Missing {
-            name: name.clone(),
-            rename: take_closest(name, &mut spare),
+        .map(|name| {
+            let fix = take_closest(&name, &mut spare).map_or_else(
+                || Fix::Insert(declared_type(&name, properties)),
+                Fix::Rename,
+            );
+            Missing { name, fix }
         })
         .collect();
     let start = object.span().start;
+    let last = object.iter().next_back();
     Err(Error::MissingProperties {
         range: key_span.unwrap_or(Range {
             start,
             end: start + 1,
         }),
         names: Names(names),
+        insert_at: last.map_or(start + 1, |(_, value)| value.span().end),
+        has_members: last.is_some(),
     })
+}
+
+fn declared_type(name: &str, properties: &[(String, Schema)]) -> Option<Type> {
+    properties
+        .iter()
+        .filter(|(property, _)| property == name)
+        .find_map(|(_, schema)| match schema {
+            Schema::Object(schema) => schema.types.clone(),
+            Schema::Bool(_) => None,
+        })
 }
 
 // r[impl json-schema-v7.object.properties]

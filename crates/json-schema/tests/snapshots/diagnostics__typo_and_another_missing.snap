@@ -17,3 +17,7 @@ help: did you mean `user`?
   |
 3 |   "user": "root"
   |      +
+help: insert the missing properties
+  |
+3 |   "usr": "root", "port": null
+  |                ++++++++++++++
