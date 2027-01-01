@@ -10,12 +10,12 @@ use core::range::Range;
 
 use jjpwrgem_parse::{Array, Kind, Node, Object, ast::Document};
 
+use crate::primitive::value_as_primitive;
 pub use crate::{
     diagnostic::Report,
     error::{Error, Fix, Missing, Names, Result},
     primitive::PrimitiveType,
 };
-use crate::{primitive::value_as_primitive, similar::take_closest};
 
 pub fn validate<S: AsRef<str>>(doc: &Document<S>, schema: &Schema) -> Result<()> {
     validate_node(doc.root(), None, schema)
@@ -27,11 +27,18 @@ fn validate_node(node: Node<'_>, key_span: Option<Range<usize>>, schema: &Schema
         Schema::Bool(true) => Ok(()),
         Schema::Bool(false) => Err(Error::FalseRoot { range: node.span() }),
         Schema::Object(schema) => {
-            if let Some(ty) = schema.types {
-                validate_type(node, ty)?;
+            if let Some(expected) = schema.types
+                && !value_as_primitive(node).is_subset(expected)
+            {
+                return Err(Error::mismatched_types(node, expected));
             }
             if let Some(object) = node.as_object() {
-                validate_required(object, key_span, &schema.required, &schema.properties)?;
+                let missing = schema.missing(object);
+                if !missing.is_empty() {
+                    return Err(Error::missing_properties(
+                        object, key_span, &missing, schema,
+                    ));
+                }
                 validate_properties(object, &schema.properties)?;
             }
             if let (Some(array), Some(items)) = (node.as_array(), &schema.items) {
@@ -40,74 +47,6 @@ fn validate_node(node: Node<'_>, key_span: Option<Range<usize>>, schema: &Schema
             Ok(())
         }
     }
-}
-
-fn validate_type(node: Node<'_>, expected: PrimitiveType) -> Result<()> {
-    let actual = value_as_primitive(node);
-    if !actual.is_subset(expected) {
-        return Err(Error::MismatchedTypes {
-            range: node.span(),
-            expected,
-            actual,
-        });
-    }
-    Ok(())
-}
-
-// r[impl json-schema-v7.object.required]
-fn validate_required(
-    object: Object<'_>,
-    key_span: Option<Range<usize>>,
-    required: &[String],
-    properties: &[(String, Schema)],
-) -> Result<()> {
-    let missing: Vec<_> = required
-        .iter()
-        .filter(|name| object.get(name).is_none())
-        .cloned()
-        .collect();
-    if missing.is_empty() {
-        return Ok(());
-    }
-    let is_known = |key: &str| {
-        required.iter().any(|name| name == key) || properties.iter().any(|(name, _)| name == key)
-    };
-    let mut spare: Vec<_> = object
-        .iter()
-        .map(|(key, _)| (key.raw(), key.span()))
-        .filter(|(key, _)| !is_known(key))
-        .collect();
-    let names = missing
-        .into_iter()
-        .map(|name| {
-            let fix = take_closest(&name, &mut spare).map_or_else(
-                || Fix::Insert(declared_type(&name, properties)),
-                Fix::Rename,
-            );
-            Missing { name, fix }
-        })
-        .collect();
-    let start = object.span().start;
-    let last = object.iter().next_back();
-    Err(Error::MissingProperties {
-        range: key_span.unwrap_or(Range {
-            start,
-            end: start + 1,
-        }),
-        names: Names(names),
-        insert_at: last.map_or(start + 1, |(_, value)| value.span().end),
-        has_members: last.is_some(),
-    })
-}
-
-fn declared_type(name: &str, properties: &[(String, Schema)]) -> Option<PrimitiveType> {
-    properties
-        .iter()
-        .filter(|(property, _)| property == name)
-        .find_map(|(_, schema)| match schema {
-            Schema::Object(schema) => schema.types,
-            Schema::Bool(_) => None,
-        })
 }
 
 // r[impl json-schema-v7.object.properties]
@@ -180,6 +119,30 @@ impl ObjectSchema {
             required: required_keyword(object)?,
             items: items_keyword(object)?,
         })
+    }
+
+    // r[impl json-schema-v7.object.required]
+    fn missing(&self, object: Object<'_>) -> Vec<&str> {
+        self.required
+            .iter()
+            .map(String::as_str)
+            .filter(|name| object.get(name).is_none())
+            .collect()
+    }
+
+    fn names(&self, key: &str) -> bool {
+        self.required.iter().any(|name| name == key)
+            || self.properties.iter().any(|(name, _)| name == key)
+    }
+
+    fn declared_type(&self, key: &str) -> Option<PrimitiveType> {
+        self.properties
+            .iter()
+            .filter(|(name, _)| name == key)
+            .find_map(|(_, schema)| match schema {
+                Schema::Object(schema) => schema.types,
+                Schema::Bool(_) => None,
+            })
     }
 }
 

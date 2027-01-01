@@ -1,8 +1,14 @@
 use core::{fmt, range::Range};
 
 use displaydoc::Display;
+use jjpwrgem_parse::{Node, Object};
 
-use crate::{PrimitiveType, error::Error::FalseRoot};
+use crate::{
+    ObjectSchema,
+    error::Error::FalseRoot,
+    primitive::{PrimitiveType, value_as_primitive},
+    similar::take_closest,
+};
 
 #[derive(Debug, Display, PartialEq, Eq, Clone)]
 pub enum Error {
@@ -79,6 +85,33 @@ impl fmt::Display for Names {
 }
 
 impl Error {
+    pub(crate) fn mismatched_types(node: Node<'_>, expected: PrimitiveType) -> Self {
+        Self::MismatchedTypes {
+            range: node.span(),
+            expected,
+            actual: value_as_primitive(node),
+        }
+    }
+
+    pub(crate) fn missing_properties(
+        object: Object<'_>,
+        key_span: Option<Range<usize>>,
+        missing: &[&str],
+        schema: &ObjectSchema,
+    ) -> Self {
+        let start = object.span().start;
+        let last = object.iter().next_back();
+        Self::MissingProperties {
+            range: key_span.unwrap_or(Range {
+                start,
+                end: start + 1,
+            }),
+            names: with_fixes(object, missing, schema),
+            insert_at: last.map_or(start + 1, |(_, value)| value.span().end),
+            has_members: last.is_some(),
+        }
+    }
+
     pub fn range(&self) -> &Range<usize> {
         match self {
             Error::MismatchedTypes { range, .. }
@@ -94,5 +127,20 @@ impl Error {
 }
 
 impl std::error::Error for Error {}
+
+/// Renames a similar key the schema does not know, otherwise inserts the property
+fn with_fixes(object: Object<'_>, missing: &[&str], schema: &ObjectSchema) -> Names {
+    let mut spare: Vec<_> = object
+        .iter()
+        .map(|(key, _)| (key.raw(), key.span()))
+        .filter(|(key, _)| !schema.names(key))
+        .collect();
+    let fixes = missing.iter().map(|&name| Missing {
+        name: name.to_owned(),
+        fix: take_closest(name, &mut spare)
+            .map_or_else(|| Fix::Insert(schema.declared_type(name)), Fix::Rename),
+    });
+    Names(fixes.collect())
+}
 
 pub type Result<T> = std::result::Result<T, Error>;
