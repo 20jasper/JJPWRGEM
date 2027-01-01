@@ -1,7 +1,7 @@
 [package]
 name = "jjpwrgem"
 description = "jjpwrgem json parser with really good error messages"
-version = "0.8.4"
+version = "0.9.0"
 edition.workspace = true
 authors.workspace = true
 keywords = ["parser", "formatter", "json", "linter"]
@@ -50,8 +50,8 @@ members = [
 ]
 
 [workspace.dependencies]
-jjpwrgem-parse = { path = "crates/parse", version = "0.18" }
-jjpwrgem-schema = { path = "crates/json-schema", version = "0.2" }
+jjpwrgem-parse = { path = "crates/parse", version = "0.19" }
+jjpwrgem-schema = { path = "crates/json-schema", version = "0.3" }
 jjpwrgem-ui = { path = "crates/ui", version = "0.3" }
 displaydoc = "0.2.6"
 insta = "=1.49.0"
@@ -59,7 +59,7 @@ rstest = "0.29"
 rstest_reuse = "0.7"
 bytes2chars = { version = "0.2", path = "crates/bytes2chars" }
 const_format = "0.2.37"
-lsp = { path = "crates/lsp", version = "0.3", package = "jjpwrgem-lsp" }
+lsp = { path = "crates/lsp", version = "0.4", package = "jjpwrgem-lsp" }
 serde = "1.0.228"
 itertools = "0.16"
 serde_json = "1.0.154"

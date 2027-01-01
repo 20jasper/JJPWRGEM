@@ -1,5 +1,18 @@
 # jjpwrgem-schema
 
+## 0.3.0 — 2027-01-01
+
+### Added
+
+- [c498dc1](https://github.com/20jasper/JJPWRGEM/commit/c498dc10beaa08dac2dc8233fa1cdaafdc081191) schema errors can be turned into diagnostics.
+- [16f7ed2](https://github.com/20jasper/JJPWRGEM/commit/16f7ed2f92a1f8aa03201b61d4848b614930a029) suggestions are recommended for similar looking keys or missing keys.
+- [029854a](https://github.com/20jasper/JJPWRGEM/commit/029854af9eab039ccb33150a96de8642fdc0d44a) required keys are validated.
+- [6122375](https://github.com/20jasper/JJPWRGEM/commit/61223750f539464c11ff87a895767ef02a0d00a4) `type` can be a list of names.
+
+### Changed
+
+- [2eb83f3](https://github.com/20jasper/JJPWRGEM/commit/2eb83f35e1a6e3f51ccaecdceddac1130a0183de) `Type` is removed. Use `PrimitiveType`.
+
 ## 0.2.1 ... 0.2.2 — 2026-12-27
 
 Version bump only, to follow other packages.

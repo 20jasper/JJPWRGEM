@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## 0.19.0 — 2027-01-01
+
+### Added
+
+- [12a5032](https://github.com/20jasper/JJPWRGEM/commit/12a503219cf9d265ed588245c196413d25cfd886) `SettingKind` serializes as JSON Schema with the `serde` feature. `SettingKind::Integer` has a `minimum`.
+- [16f7ed2](https://github.com/20jasper/JJPWRGEM/commit/16f7ed2f92a1f8aa03201b61d4848b614930a029) `Patch::new` and `Patch::placeholder` are public.
+- [98c4978](https://github.com/20jasper/JJPWRGEM/commit/98c49782611f9d7d5fa86d84a1b9cf5b03abc8b3) `Error::in_file` names the file an error came from.
+
 ## 0.18.0 — 2026-12-27
 
 ### Changed
