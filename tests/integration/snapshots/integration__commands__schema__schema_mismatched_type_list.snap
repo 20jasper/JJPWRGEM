@@ -1,0 +1,19 @@
+---
+source: tests/integration/commands/schema.rs
+expression: output.snapshot_display()
+---
+args: ["check", "--experimental-schema-use-at-your-own-risk", "{\"properties\": {\"name\": {\"type\": [\"string\", \"null\"]}}}"]
+status: 1
+success: false
+stdin ---
+{
+  "name": 80
+}
+stdout ---
+
+stderr ---
+error: mismatched types. expected string | null but found integer
+ --> stdin:2:11
+  |
+2 |   "name": 80
+  |           ^^

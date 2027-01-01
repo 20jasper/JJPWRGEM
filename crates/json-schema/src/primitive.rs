@@ -1,7 +1,7 @@
 use displaydoc::Display;
 use jjpwrgem_parse::{Kind, Node};
 
-use crate::number::Decimal;
+use crate::{Types, number::Decimal};
 
 // r[json-schema-v7.type.primitive]
 #[derive(Debug, Display, PartialEq, Eq, Clone, Copy)]
@@ -42,6 +42,11 @@ impl PrimitiveType {
             (PrimitiveType::Integer, PrimitiveType::Number) => true,
             (lhs, rhs) => lhs == rhs,
         }
+    }
+
+    // r[impl json-schema-v7.type.array]
+    pub fn is_subset_of_any(self, types: &Types) -> bool {
+        types.0.iter().any(|&ty| self.is_subset(ty))
     }
 }
 

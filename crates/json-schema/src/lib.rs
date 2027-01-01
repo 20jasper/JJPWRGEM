@@ -6,7 +6,7 @@ mod number;
 mod primitive;
 mod similar;
 
-use core::range::Range;
+use core::{fmt, range::Range};
 
 use jjpwrgem_parse::{Array, Kind, Node, Object, ast::Document};
 
@@ -27,10 +27,10 @@ fn validate_node(node: Node<'_>, key_span: Option<Range<usize>>, schema: &Schema
         Schema::Bool(true) => Ok(()),
         Schema::Bool(false) => Err(Error::FalseRoot { range: node.span() }),
         Schema::Object(schema) => {
-            if let Some(expected) = schema.types
-                && !value_as_primitive(node).is_subset(expected)
+            if let Some(types) = &schema.types
+                && !value_as_primitive(node).is_subset_of_any(types)
             {
-                return Err(Error::mismatched_types(node, expected));
+                return Err(Error::mismatched_types(node, types));
             }
             if let Some(object) = node.as_object() {
                 let missing = schema.missing(object);
@@ -87,7 +87,7 @@ pub enum Schema {
 pub struct ObjectSchema {
     title: Option<String>,
     description: Option<String>,
-    types: Option<PrimitiveType>,
+    types: Option<Types>,
     properties: Vec<(String, Schema)>,
     required: Vec<String>,
     items: Option<Items>,
@@ -139,10 +139,7 @@ impl ObjectSchema {
         self.properties
             .iter()
             .filter(|(name, _)| name == key)
-            .find_map(|(_, schema)| match schema {
-                Schema::Object(schema) => schema.types,
-                Schema::Bool(_) => None,
-            })
+            .find_map(|(_, schema)| schema.first_type())
     }
 }
 
@@ -188,18 +185,25 @@ fn items_keyword(object: Object<'_>) -> Result<Option<Items>> {
     Ok(Some(items))
 }
 
-fn type_keyword(object: Object<'_>) -> Result<Option<PrimitiveType>> {
+// r[impl json-schema-v7.type.array]
+fn type_keyword(object: Object<'_>) -> Result<Option<Types>> {
     let Some(value) = object.get(keyword::TYPE) else {
         return Ok(None);
     };
-    let ty = value
-        .as_str()
+    let types = match value.as_array() {
+        Some(array) if !array.is_empty() => array.iter().map(type_name).collect::<Result<_>>()?,
+        _ => vec![type_name(value)?],
+    };
+    Ok(Some(Types(types)))
+}
+
+fn type_name(node: Node<'_>) -> Result<PrimitiveType> {
+    node.as_str()
         .and_then(|s| PrimitiveType::from_name(s.raw()))
         .ok_or_else(|| Error::InvalidType {
-            range: value.span(),
-            found: value.text().to_owned(),
-        })?;
-    Ok(Some(ty))
+            range: node.span(),
+            found: node.text().to_owned(),
+        })
 }
 
 // r[impl json-schema-v7.object.required]
@@ -241,6 +245,30 @@ impl Schema {
             }),
         }
     }
+
+    fn first_type(&self) -> Option<PrimitiveType> {
+        match self {
+            Schema::Object(schema) => schema.types.as_ref()?.first(),
+            Schema::Bool(_) => None,
+        }
+    }
+}
+
+/// The names the `type` keyword allows, in the order listed
+#[derive(Debug, PartialEq, Eq, Clone)]
+pub struct Types(pub Vec<PrimitiveType>);
+
+impl Types {
+    fn first(&self) -> Option<PrimitiveType> {
+        self.0.first().copied()
+    }
+}
+
+impl fmt::Display for Types {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let names: Vec<_> = self.0.iter().map(ToString::to_string).collect();
+        f.write_str(&names.join(" | "))
+    }
 }
 
 #[cfg(test)]
@@ -264,9 +292,13 @@ mod tests {
         )
     }
 
+    fn check(schema: &str, instance: &str) -> Result<()> {
+        validate(&doc(instance), &parse_schema(schema).unwrap())
+    }
+
     fn type_schema(ty: PrimitiveType) -> Schema {
         Schema::Object(ObjectSchema {
-            types: Some(ty),
+            types: Some(Types(vec![ty])),
             ..Default::default()
         })
     }
@@ -427,7 +459,7 @@ mod tests {
                 validate(&doc(json), &type_schema(ty)),
                 Err(Error::MismatchedTypes {
                     range,
-                    expected: ty,
+                    expected: Types(vec![ty]),
                     actual,
                 })
             );
@@ -465,12 +497,44 @@ mod tests {
         }
     }
 
-    mod properties {
+    mod type_list {
         use super::*;
 
-        fn check(schema: &str, instance: &str) -> Result<()> {
-            validate(&doc(instance), &parse_schema(schema).unwrap())
+        // r[verify json-schema-v7.type.array]
+        #[rstest::rstest]
+        #[case(r#"["string"]"#, "string")]
+        #[case(r#"["string", "null"]"#, "string | null")]
+        #[case(r#"["null", "object", "array"]"#, "null | object | array")]
+        fn mismatch_names_every_type(#[case] types: &str, #[case] expected: &str) {
+            let error = check(&format!(r#"{{"type": {types}}}"#), "1").unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                format!("mismatched types. expected {expected} but found integer")
+            );
         }
+
+        // r[verify json-schema-v7.type.array]
+        #[rstest::rstest]
+        #[case::empty(r#"{"type": []}"#, "[]", 9..11)]
+        #[case::unknown_name(r#"{"type": ["string", "float"]}"#, r#""float""#, 20..27)]
+        #[case::not_a_string(r#"{"type": ["string", 1]}"#, "1", 20..21)]
+        fn invalid_entries_are_errors(
+            #[case] schema: &str,
+            #[case] found: &str,
+            #[case] range: core::range::Range<usize>,
+        ) {
+            assert_eq!(
+                parse_schema(schema),
+                Err(Error::InvalidType {
+                    range,
+                    found: found.to_string(),
+                })
+            );
+        }
+    }
+
+    mod properties {
+        use super::*;
 
         // r[verify json-schema-v7.object.properties]
         #[rstest::rstest]
@@ -491,7 +555,7 @@ mod tests {
                 ),
                 Err(Error::MismatchedTypes {
                     range: 6..7,
-                    expected: PrimitiveType::String,
+                    expected: Types(vec![PrimitiveType::String]),
                     actual: PrimitiveType::Integer,
                 })
             );
@@ -506,7 +570,7 @@ mod tests {
                 check(schema, r#"{"a": {"b": "x"}}"#),
                 Err(Error::MismatchedTypes {
                     range: 12..15,
-                    expected: PrimitiveType::Integer,
+                    expected: Types(vec![PrimitiveType::Integer]),
                     actual: PrimitiveType::String,
                 })
             );
@@ -576,17 +640,13 @@ mod tests {
     mod items {
         use super::*;
 
-        fn check(schema: &str, instance: &str) -> Result<()> {
-            validate(&doc(instance), &parse_schema(schema).unwrap())
-        }
-
         #[test]
         fn schema_form_reports_first_failing_element_range() {
             assert_eq!(
                 check(r#"{"items": {"type": "string"}}"#, r#"["a", 1, null]"#),
                 Err(Error::MismatchedTypes {
                     range: 6..7,
-                    expected: PrimitiveType::String,
+                    expected: Types(vec![PrimitiveType::String]),
                     actual: PrimitiveType::Integer,
                 })
             );
@@ -599,7 +659,7 @@ mod tests {
                 check(schema, r#"["a", "b"]"#),
                 Err(Error::MismatchedTypes {
                     range: 6..9,
-                    expected: PrimitiveType::Integer,
+                    expected: Types(vec![PrimitiveType::Integer]),
                     actual: PrimitiveType::String,
                 })
             );

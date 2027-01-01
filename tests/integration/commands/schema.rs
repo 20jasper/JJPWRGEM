@@ -46,6 +46,11 @@ const SERVER: &str = r#"{
     r#"{"port": "80"}"#
 )]
 #[case(
+    "mismatched_type_list",
+    r#"{"properties": {"name": {"type": ["string", "null"]}}}"#,
+    "{\n  \"name\": 80\n}"
+)]
+#[case(
     "false_schema",
     r#"{"properties": {"port": false}}"#,
     r#"{"port": 80}"#
