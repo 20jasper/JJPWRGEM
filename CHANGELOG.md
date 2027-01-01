@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## 0.9.0 — 2027-01-01
+
+### Added
+
+- [98c4978](https://github.com/20jasper/JJPWRGEM/commit/98c49782611f9d7d5fa86d84a1b9cf5b03abc8b3) `jjp check --experimental-schema-use-at-your-own-risk` checks input against a JSON Schema.
+- [12a5032](https://github.com/20jasper/JJPWRGEM/commit/12a503219cf9d265ed588245c196413d25cfd886) `jjp lsp --print-config-schema` prints the settings as JSON Schema.
+
 ## 0.8.4 — 2026-12-27
 
 ### Fixed
