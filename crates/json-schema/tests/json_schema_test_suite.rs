@@ -49,6 +49,11 @@ const ALLOWLIST: &[(&str, &str)] = &[
     ("required.json", "required with escaped characters"),
     ("type.json", "array type matches arrays"),
     ("type.json", "boolean type matches booleans"),
+    // r[verify json-schema-v7.type.array]
+    ("type.json", "multiple types can be specified in an array"),
+    ("type.json", "type as array with one item"),
+    ("type.json", "type: array or object"),
+    ("type.json", "type: array, object or null"),
     ("type.json", "integer type matches integers"),
     ("type.json", "integer type matches integers (6)"),
     ("type.json", "null type matches only the null object"),

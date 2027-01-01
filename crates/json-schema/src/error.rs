@@ -4,7 +4,7 @@ use displaydoc::Display;
 use jjpwrgem_parse::{Node, Object};
 
 use crate::{
-    ObjectSchema,
+    ObjectSchema, Types,
     error::Error::FalseRoot,
     primitive::{PrimitiveType, value_as_primitive},
     similar::take_closest,
@@ -15,7 +15,7 @@ pub enum Error {
     /// mismatched types. expected {expected} but found {actual}
     MismatchedTypes {
         range: Range<usize>,
-        expected: PrimitiveType,
+        expected: Types,
         actual: PrimitiveType,
     },
     /// schema root must be a boolean or object. found {found}
@@ -85,10 +85,10 @@ impl fmt::Display for Names {
 }
 
 impl Error {
-    pub(crate) fn mismatched_types(node: Node<'_>, expected: PrimitiveType) -> Self {
+    pub(crate) fn mismatched_types(node: Node<'_>, expected: &Types) -> Self {
         Self::MismatchedTypes {
             range: node.span(),
-            expected,
+            expected: expected.clone(),
             actual: value_as_primitive(node),
         }
     }
